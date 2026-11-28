@@ -1,0 +1,13 @@
+{
+  "accounts": {
+    "a": { "dir": "~/.claude", "command": "claude", "label": "Personal" },
+    "b": { "dir": "~/.claude-account-b", "command": "CLAUDE_CONFIG_DIR=~/.claude-account-b claude", "label": "Work" }
+  },
+  "port": 4545,
+  "remotePort": 4546,
+  "tailscalePort": 4545,
+  "usageDir": "~/claude-viewer/data/usage",
+  "inactive": [],
+  "notes": {},
+  "tailscale": true
+}

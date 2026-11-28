@@ -1,0 +1,55 @@
+'use strict';
+// Settings shared by the server, the stats worker and the status line helper.
+// Everything has a default; put overrides in config.json next to this file (see config.example.json).
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+
+const HOME = os.homedir();
+const APP = __dirname;
+const DATA = path.join(APP, 'data');
+const expand = p => String(p || '').replace(/^~(?=$|\/)/, HOME);
+const readJSON = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+const user = readJSON(path.join(APP, 'config.json')) || {};
+const ID = /^[a-z0-9]{1,12}$/;
+
+// Accounts: { id: { dir, command } }. Without config, ~/.claude is "a" and every ~/.claude-account-<x> is "<x>".
+function detectAccounts() {
+  const out = {};
+  if (fs.existsSync(path.join(HOME, '.claude'))) out.a = { dir: path.join(HOME, '.claude') };
+  let names = []; try { names = fs.readdirSync(HOME); } catch { }
+  for (const n of names.sort()) {
+    const m = n.match(/^\.claude-account-([a-z0-9]{1,12})$/i);
+    if (m && !out[m[1].toLowerCase()]) out[m[1].toLowerCase()] = { dir: path.join(HOME, n) };
+  }
+  return out;
+}
+const accounts = {};
+for (const [id, a] of Object.entries(user.accounts || detectAccounts())) {
+  if (!ID.test(id)) { console.error(`config: skipping account "${id}" (use 1-12 lowercase letters or digits)`); continue; }
+  const dir = expand(typeof a === 'string' ? a : a.dir);
+  const isDefault = path.resolve(dir) === path.join(HOME, '.claude');
+  accounts[id] = {
+    dir,
+    // the command a shell runs to start Claude Code on this account
+    command: (a && a.command) || (isDefault ? 'env -u CLAUDE_CONFIG_DIR claude' : `CLAUDE_CONFIG_DIR=${JSON.stringify(dir)} claude`),
+    label: (a && a.label) || `Account ${id.toUpperCase()}`,
+  };
+}
+// A config dir -> account id (used by the status line helper)
+const accountForDir = dir => {
+  const d = path.resolve(expand(dir || path.join(HOME, '.claude')));
+  return Object.keys(accounts).find(id => path.resolve(accounts[id].dir) === d) || null;
+};
+
+module.exports = {
+  HOME, APP, DATA, expand, readJSON, accounts, accountForDir,
+  port: Number(process.env.PORT) || user.port || 4545,
+  remotePort: Number(process.env.REMOTE_PORT) || user.remotePort || 4546,
+  tailscalePort: Number(process.env.TS_PORT) || user.tailscalePort || 4545,
+  usageDir: expand(user.usageDir) || path.join(DATA, 'usage'),
+  tmuxSocket: process.env.TMUX_SOCKET || user.tmuxSocket || '', // tmux -L name; empty = your normal tmux
+  tailscale: user.tailscale !== false, // set false to never call the tailscale CLI
+  inactive: user.inactive || [],
+  notes: user.notes || {},
+};

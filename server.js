@@ -1,0 +1,810 @@
+#!/usr/bin/env node
+// Claude Viewer: a nicely rendered, two-way mirror of your terminal Claude Code sessions,
+// across every Claude account on this machine (see config.js for how accounts are found).
+// Run: node server.js   ->  http://localhost:4545
+'use strict';
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const { execFileSync } = require('child_process');
+const { StringDecoder } = require('string_decoder');
+
+const HOME = os.homedir();
+const C = require('./config');
+fs.mkdirSync(C.DATA, { recursive: true });
+const PORT = C.port;
+const HOST = '127.0.0.1'; // never bind beyond loopback; remote access goes through tailscale serve
+const ACCOUNTS = Object.fromEntries(Object.entries(C.accounts).map(([id, a]) => [id, a.dir])); // id -> config dir
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const RECENT_LIMIT = 60;
+const MAX_TEXT = 20000; // truncate huge tool inputs/outputs
+const TMUX_SOCK = C.tmuxSocket ? ['-L', C.tmuxSocket] : []; // optional: a separate tmux server
+const TMUX = ['/opt/homebrew/bin/tmux', '/usr/local/bin/tmux', '/usr/bin/tmux'].find(p => fs.existsSync(p));
+
+// ---------- helpers ----------
+const cut = s => (typeof s === 'string' && s.length > MAX_TEXT ? s.slice(0, MAX_TEXT) + `\n… (${s.length - MAX_TEXT} more characters)` : s);
+function cutDeep(v) {
+  if (typeof v === 'string') return cut(v);
+  if (Array.isArray(v)) return v.map(cutDeep);
+  if (v && typeof v === 'object') { const o = {}; for (const k in v) o[k] = cutDeep(v[k]); return o; }
+  return v;
+}
+function alive(pid) { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } }
+function readJSON(f) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } }
+const stripReminders = s => s.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').trim();
+const tag = (s, t) => { const m = s.match(new RegExp(`<${t}>([\\s\\S]*?)</${t}>`)); return m ? m[1].trim() : ''; };
+
+function resultText(content) {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) return content.map(b => b.type === 'text' ? b.text : b.type === 'image' ? '[image]' : '').join('\n');
+  return '';
+}
+
+// ---------- tmux: process id -> tmux session name ----------
+let tmuxCache = { at: 0, map: {} };
+function tmuxMap() {
+  if (Date.now() - tmuxCache.at < 3000) return tmuxCache.map;
+  const map = {};
+  if (TMUX) {
+    try {
+      const panes = execFileSync(TMUX, [...TMUX_SOCK, 'list-panes', '-a', '-F', '#{pane_pid}|#{pane_id}|#{session_name}'], { encoding: 'utf8', timeout: 2000 });
+      const ps = execFileSync('/bin/ps', ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8', timeout: 2000 });
+      const kids = {};
+      for (const l of ps.split('\n')) { const [p, pp] = l.trim().split(/\s+/); if (p && pp) (kids[pp] = kids[pp] || []).push(p); }
+      for (const l of panes.trim().split('\n')) {
+        const m = l.match(/^(\d+)\|(%\d+)\|(.*)$/); if (!m) continue; // tab separators get mangled under launchd
+        const [, pid, pane, name] = m;
+        const stack = [pid];
+        while (stack.length) { const p = stack.pop(); if (!map[p]) map[p] = { name, pane }; stack.push(...(kids[p] || [])); }
+      }
+    } catch (e) { console.error("tmuxMap:", e.message.slice(0, 300)); }
+  }
+  tmuxCache = { at: Date.now(), map };
+  return map;
+}
+
+// ---------- transcripts: incremental parse, cached per file ----------
+const cache = new Map();
+function load(file) {
+  let st; try { st = fs.statSync(file); } catch { return null; }
+  let c = cache.get(file);
+  if (!c || st.size < c.size) {
+    c = { size: 0, items: [], meta: { prompts: 0 }, seen: new Set(), decoder: new StringDecoder('utf8'), partial: '' };
+    cache.set(file, c);
+  }
+  if (st.size > c.size) {
+    const fd = fs.openSync(file, 'r');
+    const buf = Buffer.alloc(st.size - c.size);
+    fs.readSync(fd, buf, 0, buf.length, c.size);
+    fs.closeSync(fd);
+    c.size = st.size;
+    const lines = (c.partial + c.decoder.write(buf)).split('\n');
+    c.partial = lines.pop();
+    for (const l of lines) {
+      if (!l.trim()) continue;
+      let j; try { j = JSON.parse(l); } catch { continue; }
+      ingest(c, j);
+    }
+  }
+  c.mtime = st.mtimeMs;
+  return c;
+}
+
+function push(c, item) { item.n = c.items.length; c.items.push(item); }
+
+function ingest(c, j) {
+  const m = c.meta;
+  if (j.type === 'custom-title' && j.customTitle) m.custom = j.customTitle;
+  if (j.type === 'ai-title' && j.aiTitle) m.ai = j.aiTitle;
+  if (j.cwd && !m.cwd) m.cwd = j.cwd; // the folder the chat was started in (later `cd`s don't change where it lives)
+  if (j.type !== 'user' && j.type !== 'assistant') return;
+  if (j.isSidechain) return;
+  if (j.uuid) { if (c.seen.has(j.uuid)) return; c.seen.add(j.uuid); }
+  const ts = j.timestamp;
+  const content = j.message && j.message.content;
+
+  if (j.type === 'user') {
+    if (typeof content === 'string') {
+      if (j.isMeta) return;
+      const s = content;
+      if (s.startsWith('<command-name>')) {
+        const name = tag(s, 'command-name'), args = tag(s, 'command-args');
+        return push(c, { k: 'cmd', text: `${name.startsWith('/') ? '' : '/'}${name}${args ? ' ' + args : ''}`, ts });
+      }
+      if (s.startsWith('<local-command-stdout>')) {
+        const out = tag(s, 'local-command-stdout'); if (out) push(c, { k: 'cmdout', text: cut(out), ts }); return;
+      }
+      if (s.startsWith('<local-command-caveat>')) return;
+      if (s.startsWith('<bash-input>')) return push(c, { k: 'bash', text: tag(s, 'bash-input'), ts });
+      if (s.startsWith('<bash-stdout>') || s.startsWith('<bash-stderr>')) {
+        const out = [tag(s, 'bash-stdout'), tag(s, 'bash-stderr')].filter(Boolean).join('\n');
+        return push(c, { k: 'bashout', text: cut(out) || '(no output)', ts });
+      }
+      const text = stripReminders(s);
+      if (!text) return;
+      m.prompts++; if (!m.first) m.first = text.slice(0, 200); m.last = text.slice(0, 200);
+      return push(c, { k: 'user', text: cut(text), ts });
+    }
+    if (Array.isArray(content)) {
+      for (const b of content) {
+        if (b.type === 'tool_result') push(c, { k: 'result', id: b.tool_use_id, text: cut(resultText(b.content)), err: !!b.is_error, ts });
+        else if (!j.isMeta && b.type === 'text') {
+          const text = stripReminders(b.text || ''); if (!text) continue;
+          m.prompts++; if (!m.first) m.first = text.slice(0, 200); m.last = text.slice(0, 200);
+          push(c, { k: 'user', text: cut(text), ts });
+        } else if (!j.isMeta && b.type === 'image') {
+          const src = b.source || {};
+          const img = src.type === 'base64' && src.data && src.data.length < 4e6 ? `data:${src.media_type || 'image/png'};base64,${src.data}` : null;
+          push(c, { k: 'user', text: img ? '' : '🖼  [image]', img, ts });
+        }
+      }
+    }
+    return;
+  }
+  // assistant
+  if (!Array.isArray(content)) return;
+  for (const b of content) {
+    if (b.type === 'text' && b.text && b.text.trim()) push(c, { k: 'asst', text: cut(b.text), ts });
+    else if (b.type === 'tool_use') push(c, { k: 'tool', id: b.id, name: b.name, input: cutDeep(b.input), ts });
+  }
+}
+
+// ---------- session discovery ----------
+const fileIndex = new Map(); // "acct/id" -> path
+function findTranscript(acct, id) {
+  const key = acct + '/' + id;
+  const hit = fileIndex.get(key);
+  if (hit && fs.existsSync(hit)) return hit;
+  const root = path.join(ACCOUNTS[acct], 'projects');
+  let dirs = []; try { dirs = fs.readdirSync(root); } catch { return null; }
+  for (const d of dirs) {
+    const f = path.join(root, d, id + '.jsonl');
+    if (fs.existsSync(f)) { fileIndex.set(key, f); return f; }
+  }
+  return null;
+}
+
+function listSessions() {
+  const tm = tmuxMap();
+  const byKey = new Map();
+
+  // live sessions (a running claude process)
+  for (const [acct, dir] of Object.entries(ACCOUNTS)) {
+    const sdir = path.join(dir, 'sessions');
+    let files = []; try { files = fs.readdirSync(sdir).filter(f => /^\d+\.json$/.test(f)); } catch { continue; }
+    for (const f of files) {
+      const s = readJSON(path.join(sdir, f));
+      if (!s || !s.sessionId || !alive(s.pid)) continue;
+      const file = findTranscript(acct, s.sessionId);
+      if (!file) continue;
+      const key = acct + '/' + s.sessionId;
+      const prev = byKey.get(key);
+      const t = tm[String(s.pid)];
+      const tmux = t && t.name;
+      byKey.set(key, {
+        acct, id: s.sessionId, file, live: true, status: s.status || 'idle', name: s.name,
+        tmux: (prev && prev.tmux) || tmux, canSend: !!t || !!(prev && prev.canSend), where: s.entrypoint === 'claude-vscode' ? 'VS Code' : tmux ? 'tmux' : 'terminal',
+      });
+    }
+  }
+
+  // recent transcripts
+  const recent = [];
+  for (const [acct, dir] of Object.entries(ACCOUNTS)) {
+    const root = path.join(dir, 'projects');
+    let dirs = []; try { dirs = fs.readdirSync(root); } catch { continue; }
+    for (const d of dirs) {
+      let files = []; try { files = fs.readdirSync(path.join(root, d)); } catch { continue; }
+      for (const f of files) {
+        if (!f.endsWith('.jsonl')) continue;
+        const id = f.slice(0, -6); if (!UUID.test(id)) continue;
+        const file = path.join(root, d, f);
+        try { recent.push({ acct, id, file, mtime: fs.statSync(file).mtimeMs }); fileIndex.set(acct + '/' + id, file); } catch { }
+      }
+    }
+  }
+  recent.sort((x, y) => y.mtime - x.mtime);
+  for (const r of recent.slice(0, RECENT_LIMIT)) {
+    const key = r.acct + '/' + r.id;
+    if (!byKey.has(key)) byKey.set(key, { acct: r.acct, id: r.id, file: r.file, live: false });
+  }
+
+  for (const k of [...org.pins, ...org.groups.flatMap(g => g.items)]) {
+    if (byKey.has(k)) continue;
+    const [acct, id] = k.split('/'); const file = findTranscript(acct, id);
+    if (file) byKey.set(k, { acct, id, file, live: false });
+  }
+  const out = [];
+  for (const s of byKey.values()) {
+    const c = load(s.file); if (!c) continue;
+    if (!c.meta.prompts && !s.live) continue; // empty chats
+    out.push({
+      acct: s.acct, id: s.id, live: s.live, status: s.status, tmux: s.tmux || null, where: s.where || null, canSend: !!s.canSend,
+      title: c.meta.custom || c.meta.ai || s.name || c.meta.first || 'Untitled',
+      first: c.meta.first || '', last: c.meta.last || '', cwd: c.meta.cwd || '', updated: c.mtime, count: c.items.length,
+    });
+  }
+  out.sort((x, y) => (y.live - x.live) || (y.updated - x.updated));
+  return out;
+}
+
+// ---------- two-way: drive the tmux pane that runs a session ----------
+// Find the tmux pane of the live Claude process for this chat (most recently active if several).
+function paneFor(acct, id) {
+  const tm = tmuxMap();
+  const sdir = path.join(ACCOUNTS[acct], 'sessions');
+  let best = null;
+  let files = []; try { files = fs.readdirSync(sdir).filter(f => /^\d+\.json$/.test(f)); } catch { return null; }
+  for (const f of files) {
+    const s = readJSON(path.join(sdir, f));
+    if (!s || s.sessionId !== id || !alive(s.pid)) continue;
+    const t = tm[String(s.pid)];
+    if (t && (!best || (s.updatedAt || 0) > best.at)) best = { pane: t.pane, name: t.name, at: s.updatedAt || 0 };
+  }
+  return best;
+}
+
+// ---------- live state, read from the terminal screen ----------
+// Claude's screen ends with: conversation … [queued msgs] spinner, then a ─── box around the prompt, then the status/footer lines.
+const RULE = /^─{10,}/;
+const NOISE = l => !l.trim() || /^\s*\(ctrl\+/.test(l) || /focus-events/.test(l) || /^\s*⎿\s+Tip:/.test(l);
+const DONE = /^\S\s+\S+ for .*· done\b/;
+// A question Claude is asking in the terminal: permission prompts ("Do you want to…? 1. Yes 2. … 3. No"),
+// AskUserQuestion (tabs, options with descriptions, checkboxes, "Type something", Submit) and similar menus.
+const OPT = /^(\s*)(❯\s*)?(\d{1,2})\.\s+(.*)$/;
+const HINT = /Esc to cancel|Enter to select|Enter to confirm|Tab to amend|to navigate/i;
+function parseDialog(L, rules) {
+  let hintAt = -1;
+  for (let i = L.length - 1; i >= Math.max(0, L.length - 6); i--) if (HINT.test(L[i])) { hintAt = i; break; }
+  if (hintAt < 0) { // the Submit step of AskUserQuestion has no hint line; recognise it by its tab bar
+    let last = L.length - 1; while (last >= 0 && !L[last].trim()) last--;
+    const tabsAt = L.slice(Math.max(0, last - 30), last + 1).some(l => /^←.*→$/.test(l.trim()));
+    if (!tabsAt || !OPT.test(L[last])) return null;
+    hintAt = last + 1;
+  }
+  // the dialog sits below the last ─── line; AskUserQuestion has one more ─── just above "Chat about this"
+  const prevRule = from => { for (let i = from - 1; i >= 0; i--) if (RULE.test(L[i])) return i; return -1; };
+  const r = prevRule(hintAt);
+  if (r < 0 || hintAt - r > 80) return null;
+  let start = r + 1;
+  if (L.slice(r + 1, hintAt).every(l => !l.trim() || OPT.test(l))) { const r2 = prevRule(r); if (r2 >= 0 && hintAt - r2 < 80) start = r2 + 1; }
+  if (!L.slice(start, hintAt).some(l => OPT.test(l))) return null;
+  const d = { title: [], question: '', body: [], options: [], tabs: null, amend: /Tab to amend/i.test(L[hintAt] || ''), hint: (L[hintAt] || '').trim(), review: [] };
+  let opt = null, inOpts = false;
+  for (let i = start; i < hintAt; i++) {
+    const l = L[i];
+    if (!l.trim() || RULE.test(l) || /^╌+$/.test(l.trim()) || /^\s*Tip:/.test(l)) continue;
+    if (/^←.*→$/.test(l.trim())) {
+      d.tabs = l.trim().replace(/^←|→$/g, '').trim().split(/\s{2,}/).map(t => ({ done: /^[☒✔]/.test(t), submit: /Submit/.test(t), label: t.replace(/^[☐☒✔]\s*/, '') }));
+      continue;
+    }
+    const m = l.match(OPT);
+    if (m) {
+      inOpts = true;
+      let label = m[4].trim(), checked = null;
+      const cb = label.match(/^\[( |✔|x|X)\]\s*(.*)$/);
+      if (cb) { checked = cb[1] !== ' '; label = cb[2]; }
+      opt = { n: +m[3], label, desc: '', cursor: !!m[2], checked, type: /^Type something\.?$/i.test(label) };
+      d.options.push(opt); continue;
+    }
+    if (inOpts && opt && /^\s{3,}\S/.test(l)) { if (!/^\s*Submit\s*$/.test(l)) opt.desc = (opt.desc ? opt.desc + ' ' : '') + l.trim(); continue; }
+    if (!inOpts) {
+      if (/^\s*●\s/.test(l) || /^\s*→\s/.test(l)) { d.review.push(l.trim()); continue; }
+      if (/\?\s*$/.test(l) || /^Review your answers/.test(l.trim())) d.question = l.trim();
+      else if (!d.question) d.title.push(l.replace(/^ /, ''));
+    }
+  }
+  if (!d.options.length) return null;
+  // the title block of a permission prompt also holds the preview (file contents, diff, command)
+  d.body = d.title.slice(1, 40); d.title = (d.title[0] || '').trim();
+  if (!d.question && d.title) { d.question = d.title; d.title = ''; }
+  return d;
+}
+
+function parseScreen(screen) {
+  const L = screen.split('\n').map(l => l.replace(/\s+$/, ''));
+  const rules = []; L.forEach((l, i) => { if (RULE.test(l)) rules.push(i); });
+  const st = { busy: null, spinner: null, activity: [], queued: [], status: [], mode: '', bg: [], dialog: parseDialog(L, rules) };
+  if (st.dialog) { st.busy = true; return st; }
+  if (rules.length < 2) return st; // something else is covering the prompt box
+  const end = rules[rules.length - 2];
+  const footer = L.slice(rules[rules.length - 1] + 1).filter(l => l.trim());
+  const modeLine = footer.find(l => /⏵|mode on|esc to interrupt|accept edits|plan mode/.test(l)) || '';
+  st.busy = /esc to interrupt/.test(modeLine);
+  st.status = footer.filter(l => l !== modeLine).join(' · ').split(' · ').map(x => x.trim()).filter(Boolean);
+  const parts = modeLine.split(' · ').map(x => x.replace(/\((shift\+tab|ctrl\+)[^)]*\)/g, '').trim()).filter(Boolean);
+  st.mode = (parts.find(x => /mode|⏵|accept|plan/i.test(x)) || '').replace(/^⏵+\s*/, '');
+  st.bg = parts.filter(x => /^(←\s*)?\d+\s+(shells?|agents?|tasks?)\b/.test(x)).map(x => x.replace(/^←\s*/, ''));
+
+  // spinner: "✻ Swirling… (12s · ↓ 121 tokens)" just above the prompt box
+  let sp = -1;
+  for (let i = end - 1; i >= Math.max(0, end - 8); i--) {
+    const l = L[i];
+    if (/^[^\s⏺❯⎿]\s+\S.*…/.test(l) && !DONE.test(l)) { sp = i; break; }
+  }
+  if (sp < 0) return st;
+  const m = L[sp].match(/^\S\s+(.*?…)\s*(?:\((.*)\))?\s*$/);
+  st.spinner = { verb: m ? m[1] : L[sp].slice(2), detail: m && m[2] ? m[2] : '' };
+  st.busy = true;
+
+  // queued messages sit right above the spinner: "❯ text" … "⎿  Queued · ctrl+x ctrl+s to send now"
+  let i = sp - 1;
+  while (i >= 0) {
+    if (NOISE(L[i])) { i--; continue; }
+    if (!/^\s*⎿\s+Queued\b/.test(L[i])) break;
+    let j = i - 1; const buf = [];
+    while (j >= 0 && !/^❯ /.test(L[j])) { buf.unshift(L[j].replace(/^  /, '')); j--; }
+    if (j < 0) break;
+    buf.unshift(L[j].slice(2));
+    st.queued.unshift(buf.join('\n').trim());
+    i = j - 1;
+  }
+  // what Claude is doing right now: the last block above that
+  const act = [];
+  for (; i >= 0 && act.length < 10; i--) {
+    const l = L[i];
+    if (NOISE(l)) continue;
+    if (/^❯ /.test(l) || DONE.test(l) || RULE.test(l)) break;
+    act.unshift(l);
+    if (/^⏺/.test(l) || (/^  [^\s⎿]/.test(l) && /…$/.test(l))) break;
+  }
+  const finishedText = act.length && /^⏺/.test(act[0]) && !act.some(l => /⎿|…/.test(l));
+  if (!finishedText) st.activity = act.map(l => l.replace(/^⏺ ?/, '● '));
+  return st;
+}
+
+const tmuxRun = (args, input) => execFileSync(TMUX, [...TMUX_SOCK, ...args], { encoding: 'utf8', timeout: 4000, input });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const KEYS = new Set(['SendNow', 'Escape', 'Enter', 'Up', 'Down', 'Left', 'Right', 'Tab', 'BTab', 'Space', 'BSpace', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'y', 'n']);
+
+async function sendText(pane, text) {
+  // Bracketed paste keeps multi-line messages as one message; then Enter submits it.
+  tmuxRun(['load-buffer', '-b', 'claude-viewer', '-'], text);
+  tmuxRun(['paste-buffer', '-p', '-r', '-d', '-b', 'claude-viewer', '-t', pane]);
+  await sleep(Math.min(1200, 150 + text.length / 20));
+  tmuxRun(['send-keys', '-t', pane, 'Enter']);
+}
+
+function openInTmux(acct, id) {
+  const file = findTranscript(acct, id); const c = file && load(file);
+  if (!c) throw new Error('chat not found');
+  let cwd = c.meta.cwd && fs.existsSync(c.meta.cwd) ? c.meta.cwd : HOME;
+  const title = c.meta.custom || c.meta.ai || 'chat';
+  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'chat';
+  const taken = new Set((() => { try { return tmuxRun(['list-sessions', '-F', '#{session_name}']).split('\n'); } catch { return []; } })());
+  let name = slug, i = 2; while (taken.has(name)) name = `${slug}-${i++}`;
+  tmuxRun(['new-session', '-d', '-s', name, '-c', cwd]);
+  setTimeout(() => { try { tmuxRun(['send-keys', '-t', name, `${C.accounts[acct].command} --resume ${id}`, 'Enter']); } catch { } }, 800);
+  tmuxCache.at = 0;
+  return name;
+}
+
+// ---------- pins & groups (owner's sidebar layout, kept on the Mac so every device sees the same) ----------
+const ORG = path.join(C.DATA, 'organize.json');
+let org = readJSON(ORG) || {};
+org.pins = org.pins || []; org.groups = org.groups || [];
+const KEY = /^[a-z0-9]{1,12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+function saveOrg() { const t = ORG + '.tmp'; fs.writeFileSync(t, JSON.stringify(org, null, 2)); fs.renameSync(t, ORG); }
+function cleanOrg(o) {
+  const uniq = a => [...new Set(a)];
+  const pins = uniq((Array.isArray(o.pins) ? o.pins : []).filter(k => typeof k === 'string' && KEY.test(k))).slice(0, 300);
+  const groups = (Array.isArray(o.groups) ? o.groups : []).slice(0, 60).map(g => ({
+    id: String(g && g.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 24) || Math.random().toString(36).slice(2, 10),
+    name: String(g && g.name || 'Group').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 60) || 'Group',
+    collapsed: !!(g && g.collapsed),
+    items: uniq((Array.isArray(g && g.items) ? g.items : []).filter(k => typeof k === 'string' && KEY.test(k))).slice(0, 500),
+  }));
+  return { pins, groups };
+}
+function renameKey(from, to) {
+  org.pins = org.pins.map(k => k === from ? to : k);
+  for (const g of org.groups) g.items = g.items.map(k => k === from ? to : k);
+  saveOrg();
+}
+
+// ---------- rename a chat (same as typing /rename) ----------
+async function renameChat(acct, id, name) {
+  name = String(name || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+  if (!name) throw new Error('Enter a name');
+  const procs = liveProcs(acct, id);
+  if (procs.length) {
+    const p = procs.find(x => x.tmux);
+    if (!p) throw new Error('This chat is open outside tmux (e.g. VS Code). Rename it there with /rename, or close it and rename here.');
+    let screen = ''; try { screen = tmuxRun(['capture-pane', '-p', '-J', '-t', p.tmux.pane]); } catch { }
+    const st = parseScreen(screen);
+    if (st.dialog) throw new Error('Claude is asking a question in this chat. Answer it first.');
+    if (p.status === 'busy' || st.busy) throw new Error('Claude is working in this chat. Rename it when it has finished.');
+    tmuxRun(['send-keys', '-t', p.tmux.pane, 'C-u']);
+    tmuxRun(['send-keys', '-t', p.tmux.pane, '-l', '/rename ' + name]); await sleep(350);
+    tmuxRun(['send-keys', '-t', p.tmux.pane, 'Enter']);
+    return { how: 'rename' };
+  }
+  const file = findTranscript(acct, id); if (!file) throw new Error('chat not found');
+  fs.appendFileSync(file, JSON.stringify({ type: 'custom-title', customTitle: name, sessionId: id }) + '\n' + JSON.stringify({ type: 'agent-name', agentName: name, sessionId: id }) + '\n');
+  return { how: 'file' };
+}
+
+// ---------- move a chat to another account (what ~/claude-move.py does, for one exact chat) ----------
+function liveProcs(acct, id) {
+  const tm = tmuxMap(), out = [];
+  const sdir = path.join(ACCOUNTS[acct], 'sessions');
+  let files = []; try { files = fs.readdirSync(sdir).filter(f => /^\d+\.json$/.test(f)); } catch { return out; }
+  for (const f of files) {
+    const s = readJSON(path.join(sdir, f));
+    if (s && s.sessionId === id && alive(s.pid)) out.push({ pid: s.pid, status: s.status, entrypoint: s.entrypoint, tmux: tm[String(s.pid)] || null });
+  }
+  return out;
+}
+function copyChat(from, to, id) {
+  const file = findTranscript(from, id); if (!file) throw new Error('chat not found');
+  const key = path.basename(path.dirname(file)); // the project folder name, exactly as Claude made it
+  const srcDir = path.dirname(file), dstDir = path.join(ACCOUNTS[to], 'projects', key);
+  fs.mkdirSync(dstDir, { recursive: true });
+  fs.copyFileSync(file, path.join(dstDir, id + '.jsonl'));
+  if (fs.existsSync(path.join(srcDir, id))) fs.cpSync(path.join(srcDir, id), path.join(dstDir, id), { recursive: true });   // subagent transcripts
+  const fh = path.join(ACCOUNTS[from], 'file-history', id);
+  if (fs.existsSync(fh)) fs.cpSync(fh, path.join(ACCOUNTS[to], 'file-history', id), { recursive: true });            // rewind history
+  fileIndex.set(to + '/' + id, path.join(dstDir, id + '.jsonl'));
+}
+async function moveChat(from, to, id) {
+  const procs = liveProcs(from, id);
+  const outside = procs.find(p => !p.tmux);
+  if (outside) throw new Error(`This chat is open in ${outside.entrypoint === 'claude-vscode' ? 'VS Code' : 'a terminal outside tmux'}. Close it there first, then move it.`);
+  if (procs.length > 1) throw new Error('This chat is open in more than one tmux window. Close the extra ones first.');
+  const p = procs[0];
+  if (p) {
+    let screen = ''; try { screen = tmuxRun(['capture-pane', '-p', '-J', '-t', p.tmux.pane]); } catch { }
+    if (p.status === 'busy' || parseScreen(screen).busy) throw new Error('Claude is working in this chat. Stop it or wait until it finishes, then move it.');
+    // close Claude: clear the prompt line, type /exit
+    tmuxRun(['send-keys', '-t', p.tmux.pane, 'C-u']);
+    tmuxRun(['send-keys', '-t', p.tmux.pane, '-l', '/exit']); await sleep(300);
+    tmuxRun(['send-keys', '-t', p.tmux.pane, 'Enter']);
+    for (let i = 0; i < 40 && alive(p.pid); i++) await sleep(250);
+    if (alive(p.pid)) { try { process.kill(p.pid, 'SIGTERM'); } catch { } for (let i = 0; i < 20 && alive(p.pid); i++) await sleep(250); }
+    if (alive(p.pid)) throw new Error('Claude did not close. Nothing was moved.');
+  }
+  copyChat(from, to, id);
+  // shares of this exact chat follow it
+  let changed = false;
+  for (const sh of store.shares) if (sh.kind === 'chat' && sh.acct === from && sh.sid === id) { sh.acct = to; changed = true; }
+  if (changed) saveStore();
+  renameKey(from + '/' + id, to + '/' + id);
+  let tmux;
+  if (p) { await sleep(700); tmuxRun(['send-keys', '-t', p.tmux.pane, `${C.accounts[to].command} --resume ${id}`, 'Enter']); tmux = p.tmux.name; }
+  else tmux = openInTmux(to, id);
+  tmuxCache.at = 0;
+  return tmux;
+}
+
+// ---------- usage per account (saved by statusline.js) ----------
+// Each account's latest 5-hour / weekly limits, saved by statusline.js (or any script writing the same files).
+function usageAll() {
+  const now = Date.now() / 1000, out = {};
+  for (const a of Object.keys(ACCOUNTS)) {
+    const j = readJSON(path.join(C.usageDir, `limits-${a}.json`)) || readJSON(path.join(C.usageDir, `limits-claude-${a}.json`));
+    const win = w => !w || typeof w.used_percentage !== 'number' ? null
+      : w.resets_at && w.resets_at < now ? { pct: 0, resets_at: null, reset: true } : { pct: Math.round(w.used_percentage), resets_at: w.resets_at || null };
+    out[a] = { five: j && win(j.five_hour), week: j && win(j.seven_day), updated: j ? j.updated_at : null, inactive: C.inactive.includes(a), note: C.notes[a] || '' };
+  }
+  return out;
+}
+
+// ---------- stats for the Home page (computed in stats.js, a worker thread) ----------
+const { Worker } = require('worker_threads');
+let statsWorker = null, statsReq = 0; const statsWait = new Map();
+function startStats() {
+  statsWorker = new Worker(path.join(__dirname, 'stats.js'));
+  statsWorker.on('message', m => { if (m.log) console.error(m.log); const w = statsWait.get(m.reqId); if (w) { statsWait.delete(m.reqId); w(m.data); } });
+  statsWorker.on('error', e => console.error('stats worker:', e.message));
+  statsWorker.on('exit', () => { statsWorker = null; for (const w of statsWait.values()) w({ ready: false, error: 'restarting' }); statsWait.clear(); setTimeout(startStats, 5000); });
+}
+startStats();
+function getStats(range) {
+  return new Promise(resolve => {
+    if (!statsWorker) return resolve({ ready: false, error: 'starting' });
+    const id = ++statsReq; statsWait.set(id, resolve);
+    statsWorker.postMessage({ type: 'get', reqId: id, range });
+    setTimeout(() => { if (statsWait.has(id)) { statsWait.delete(id); resolve({ ready: false, error: 'busy' }); } }, 15000);
+  });
+}
+
+// ---------- attachments ----------
+const UPLOADS = path.join(__dirname, 'uploads');
+const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.csv': 'text/plain; charset=utf-8', '.json': 'application/json' };
+function saveUpload(req) {
+  return new Promise((resolve, reject) => {
+    const raw = decodeURIComponent(String(req.headers['x-filename'] || 'file'));
+    const ext = (path.extname(raw).toLowerCase().replace(/[^.a-z0-9]/g, '') || '').slice(0, 10);
+    const stem = path.basename(raw, path.extname(raw)).replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'file';
+    const day = new Date().toISOString().slice(0, 10);
+    const dir = path.join(UPLOADS, day); fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `${Date.now().toString(36)}-${stem}${ext}`);
+    const chunks = []; let size = 0;
+    req.on('data', d => { size += d.length; if (size > 50e6) { reject(new Error('File is over 50 MB')); req.destroy(); } else chunks.push(d); });
+    req.on('end', () => { fs.writeFileSync(file, Buffer.concat(chunks)); resolve({ path: file, url: '/uploads/' + path.relative(UPLOADS, file), size }); });
+    req.on('error', reject);
+  });
+}
+function serveUpload(res, rel) {
+  const file = path.resolve(UPLOADS, decodeURIComponent(rel));
+  if (!file.startsWith(UPLOADS + path.sep) || !fs.existsSync(file)) return send(res, 404, { error: 'not found' });
+  res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'" });
+  fs.createReadStream(file).pipe(res);
+}
+
+// ---------- who is asking ----------
+// Two listeners. LOCAL (127.0.0.1:4545) is this Mac only: always the owner.
+// REMOTE (127.0.0.1:4546) is only reached through `tailscale serve`, which adds Tailscale-User-Login itself and strips
+// any copy a visitor sends, so the login can be trusted. Owner rights go only to the Mac's own Tailscale login.
+const REMOTE_PORT = C.remotePort;
+const TS_PORT = C.tailscalePort; // the https port tailscale serves on
+const TS_BIN = ['/usr/local/bin/tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale'].find(p => fs.existsSync(p));
+let ts = { host: '', owner: '', at: 0 };
+function tsInfo() {
+  if (C.tailscale && TS_BIN && Date.now() - ts.at > 60000) {
+    ts.at = Date.now();
+    try {
+      const d = JSON.parse(execFileSync(TS_BIN, ['status', '--json'], { encoding: 'utf8', timeout: 5000 }));
+      ts.host = String(d.Self.DNSName || '').replace(/\.$/, '').toLowerCase() || ts.host;
+      ts.owner = String((d.User[String(d.Self.UserID)] || {}).LoginName || ts.owner).toLowerCase();
+    } catch (e) { console.error('tailscale status:', String(e.message).slice(0, 200)); }
+  }
+  return ts;
+}
+const LOCAL_HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
+function remoteHosts() { const h = tsInfo().host; return new Set([h, `${h}:${TS_PORT}`, `127.0.0.1:${REMOTE_PORT}`, `localhost:${REMOTE_PORT}`]); }
+function decodeHdr(v) { // non-ASCII names arrive RFC 2047 encoded (=?utf-8?q?...?=)
+  v = String(v || '');
+  const m = v.match(/^=\?utf-8\?([qb])\?(.*)\?=$/i);
+  if (!m) return v;
+  try { return m[1].toLowerCase() === 'b' ? Buffer.from(m[2], 'base64').toString('utf8') : decodeURIComponent(m[2].replace(/_/g, ' ').replace(/=([0-9a-f]{2})/gi, '%$1')); } catch { return v; }
+}
+// Returns the user for an allowed request, or null. Also blocks other websites (Origin + custom header on writes)
+// and DNS rebinding (Host must be one of ours).
+function who(req, via) {
+  const write = req.method === 'POST';
+  const hosts = via === 'local' ? LOCAL_HOSTS : remoteHosts();
+  if (!hosts.has(String(req.headers.host || '').toLowerCase())) return null;
+  if (write) {
+    if (req.headers['x-claude-viewer'] !== '1') return null;
+    const o = req.headers.origin;
+    if (o && !hosts.has(o.replace(/^https?:\/\//, '').toLowerCase())) return null;
+  }
+  if (via === 'local') return { login: tsInfo().owner || 'local', name: 'You', owner: true };
+  const login = String(req.headers['tailscale-user-login'] || '').trim().toLowerCase();
+  if (!login) return null; // tagged devices / anything not through tailscale serve
+  const user = { login, name: decodeHdr(req.headers['tailscale-user-name']) || login, owner: !!tsInfo().owner && login === tsInfo().owner };
+  if (!user.owner) seen(user);
+  return user;
+}
+
+// ---------- shares: who may see / chat in which chat or tmux session ----------
+const SHARES = path.join(C.DATA, 'shares.json');
+let store = readJSON(SHARES) || {};
+store.shares = store.shares || []; store.people = store.people || {};
+function saveStore() { const t = SHARES + '.tmp'; fs.writeFileSync(t, JSON.stringify(store, null, 2)); fs.renameSync(t, SHARES); }
+let seenDirty = false;
+function seen(user) {
+  const p = store.people[user.login];
+  if (!p || p.name !== user.name || Date.now() - (p.last || 0) > 60000) { store.people[user.login] = { name: user.name, last: Date.now() }; seenDirty = true; }
+}
+setInterval(() => { if (seenDirty) { seenDirty = false; saveStore(); } }, 15000).unref();
+const LOGIN = /^[^\s@<>"']{1,100}@[^\s@<>"']{1,200}$|^[A-Za-z0-9._-]{1,100}@github$/;
+// 'owner' | 'chat' | 'view' | null
+function access(user, acct, id, tmuxName) {
+  if (user.owner) return 'owner';
+  let best = null;
+  for (const sh of store.shares) {
+    if (sh.login !== user.login) continue;
+    const hit = sh.kind === 'chat' ? sh.acct === acct && sh.sid === id
+      : sh.kind === 'tmux' && !!sh.tmux && (tmuxName !== undefined ? tmuxName : (paneFor(acct, id) || {}).name) === sh.tmux;
+    if (hit && best !== 'chat') best = sh.mode;
+  }
+  return best;
+}
+const GUEST_KEYS = new Set(['Escape', 'SendNow']); // guests can stop / send-now, never answer permission prompts
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let b = ''; req.setEncoding('utf8');
+    req.on('data', d => { b += d; if (b.length > 300000) { reject(new Error('too large')); req.destroy(); } });
+    req.on('end', () => { try { resolve(JSON.parse(b || '{}')); } catch { reject(new Error('bad json')); } });
+  });
+}
+
+// ---------- http ----------
+const INDEX = path.join(__dirname, 'index.html');
+function send(res, code, body, type = 'application/json; charset=utf-8') {
+  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
+  res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+}
+const okSession = (acct, id) => !!ACCOUNTS[acct] && UUID.test(id || '');
+const uploadsBy = new Map(); // upload path -> login (so a guest can see what they themselves attached)
+
+function sessionsFor(user) {
+  const all = listSessions();
+  if (user.owner) {
+    for (const s of all) s.shared = store.shares.filter(sh => (sh.kind === 'chat' && sh.acct === s.acct && sh.sid === s.id) || (sh.kind === 'tmux' && s.tmux && sh.tmux === s.tmux)).length;
+    return all.map(s => ({ ...s, access: 'owner' }));
+  }
+  const out = [];
+  for (const s of all) {
+    const a = access(user, s.acct, s.id, s.live ? s.tmux || null : null);
+    if (a) out.push({ ...s, access: a, canSend: s.canSend && a === 'chat', cwd: base(s.cwd) });
+  }
+  return out;
+}
+const base = p => String(p || '').split('/').filter(Boolean).pop() || '';
+
+async function handle(req, res, via) {
+  const u = new URL(req.url, 'http://x');
+  const user = who(req, via);
+  if (!user) return send(res, 403, { error: 'forbidden' });
+  const write = req.method === 'POST';
+  try {
+    if (u.pathname === '/api/me') {
+      const t = tsInfo();
+      return send(res, 200, { login: user.login, name: user.name, owner: user.owner, remote: via === 'remote', url: t.host ? `https://${t.host}${TS_PORT === 443 ? '' : ':' + TS_PORT}/` : '',
+        accounts: Object.entries(C.accounts).map(([id, x]) => ({ id, label: x.label, ...(user.owner ? { command: x.command } : {}) })), uploads: user.owner ? UPLOADS : '', home: user.owner ? C.HOME : '' });
+    }
+    if (write && u.pathname === '/api/upload') {
+      if (!user.owner) {
+        const a = access(user, String(req.headers['x-acct'] || ''), String(req.headers['x-id'] || ''));
+        if (a !== 'chat') return send(res, 403, { error: 'You can only view this chat.' });
+      }
+      const r = await saveUpload(req);
+      uploadsBy.set(path.relative(UPLOADS, r.path), user.login);
+      return send(res, 200, r);
+    }
+    if (write) {
+      const body = await readBody(req);
+      // sharing (owner only)
+      if (u.pathname === '/api/share' || u.pathname === '/api/unshare') {
+        if (!user.owner) return send(res, 403, { error: 'Only the owner can share.' });
+        if (u.pathname === '/api/unshare') {
+          store.shares = store.shares.filter(sh => sh.id !== body.shareId); saveStore();
+          return send(res, 200, { ok: true });
+        }
+        const login = String(body.login || '').trim().toLowerCase();
+        if (!LOGIN.test(login)) return send(res, 400, { error: 'Enter their Tailscale login, e.g. name@example.com' });
+        if (login === tsInfo().owner) return send(res, 400, { error: 'That is you; you already see everything.' });
+        const mode = body.mode === 'chat' ? 'chat' : 'view';
+        let sh;
+        if (body.kind === 'tmux') {
+          const name = String(body.tmux || ''); if (!name || name.length > 200) return send(res, 400, { error: 'bad tmux session' });
+          sh = { kind: 'tmux', tmux: name };
+        } else {
+          if (!okSession(body.acct, body.id)) return send(res, 400, { error: 'bad session' });
+          sh = { kind: 'chat', acct: body.acct, sid: body.id };
+        }
+        const same = x => x.login === login && x.kind === sh.kind && (sh.kind === 'tmux' ? x.tmux === sh.tmux : x.acct === sh.acct && x.sid === sh.sid);
+        const prev = store.shares.find(same);
+        if (prev) { prev.mode = mode; prev.title = String(body.title || prev.title || '').slice(0, 200); }
+        else store.shares.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...sh, login, mode, title: String(body.title || '').slice(0, 200), created: Date.now() });
+        saveStore();
+        return send(res, 200, { ok: true });
+      }
+      if (u.pathname === '/api/organize') {
+        if (!user.owner) return send(res, 403, { error: 'owner only' });
+        org = cleanOrg(body); saveOrg();
+        return send(res, 200, { ok: true, org });
+      }
+      const { acct, id } = body;
+      if (!okSession(acct, id)) return send(res, 400, { error: 'bad session' });
+      const a = access(user, acct, id);
+      if (!a) return send(res, 403, { error: 'This chat is not shared with you.' });
+      if (u.pathname === '/api/answer') {
+        if (a !== 'owner') return send(res, 403, { error: 'Only the owner can answer Claude\'s questions.' });
+        const steps = Array.isArray(body.steps) ? body.steps.slice(0, 40) : [];
+        const pp = paneFor(acct, id);
+        if (!pp) return send(res, 409, { error: 'This chat is not running in tmux.' });
+        for (const st of steps) {
+          if (st && typeof st.key === 'string') {
+            if (!KEYS.has(st.key) || st.key === 'SendNow') return send(res, 400, { error: 'key not allowed' });
+            tmuxRun(['send-keys', '-t', pp.pane, st.key]);
+          } else if (st && typeof st.text === 'string') {
+            const t = st.text.replace(/[\r\n]+/g, ' ').slice(0, 4000);
+            if (t) tmuxRun(['send-keys', '-t', pp.pane, '-l', t]);
+          } else continue;
+          await sleep(st && st.text ? 250 : 120);
+        }
+        return send(res, 200, { ok: true });
+      }
+      if (u.pathname === '/api/rename') {
+        if (a !== 'owner') return send(res, 403, { error: 'Only the owner can rename chats.' });
+        return send(res, 200, { ok: true, ...(await renameChat(acct, id, body.name)) });
+      }
+      if (u.pathname === '/api/move') {
+        if (a !== 'owner') return send(res, 403, { error: 'Only the owner can move chats.' });
+        if (!ACCOUNTS[body.to] || body.to === acct) return send(res, 400, { error: 'pick another account' });
+        return send(res, 200, { ok: true, tmux: await moveChat(acct, body.to, id), acct: body.to, id });
+      }
+      if (u.pathname === '/api/open') {
+        if (a !== 'owner') return send(res, 403, { error: 'Only the owner can start chats.' });
+        return send(res, 200, { ok: true, tmux: openInTmux(acct, id) });
+      }
+      if (a === 'view') return send(res, 403, { error: 'You can only view this chat.' });
+      const p = paneFor(acct, id);
+      if (!p) return send(res, 409, { error: 'This chat is not running in tmux, so it can only be viewed.' });
+      if (u.pathname === '/api/send') {
+        let text = String(body.text || '').replace(/\r\n?/g, '\n').trimEnd();
+        if (!text) return send(res, 400, { error: 'empty message' });
+        // A guest's message is labelled, which also stops it starting with / (commands), ! (shell) or # (memory).
+        if (!user.owner) text = `[from ${user.name !== user.login ? user.name + ' <' + user.login + '>' : user.login}]\n` + text;
+        await sendText(p.pane, text);
+        return send(res, 200, { ok: true, tmux: p.name });
+      }
+      if (u.pathname === '/api/key') {
+        if (!KEYS.has(body.key) || (!user.owner && !GUEST_KEYS.has(body.key))) return send(res, 400, { error: 'key not allowed' });
+        tmuxRun(['send-keys', '-t', p.pane, ...(body.key === 'SendNow' ? ['C-x', 'C-s'] : [body.key])]);
+        return send(res, 200, { ok: true });
+      }
+      return send(res, 404, { error: 'not found' });
+    }
+    if (u.pathname === '/api/stats') {
+      if (!user.owner) return send(res, 403, { error: 'owner only' });
+      const range = ['7', '30', '90', 'all'].includes(u.searchParams.get('range')) ? u.searchParams.get('range') : '30';
+      return send(res, 200, await getStats(range));
+    }
+    if (u.pathname === '/api/usage') {
+      if (!user.owner) return send(res, 403, { error: 'owner only' });
+      return send(res, 200, { usage: usageAll(), now: Date.now() });
+    }
+    if (u.pathname === '/api/shares') {
+      if (!user.owner) return send(res, 403, { error: 'owner only' });
+      const people = Object.entries(store.people).map(([login, p]) => ({ login, name: p.name, last: p.last }));
+      return send(res, 200, { shares: store.shares, people });
+    }
+    if (u.pathname === '/api/screen') {
+      const acct = u.searchParams.get('acct'), id = u.searchParams.get('id');
+      if (!okSession(acct, id)) return send(res, 400, { error: 'bad session' });
+      if (!access(user, acct, id)) return send(res, 403, { error: 'not shared with you' });
+      const p = paneFor(acct, id);
+      if (!p) return send(res, 200, { screen: null });
+      const screen = tmuxRun(['capture-pane', '-p', '-J', '-t', p.pane]).replace(/\s+$/, '');
+      return send(res, 200, { screen, tmux: p.name, state: parseScreen(screen) });
+    }
+    if (u.pathname.startsWith('/uploads/')) {
+      const rel = decodeURIComponent(u.pathname.slice(9));
+      if (!user.owner) { // guests: only files that appear in a chat shared with them, or that they uploaded
+        const [acct, id] = String(u.searchParams.get('s') || '').split('/');
+        const mine = uploadsBy.get(rel) === user.login;
+        let ok = mine;
+        if (!ok && okSession(acct, id) && access(user, acct, id)) {
+          const c = load(findTranscript(acct, id) || '');
+          ok = !!c && c.items.some(it => it.k === 'user' && typeof it.text === 'string' && it.text.includes(path.join(UPLOADS, rel)));
+        }
+        if (!ok) return send(res, 404, { error: 'not found' });
+      }
+      return serveUpload(res, u.pathname.slice(9));
+    }
+    if (u.pathname === '/' || u.pathname === '/index.html') {
+      res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+      return send(res, 200, fs.readFileSync(INDEX), 'text/html; charset=utf-8');
+    }
+    if (u.pathname === '/api/sessions') return send(res, 200, { sessions: sessionsFor(user), now: Date.now(), ...(user.owner ? { org } : {}) });
+    if (u.pathname === '/api/session') {
+      const acct = u.searchParams.get('acct'), id = u.searchParams.get('id');
+      const from = Math.max(0, parseInt(u.searchParams.get('from') || '0', 10) || 0);
+      if (!okSession(acct, id)) return send(res, 400, { error: 'bad session' });
+      if (!access(user, acct, id)) return send(res, 403, { error: 'not shared with you' });
+      const file = findTranscript(acct, id);
+      const c = file && load(file);
+      if (!c) return send(res, 404, { error: 'not found' });
+      return send(res, 200, {
+        items: c.items.slice(from), total: c.items.length,
+        meta: { title: c.meta.custom || c.meta.ai || c.meta.first || 'Untitled', cwd: user.owner ? c.meta.cwd || '' : base(c.meta.cwd) },
+      });
+    }
+    send(res, 404, { error: 'not found' });
+  } catch (e) {
+    send(res, 500, { error: String(e && e.message || e) });
+  }
+}
+
+http.createServer((req, res) => handle(req, res, 'local'))
+  .listen(PORT, HOST, () => console.log(`Claude Viewer on http://localhost:${PORT}`));
+http.createServer((req, res) => handle(req, res, 'remote'))
+  .listen(REMOTE_PORT, '127.0.0.1', () => console.log(`Tailscale side on 127.0.0.1:${REMOTE_PORT} (reach it via tailscale serve)`));
+tsInfo();

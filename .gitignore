@@ -1,0 +1,12 @@
+# your machine, your data
+config.json
+data/
+uploads/
+logs/
+.backups/
+node_modules/
+.DS_Store
+*.tmp
+stats-cache.json
+shares.json
+organize.json
