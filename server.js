@@ -100,6 +100,7 @@ function ingest(c, j) {
   if (j.cwd && !m.cwd) m.cwd = j.cwd; // the folder the chat was started in (later `cd`s don't change where it lives)
   if (j.type !== 'user' && j.type !== 'assistant') return;
   if (j.isSidechain) return;
+  { const t = Date.parse(j.timestamp || ''); if (t && !(t <= (m.lastTs || 0))) m.lastTs = t; } // last real message, not housekeeping writes
   if (j.uuid) { if (c.seen.has(j.uuid)) return; c.seen.add(j.uuid); }
   const ts = j.timestamp;
   const content = j.message && j.message.content;
@@ -222,7 +223,7 @@ function listSessions() {
     out.push({
       acct: s.acct, id: s.id, live: s.live, status: s.status, tmux: s.tmux || null, where: s.where || null, canSend: !!s.canSend,
       title: c.meta.custom || c.meta.ai || s.name || c.meta.first || 'Untitled',
-      first: c.meta.first || '', last: c.meta.last || '', cwd: c.meta.cwd || '', updated: c.mtime, count: c.items.length,
+      first: c.meta.first || '', last: c.meta.last || '', cwd: c.meta.cwd || '', updated: c.meta.lastTs || c.mtime, count: c.items.length,
     });
   }
   out.sort((x, y) => (y.live - x.live) || (y.updated - x.updated));

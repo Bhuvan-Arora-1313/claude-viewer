@@ -1087,9 +1087,10 @@ $('#note').onclick = e => {
     .catch(err => { toast(err.message); e.target.disabled = false; e.target.textContent = 'Open in tmux'; });
 };
 
-let termOpen = false, termAuto = false;
+let termOpen = false, termAuto = false, termSig = '';
 $('#termbtn').onclick = () => { termOpen = !termOpen; termAuto = false; pollScreen(); };
-$('#termclose').onclick = () => { termOpen = false; termAuto = false; $('#term').hidden = true; };
+let termDismissed = '';
+$('#termclose').onclick = () => { termOpen = false; termAuto = false; $('#term').hidden = true; termDismissed = termSig; };
 $('#term').addEventListener('click', e => { const k = e.target.dataset.key; if (k) key(k); });
 const ASK = /Do you want|❯\s*\d+\.|Esc to cancel|\(y\/n\)|\[y\/n\]|Enter to confirm|Press Enter/i;
 async function pollScreen() {
@@ -1102,9 +1103,16 @@ async function pollScreen() {
     liveState = j.state || null; renderLive(); updateComposer();
     if (j.screen == null) return;
     const lines = j.screen.split('\n'), tail = lines.slice(-30).join('\n');
-    const asking = ASK.test(lines.slice(-25).join('\n'));
-    if (asking && !termOpen && !(liveState && liveState.dialog)) { termOpen = true; termAuto = true; }
+    // Fallback for prompts the card can't show: only when Claude's message box is covered (no two ─── lines at
+    // the bottom) and the prompt-like text sits below the last ─── line, never in the conversation above it.
+    let lastRule = -1; lines.forEach((l, i) => { if (/^─{10,}/.test(l)) lastRule = i; });
+    const bottom = lines.slice(Math.max(lastRule + 1, lines.length - 25)).join('\n');
+    const covered = !!liveState && liveState.busy === null && !liveState.dialog;
+    const asking = covered && ASK.test(bottom);
+    const sig = asking ? bottom.replace(/\s+/g, ' ').slice(-400) : '';
+    if (asking && !termOpen && sig !== termDismissed) { termOpen = true; termAuto = true; }
     if (!asking && termAuto) { termOpen = false; termAuto = false; }
+    termSig = sig;
     $('#term').classList.toggle('ask', asking);
     $('#termlab').textContent = asking ? (me.owner ? 'Claude is asking you something in the terminal' : 'Claude is waiting for the owner to answer a question') : `Terminal · ${j.tmux}`;
     $('#term').hidden = !termOpen;
