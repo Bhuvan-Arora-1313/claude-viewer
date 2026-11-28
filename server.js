@@ -98,6 +98,18 @@ function ingest(c, j) {
   if (j.type === 'custom-title' && j.customTitle) m.custom = j.customTitle;
   if (j.type === 'ai-title' && j.aiTitle) m.ai = j.aiTitle;
   if (j.cwd && !m.cwd) m.cwd = j.cwd; // the folder the chat was started in (later `cd`s don't change where it lives)
+  // a message you sent while Claude was working, which Claude took in mid-turn
+  if (j.type === 'attachment' && j.attachment && j.attachment.type === 'queued_command' && j.attachment.origin && j.attachment.origin.kind === 'human' && !j.isSidechain) {
+    const pr = j.attachment.prompt;
+    const text = stripReminders(typeof pr === 'string' ? pr : Array.isArray(pr) ? pr.filter(b => b && b.type === 'text').map(b => b.text).join('\n') : '');
+    if (text && !(j.uuid && c.seen.has(j.uuid))) {
+      if (j.uuid) c.seen.add(j.uuid);
+      m.prompts++; if (!m.first) m.first = text.slice(0, 200); m.last = text.slice(0, 200);
+      const t = Date.parse(j.timestamp || ''); if (t && !(t <= (m.lastTs || 0))) m.lastTs = t;
+      push(c, { k: 'user', text: cut(text), ts: j.timestamp, midturn: true });
+    }
+    return;
+  }
   if (j.type !== 'user' && j.type !== 'assistant') return;
   if (j.isSidechain) return;
   { const t = Date.parse(j.timestamp || ''); if (t && !(t <= (m.lastTs || 0))) m.lastTs = t; } // last real message, not housekeeping writes

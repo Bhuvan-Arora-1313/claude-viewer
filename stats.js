@@ -10,7 +10,7 @@ const os = require('os');
 const C = require('./config');
 const ACCOUNTS = Object.fromEntries(Object.entries(C.accounts).map(([id, a]) => [id, a.dir]));
 const CACHE = path.join(C.DATA, 'stats-cache.json');
-const VERSION = 4;
+const VERSION = 5;
 const GAP = 10 * 60 * 1000;          // a pause longer than this ends a stretch of screen time
 const TURN_CAP = 3 * 3600 * 1000;    // one turn of Claude working never counts for more than this
 const CHUNK = 8 * 1024 * 1024;
@@ -66,6 +66,12 @@ const isPrompt = t => t && !/^\s*</.test(t); // commands, task notifications, ba
 function ingest(r, j) {
   if (j.type === 'custom-title' && j.customTitle) { r.title = j.customTitle; return; }
   if (j.type === 'ai-title' && j.aiTitle && !r.title) { r.title = j.aiTitle; return; }
+  if (j.type === 'attachment' && j.attachment && j.attachment.type === 'queued_command' && j.attachment.origin && j.attachment.origin.kind === 'human' && r.main && !j.isSidechain) {
+    const ts = Date.parse(j.timestamp || ''), pr = j.attachment.prompt;
+    const text = typeof pr === 'string' ? pr : Array.isArray(pr) ? pr.filter(b => b && b.type === 'text').map(b => b.text).join('\n') : '';
+    if (ts && text) { const d = day(r, ts); d.p++; d.w += words(text); r.hours[new Date(ts).getHours()]++; activity(r, ts, false); }
+    return;
+  }
   if (j.type !== 'user' && j.type !== 'assistant') return;
   const ts = Date.parse(j.timestamp || ''); if (!ts) return;
   if (j.cwd && !r.project) r.project = j.cwd;
