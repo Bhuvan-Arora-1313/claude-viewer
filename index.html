@@ -562,7 +562,7 @@ let sessions = [], current = null, acctFilter = LS.get('acct', 'all');
 let me = { owner: true }; // replaced by /api/me at start
 
 // ---------------- Appearance (per device) ----------------
-const AP_DEFAULT = { theme: 'auto', accent: '', wall: 'none', dim: 62, blur: 0, glass: 25, font: 'system', code: 'system', fs: 15, lh: 1.6, cw: 860, own: '' };
+const AP_DEFAULT = { theme: 'auto', accent: '', wall: 'live', dim: 45, blur: 0, glass: 25, font: 'system', code: 'system', fs: 15, lh: 1.6, cw: 860, own: '' };
 let ap = { ...AP_DEFAULT, ...LS.get('appearance', {}) };
 const THEMES = [
   ['auto', 'Auto', ['#faf9f7', '#1a1918']], ['warm', 'Warm dark', ['#1a1918', '#262422', '#e07b52']], ['midnight', 'Midnight', ['#0f1420', '#182132', '#6ea8ff']],
