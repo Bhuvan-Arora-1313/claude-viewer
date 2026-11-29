@@ -675,7 +675,6 @@ function access(user, acct, id, tmuxName) {
   return best;
 }
 const canDash = user => user.owner || store.shares.some(sh => sh.kind === 'home' && sh.login === user.login); // the Home stats page
-const GUEST_KEYS = new Set(['Escape', 'SendNow']); // guests can stop / send-now, never answer permission prompts
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -770,7 +769,8 @@ async function handle(req, res, via) {
       const a = access(user, acct, id);
       if (!a) return send(res, 403, { error: 'This chat is not shared with you.' });
       if (u.pathname === '/api/answer') {
-        if (a !== 'owner') return send(res, 403, { error: 'Only the owner can answer Claude\'s questions.' });
+        if (a !== 'owner' && a !== 'chat') return send(res, 403, { error: 'You can only view this chat.' });
+        if (a === 'chat') console.log(new Date().toISOString().slice(11, 19), `${user.login} answered a question in ${acct}/${id}`);
         const steps = Array.isArray(body.steps) ? body.steps.slice(0, 40) : [];
         const pp = paneFor(acct, id);
         if (!pp) return send(res, 409, { error: 'This chat is not running in tmux.' });
@@ -812,7 +812,8 @@ async function handle(req, res, via) {
         return send(res, 200, { ok: true, tmux: p.name });
       }
       if (u.pathname === '/api/key') {
-        if (!KEYS.has(body.key) || (!user.owner && !GUEST_KEYS.has(body.key))) return send(res, 400, { error: 'key not allowed' });
+        // people with Can chat press the same keys you can, except Shift+Tab, which changes the session's permission mode
+        if (!KEYS.has(body.key) || (!user.owner && body.key === 'BTab')) return send(res, 400, { error: 'key not allowed' });
         tmuxRun(['send-keys', '-t', p.pane, ...(body.key === 'SendNow' ? ['C-x', 'C-s'] : [body.key])]);
         return send(res, 200, { ok: true });
       }

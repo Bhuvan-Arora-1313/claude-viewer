@@ -26,7 +26,7 @@ So I put a web page on top of it. Claude Code still runs in tmux like before. Th
 
 ![The Move window showing each account's 5-hour and weekly usage](docs/move.jpg)
 
-**Share one chat, not your whole laptop.** With Tailscale Serve, the viewer gets an HTTPS address on your tailnet. You decide, chat by chat, who can see it and who can type in it. Guests see the chats you shared and nothing else. They can't answer permission prompts, start new chats, or run slash commands, and every message they send is labelled with their name.
+**Share one chat, not your whole laptop.** With Tailscale Serve, the viewer gets an HTTPS address on your tailnet. You decide, chat by chat, who can see it and who can type in it. Guests see the chats you shared and nothing else. With **Can chat** they can also answer Claude's questions and permission prompts the way you do. They can't start new chats, switch the permission mode, or run slash commands, and every message they send is labelled with their name.
 
 **A Home page you can leave open.** It has no text box, so nothing you bump into ends up in a chat. Instead it shows your streak, screen time, hours Claude spent working, prompts, words you typed, lines of code Claude wrote, tokens in and out, and which projects, accounts, tools and models you lean on. If you leave a chat open and walk away, the page goes back to Home after 15 minutes.
 
@@ -97,7 +97,7 @@ Out of the box the server listens on 127.0.0.1 only. It checks the Host header s
 
 Remote access goes through a second port that only Tailscale Serve talks to. Tailscale stamps each request with the visitor's login and strips any copy the visitor tries to send, and the viewer uses that login to decide what they can see. Your own login gets full access. Anyone else gets only what you shared with them.
 
-Keep one thing in mind: giving someone **Can chat** on a session means they can ask Claude to do anything that session is allowed to do on your machine. Share chats that run in a project folder you're happy for them to touch, or give **Can view**.
+Keep one thing in mind: giving someone **Can chat** on a session means they can ask Claude to do anything that session is allowed to do on your machine, and approve its permission prompts too. Share chats that run in a project folder you're happy for them to touch, or give **Can view**.
 
 ## Caveats
 

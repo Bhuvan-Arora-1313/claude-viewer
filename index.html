@@ -278,7 +278,7 @@ body.drop #main::after { content: "Drop files to attach"; position: fixed; inset
 .lnk { font-size: 11px; opacity: .7; }
 .badge { font-size: 10.5px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
 body.guest .owner-only { display: none !important; }
-body.guest #term [data-key]:not([data-key="Escape"]) { display: none; }
+body.guest #term [data-key="BTab"], body.guestview #term [data-key]:not([data-key="Escape"]) { display: none; }
 @media (hover: none) { .copy { opacity: 1; } }
 /* sidebar groups, pins, menus */
 .item { position: relative; }
@@ -540,7 +540,7 @@ body.dk #hits i { mix-blend-mode: screen; }
         <select id="shmode"><option value="view">Can view</option><option value="chat">Can chat</option></select>
         <button class="btn primary" id="shadd">Share</button>
       </div>
-      <div class="warn" id="shwarn" hidden><b>Can chat</b> lets them ask Claude to do anything this session can do on your Mac, like run commands or read and edit files. Only Claude's permission questions stay yours to answer, and their messages are labelled with their name.</div>
+      <div class="warn" id="shwarn" hidden><b>Can chat</b> lets them ask Claude to do anything this session can do on your Mac, like run commands or read and edit files, and answer Claude's permission questions the same way you do. Their messages are labelled with their name. Only switching the permission mode stays yours.</div>
     </div>
     <div class="lbl">People with access</div>
     <div id="shlist"></div>
@@ -1166,6 +1166,7 @@ function updateComposer() {
   if (!current) { $('#composer').hidden = true; return; }
   $('#composer').hidden = false;
   const s = curSession(), can = !!(s && s.canSend);
+  document.body.classList.toggle('guestview', !me.owner && !(s && s.access === 'chat'));
   input.disabled = !can; $('#send').disabled = !can; $('#attach').disabled = !can;
   const busy = isBusy(s), asking = !!(liveState && liveState.dialog);
   $('#stop').style.display = can && busy ? '' : 'none';
@@ -1344,7 +1345,7 @@ async function pollScreen() {
     if (!asking && termAuto) { termOpen = false; termAuto = false; }
     termSig = sig;
     $('#term').classList.toggle('ask', asking);
-    $('#termlab').textContent = asking ? (me.owner ? 'Claude is asking you something in the terminal' : 'Claude is waiting for the owner to answer a question') : `Terminal · ${j.tmux}`;
+    $('#termlab').textContent = asking ? (me.owner || (curSession() || {}).access === 'chat' ? 'Claude is asking you something in the terminal' : 'Claude is waiting for an answer to a question') : `Terminal · ${j.tmux}`;
     $('#term').hidden = !termOpen;
     if (termOpen) { const sc = $('#screen'); sc.textContent = tail; sc.scrollTop = sc.scrollHeight; }
   } catch {}
@@ -1389,7 +1390,7 @@ $('#live').addEventListener('click', e => {
 // ----- Claude's questions in the terminal, as a card -----
 let askOpen = null; // which option's text box is open: "t3" (type an answer) or "n2" (add a note)
 function askHTML(d) {
-  const owner = me.owner;
+  const s0 = curSession(), owner = me.owner || !!(s0 && s0.access === 'chat'); // Can chat guests answer too
   const multi = d.options.some(o => o.checked !== null && !o.type);
   const tabs = d.tabs ? `<div class="tabs">${d.tabs.map(t => `<span class="${t.submit ? '' : t.done ? 'done' : ''} ${!t.submit && d.question.includes(t.label) ? 'cur' : ''}">${t.submit ? 'Submit' : (t.done ? '✓ ' : '') + esc(t.label)}</span>`).join('')}</div>` : '';
   const body = d.body && d.body.length ? `<pre>${esc(d.body.join('\n'))}</pre>` : '';
@@ -1402,7 +1403,7 @@ function askHTML(d) {
     return `<div><button class="opt ${o.cursor ? 'cursor' : ''}" ${owner ? `data-opt="${o.n}" data-type="${o.type ? 1 : ''}"` : 'disabled'}>${box}<span><span class="ol">${esc(o.type ? (o.label.replace(/\.$/, '') + '…') : o.label)}</span>${desc}</span>${note}</button>${input}</div>`;
   }).join('');
   const foot = owner ? `<div class="foot">${multi ? '<button class="btn primary" data-k="Right">Next →</button>' : ''}<button class="btn" data-k="Escape">Cancel (Esc)</button></div>`
-    : '<div class="wait">Waiting for the owner to answer this.</div>';
+    : '<div class="wait">View only · someone with chat access has to answer this.</div>';
   return `<div class="ask"><div class="ah"><span>Claude is asking</span><span class="grow"></span><button class="btn" data-term>Terminal</button></div>${tabs}
     ${d.title ? `<div class="atitle">${esc(d.title)}</div>` : ''}${body}<div class="q">${esc(d.question)}</div>
     ${d.review && d.review.length ? `<div class="review">${esc(d.review.join('\n'))}</div>` : ''}<div class="opts">${opts}</div>${foot}</div>`;
