@@ -134,6 +134,8 @@ pre:hover .copy { opacity: 1; }
 .btwq { font-weight: 600; margin-bottom: 6px; } .btwq .tag { font: 12px var(--mono); color: var(--accent); margin-right: 8px; font-weight: 600; }
 .btwa > :first-child { margin-top: 0; } .btwa > :last-child { margin-bottom: 0; } .btwa .ans { color: var(--muted); }
 .btwb .time { font-size: 11.5px; color: var(--faint); margin-top: 6px; }
+.livepanel pre { max-height: 46vh; overflow: auto; font-size: 12.5px; line-height: 1.45; }
+.livepanel .ph { font-size: 12px; color: var(--muted); margin: 6px 0; } .livepanel .pk { display: flex; flex-wrap: wrap; gap: 6px; }
 .livebtw .lh { display: flex; align-items: center; gap: 8px; } .livebtw .lh .grow { flex: 1; }
 .cmd { font: 13px var(--mono); color: var(--muted); display: flex; justify-content: flex-end; }
 .cmd span { border: 1px dashed var(--line); border-radius: 8px; padding: 3px 10px; }
@@ -1009,8 +1011,18 @@ function checkVersion(v) {
   const quiet = !current && $('#appdlg').hidden && pop.hidden;
   if (quiet) location.reload(); else $('#upd').hidden = false;
 }
+// After /clear (or /new, /resume, a Move) the tmux window carries on with a different chat. Follow it there.
+let following = null;
+function followWindow() {
+  const cs = current && curSession(); if (!current) { following = null; return; }
+  const k = current.acct + '/' + current.id;
+  if (cs && cs.live && cs.tmux) { following = { tmux: cs.tmux, k, at: Date.now() }; return; }
+  if (!following || following.k !== k || Date.now() - following.at > 120000) return;
+  const nx = sessions.find(x => x.live && x.tmux === following.tmux && x.acct + '/' + x.id !== k);
+  if (nx) { following = null; toast('This window moved on to a new chat, so the page followed it'); location.hash = `${nx.acct}/${nx.id}`; }
+}
 async function refreshList() {
-  try { const r = await fetch('/api/sessions'); const j = await r.json(); sessions = j.sessions; checkVersion(j.ver); if (j.org && pop.hidden && !dragging) org = j.org; if (!dragging) { renderFilters(); renderList(); } updateTop(); computeMood(); } catch {}
+  try { const r = await fetch('/api/sessions'); const j = await r.json(); sessions = j.sessions; checkVersion(j.ver); if (j.org && pop.hidden && !dragging) org = j.org; if (!dragging) { renderFilters(); renderList(); } updateTop(); computeMood(); followWindow(); } catch {}
 }
 
 // ---------------- conversation ----------------
@@ -1178,11 +1190,11 @@ function updateComposer() {
   document.body.classList.toggle('guestview', !me.owner && !(s && s.access === 'chat'));
   document.body.classList.toggle('canchat', !me.owner && !!(s && s.access === 'chat'));
   input.disabled = !can; $('#send').disabled = !can; $('#attach').disabled = !can;
-  const busy = isBusy(s), asking = !!(liveState && liveState.dialog);
+  const busy = isBusy(s), asking = !!(liveState && (liveState.dialog || liveState.panel));
   $('#stop').style.display = can && busy ? '' : 'none';
   $('#chat').classList.toggle('busy', !!busy);
   $('#termbtn').style.display = can ? '' : 'none';
-  input.placeholder = !can ? 'View only' : s.status === 'starting' && !asking ? 'Claude is starting…' : asking ? 'Answer Claude\'s question above first' : busy ? 'Claude is working · your message will go in when it finishes' : `Message Claude in ${s.tmux} · Enter to send · Shift+Enter for a new line`;
+  input.placeholder = !can ? 'View only' : s.status === 'starting' && !asking ? 'Claude is starting…' : asking ? (liveState.panel ? 'Close Claude\'s panel above first' : 'Answer Claude\'s question above first') : busy ? 'Claude is working · your message will go in when it finishes' : `Message Claude in ${s.tmux} · Enter to send · Shift+Enter for a new line`;
   let note = '';
   if (!me.owner) { note = !s ? '' : s.access === 'view' ? 'Shared with you · view only' : !s.live ? "Shared with you · this chat isn't running right now" : !can ? 'Shared with you · this chat is running outside tmux, so it is view-only' : ''; }
   else if (!s || !s.live) note = `This chat isn't running right now. <button class="btn" id="openbtn">Open in tmux</button> <span>starts it on account ${current.acct.toUpperCase()} so you can chat here.</span>`;
@@ -1385,6 +1397,11 @@ function renderLive() {
   if (current && s && s.live) {
     if (st && st.btw) html += `<div class="livecard livebtw"><div class="lh"><span>Side question</span><span class="grow"></span>${st.btw.a ? '<button class="btn" data-btwcopy>Copy</button>' : ''}<button class="btn" data-btwclose>Close</button></div><div class="btwb" style="border:0;padding:4px 0 0;background:none">${btwHTML(st.btw.q, st.btw.a)}</div></div>`;
     if (st && st.dialog) html += askHTML(st.dialog);
+    if (st && st.panel) { // /usage, /help, /status, /config…: Claude's own panels, with the keys they need
+      const can = me.owner || (s && s.access === 'chat'), h = st.panel.hint;
+      const keys = [[/←|→|switch|adjust/i.test(h) && 'Left', '←'], [/←|→|switch|adjust/i.test(h) && 'Right', '→'], [/↑|↓|navigate|select/i.test(h) && 'Up', '↑'], [/↑|↓|navigate|select/i.test(h) && 'Down', '↓'], [/Enter|select|confirm|save/i.test(h) && 'Enter', 'Enter'], [/Tab/.test(h) && 'Tab', 'Tab'], [/Space/i.test(h) && 'Space', 'Space'], ['Escape', 'Close (Esc)']].filter(k => k[0]);
+      html += `<div class="livecard livepanel"><div class="lh"><span>Claude is showing a panel</span></div><pre>${esc(st.panel.text)}</pre><div class="ph">${esc(h)}</div>${can ? `<div class="pk">${keys.map(([k, l]) => `<button class="btn" data-pk="${k}">${l}</button>`).join('')}</div>` : ''}</div>`;
+    }
     if (st && st.activity && st.activity.length) html += `<div class="livecard"><div class="lh">Now</div><pre>${esc(st.activity.join('\n'))}</pre></div>`;
     if (st && st.queued) html += st.queued.map(q => `<div class="queued"><div class="bubble">${esc(q)}</div><div class="qm">Queued · Claude reads it when it finishes this step <button class="btn" data-sendnow>Send now</button></div></div>`).join('');
     if (isBusy(s) && !(st && st.dialog)) {
@@ -1407,6 +1424,7 @@ function renderLive() {
 }
 $('#live').addEventListener('click', e => {
   if (e.target.closest('[data-btwclose]')) { key('Escape'); setTimeout(pollScreen, 400); return; }
+  const pk = e.target.closest('[data-pk]'); if (pk) { key(pk.dataset.pk); return; }
   if (e.target.closest('[data-btwcopy]')) { copy((liveState && liveState.btw && liveState.btw.a) || '', 'Answer copied'); return; }
   if (!e.target.closest('[data-sendnow]')) return;
   e.target.disabled = true; e.target.textContent = 'Sending…';
@@ -1430,7 +1448,7 @@ function askHTML(d) {
   const foot = owner ? `<div class="foot">${multi ? '<button class="btn primary" data-k="Right">Next →</button>' : ''}<button class="btn" data-k="Escape">Cancel (Esc)</button></div>`
     : '<div class="wait">View only · someone with chat access has to answer this.</div>';
   return `<div class="ask"><div class="ah"><span>Claude is asking</span><span class="grow"></span><button class="btn" data-term>Terminal</button></div>${tabs}
-    ${d.title ? `<div class="atitle">${esc(d.title)}</div>` : ''}${body}<div class="q">${esc(d.question)}</div>
+    ${d.title ? `<div class="atitle">${esc(d.title)}</div>` : ''}${d.lead ? `<div class="q">${esc(d.question)}</div>${body}` : `${body}<div class="q">${esc(d.question)}</div>`}
     ${d.review && d.review.length ? `<div class="review">${esc(d.review.join('\n'))}</div>` : ''}<div class="opts">${opts}</div>${foot}</div>`;
 }
 const repeat = (k, n) => Array.from({ length: n }, () => ({ key: k }));

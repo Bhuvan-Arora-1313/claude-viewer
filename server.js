@@ -93,6 +93,7 @@ function load(file) {
   return c;
 }
 
+const noAnsi = t => String(t || '').replace(/\u001b?\[(?:\d{1,3};)*\d{1,3}m/g, ''); // colour codes in command output
 function push(c, item) { item.n = c.items.length; c.items.push(item); }
 
 // ---------- /btw side questions ----------
@@ -140,7 +141,7 @@ function ingest(c, j) {
       if (/^\/?btw$/.test(name)) return; // shown from the btw panel instead, with its answer
       return push(c, { k: 'cmd', text: `${name.startsWith('/') ? '' : '/'}${name}${args ? ' ' + args : ''}`, ts: j.timestamp });
     }
-    if (s.includes('<local-command-stdout>')) { const out = tag(s, 'local-command-stdout'); if (out && !/forked /.test(out)) push(c, { k: 'cmdout', text: cut(out), ts: j.timestamp }); }
+    if (s.includes('<local-command-stdout>')) { const out = noAnsi(tag(s, 'local-command-stdout')); if (out && !/forked /.test(out)) push(c, { k: 'cmdout', text: cut(out), ts: j.timestamp }); }
     return;
   }
   if (j.type !== 'user' && j.type !== 'assistant') return;
@@ -159,7 +160,7 @@ function ingest(c, j) {
         return push(c, { k: 'cmd', text: `${name.startsWith('/') ? '' : '/'}${name}${args ? ' ' + args : ''}`, ts });
       }
       if (s.startsWith('<local-command-stdout>')) {
-        const out = tag(s, 'local-command-stdout'); if (out) push(c, { k: 'cmdout', text: cut(out), ts }); return;
+        const out = noAnsi(tag(s, 'local-command-stdout')); if (out) push(c, { k: 'cmdout', text: cut(out), ts }); return;
       }
       if (s.startsWith('<local-command-caveat>')) return;
       if (s.startsWith('<bash-input>')) return push(c, { k: 'bash', text: tag(s, 'bash-input'), ts });
@@ -352,11 +353,13 @@ function parseDialog(L, rules) {
     let lastOpt = -1; for (let i = last; i >= Math.max(0, last - 12); i--) if (OPT.test(L[i])) { lastOpt = i; break; }
     if (lastOpt < 0) return null;
     const tabs = L.slice(Math.max(0, lastOpt - 80), lastOpt).filter(l => /^←.*→$/.test(l.trim()));
-    if (!tabs.length || !/Submit/.test(tabs[tabs.length - 1])) return null;
+    const submitStep = tabs.length && /Submit/.test(tabs[tabs.length - 1]);
+    const bare = last - lastOpt <= 1 && !L.slice(lastOpt).some(l => RULE.test(l)); // nothing but the options at the bottom
+    if (!submitStep && !bare) return null;
     hintAt = lastOpt + 1;
   }
   // the dialog sits below the last ─── line; AskUserQuestion has one more ─── just above "Chat about this"
-  const prevRule = from => { for (let i = from - 1; i >= 0; i--) if (RULE.test(L[i])) return i; return -1; };
+  const prevRule = from => { for (let i = from - 1; i >= 0; i--) if (RULE.test(L[i]) || /^▔{10,}$/.test(String(L[i]).trim())) return i; return -1; };
   const r = prevRule(hintAt);
   if (r < 0 || hintAt - r > 80) return null;
   let start = r + 1;
@@ -399,7 +402,7 @@ function parseDialog(L, rules) {
   if (!d.options.length) return null;
   // the title block of a permission prompt also holds the preview (file contents, diff, command)
   d.body = d.title.slice(1, 40); d.title = (d.title[0] || '').trim();
-  if (!d.question && d.title) { d.question = d.title; d.title = ''; }
+  if (!d.question && d.title) { d.question = d.title; d.title = ''; d.lead = true; } // a heading with text under it
   return d;
 }
 
@@ -417,6 +420,7 @@ function parseBtw(L) {
   let foot = -1;
   for (let i = L.length - 1; i >= Math.max(0, L.length - 4); i--) if (/Esc to close$/.test(L[i].trim())) { foot = i; break; }
   if (foot < 0) return null;
+  if (!/copy|fork|clear history|browse/.test(L[foot]) && !L.slice(Math.max(0, foot - 3), foot).some(l => /Answering/.test(l))) return null;
   let sep = -1; for (let i = foot - 1; i >= Math.max(0, foot - 120); i--) if (/^▔{10,}$/.test(L[i].trim())) { sep = i; break; }
   if (sep < 0) return null;
   let qi = -1; for (let i = foot - 1; i > sep; i--) if (/^\s{1,3}\/btw\s/.test(L[i])) { qi = i; break; }
@@ -434,6 +438,21 @@ function parseBtw(L) {
   const loading = /^\S?\s*Answering…?$/.test(a) || !/to copy/.test(L[foot]);
   return { q, a: loading ? '' : a, loading };
 }
+function parsePanel(L) {
+  let last = L.length - 1; while (last >= 0 && !L[last].trim()) last--;
+  if (last < 0 || !/Esc to (close|cancel|exit|go back)|Enter to (save|confirm|select)/i.test(L[last])) return null;
+  let sep = -1; for (let i = last - 1; i >= Math.max(0, last - 150); i--) if (RULE.test(L[i]) || /^▔{10,}$/.test(L[i].trim())) { sep = i; break; }
+  const lines = L.slice(sep + 1, last).map(l => l.replace(/^  /, ''));
+  while (lines.length && !lines[0].trim()) lines.shift();
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  return { title: (lines[0] || '').trim().slice(0, 80), text: lines.slice(-40).join('\n'), hint: L[last].trim() };
+}
+// Is Claude's text box on screen? If not, something (a menu, a panel, start-up) is covering it and typing would go there.
+function promptVisible(L, rules) {
+  if (rules.length < 2) return false;
+  const a = rules[rules.length - 2], b = rules[rules.length - 1];
+  return b - a <= 30 && L.slice(b + 1).filter(l => l.trim()).length <= 6 && L.slice(a + 1, b).some(l => /^[❯!#>]/.test(l));
+}
 function parseScreen(screen) {
   const L = screen.split('\n').map(l => l.replace(/\s+$/, ''));
   const rules = []; L.forEach((l, i) => { if (RULE.test(l)) rules.push(i); });
@@ -441,7 +460,8 @@ function parseScreen(screen) {
   if (st.btw) return st; // the side-question panel covers the prompt box
   st.dialog = parseDialog(L, rules);
   if (st.dialog) { st.busy = true; return st; }
-  if (rules.length < 2) return st; // something else is covering the prompt box
+  st.prompt = promptVisible(L, rules);
+  if (!st.prompt) { st.panel = parsePanel(L); return st; } // something else is covering the prompt box
   const end = rules[rules.length - 2];
   const footer = L.slice(rules[rules.length - 1] + 1).filter(l => l.trim());
   const modeLine = footer.find(l => /⏵|mode on|esc to interrupt|accept edits|plan mode/.test(l)) || '';
@@ -877,6 +897,13 @@ async function handle(req, res, via) {
         if (!user.owner && /^\//.test(text.trim())) console.log(new Date().toISOString().slice(11, 19), `${user.login} ran ${text.trim().split(/\s/)[0]} in ${acct}/${id}`);
         else if (!user.owner) text = `[from ${user.name !== user.login ? user.name + ' <' + user.login + '>' : user.login}]\n` + text;
         await closeBtw(p.pane, id);
+        let scr = null;
+        for (let t = 0; t < 12; t++) { // a moment for transient screens (start-up, a just-closed panel) to clear
+          scr = parseScreen(tmuxRun(['capture-pane', '-p', '-J', '-t', p.pane]).replace(/\s+$/, ''));
+          if (scr.prompt || scr.dialog || scr.panel) break;
+          await sleep(250);
+        }
+        if (!scr.prompt) return send(res, 409, { error: scr.dialog ? 'Claude is asking something first. Answer it above, then send again.' : scr.panel ? `Claude is showing ${scr.panel.title ? '“' + scr.panel.title + '”' : 'a panel'}. Close it above, then send again.` : 'Claude\'s text box is not on screen right now. Open Terminal to see why, then send again.', covered: true });
         await sendText(p.pane, text);
         return send(res, 200, { ok: true, tmux: p.name });
       }
