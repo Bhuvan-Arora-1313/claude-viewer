@@ -223,6 +223,12 @@ function listSessions() {
     if (!byKey.has(key)) byKey.set(key, { acct: r.acct, id: r.id, file: r.file, live: false });
   }
 
+  for (const [k, L] of launching) {
+    if (Date.now() - L.at > LAUNCH_MS) continue;
+    const prev = byKey.get(k); if (prev && prev.live) continue;
+    const [acct, id] = k.split('/'); const file = findTranscript(acct, id);
+    if (file) byKey.set(k, { acct, id, file, live: true, status: 'starting', tmux: L.name, canSend: true, where: 'tmux' });
+  }
   for (const k of [...org.pins, ...org.groups.flatMap(g => g.items)]) {
     if (byKey.has(k)) continue;
     const [acct, id] = k.split('/'); const file = findTranscript(acct, id);
@@ -244,6 +250,43 @@ function listSessions() {
 
 // ---------- two-way: drive the tmux pane that runs a session ----------
 // Find the tmux pane of the live Claude process for this chat (most recently active if several).
+// ---------- chats the viewer just started (Move / Open in tmux) ----------
+// Claude registers a session only after its start-up prompts (like "Do you trust this folder?"), so for two minutes
+// we remember the pane we launched it in. The page can show those prompts, and folder trust is answered for you
+// when the account the chat came from already trusts that folder.
+const launching = new Map(); // "acct/id" -> { pane, name, at, cwd, trustFrom, answered }
+const LAUNCH_MS = 120000;
+const claudeJson = acct => path.resolve(ACCOUNTS[acct]) === path.join(HOME, '.claude') ? path.join(HOME, '.claude.json') : path.join(ACCOUNTS[acct], '.claude.json');
+function trusts(acct, dir) {
+  const p = (readJSON(claudeJson(acct)) || {}).projects || {};
+  for (let d = path.resolve(dir); ; d = path.dirname(d)) { if (p[d] && p[d].hasTrustDialogAccepted) return true; if (d === path.dirname(d)) return false; }
+}
+function registered(acct, id) {
+  const sdir = path.join(ACCOUNTS[acct], 'sessions');
+  let files = []; try { files = fs.readdirSync(sdir).filter(f => /^\d+\.json$/.test(f)); } catch { return false; }
+  return files.some(f => { const s = readJSON(path.join(sdir, f)); return s && s.sessionId === id && alive(s.pid); });
+}
+function watchLaunch(acct, id, info) {
+  const key = acct + '/' + id;
+  launching.set(key, { ...info, at: Date.now(), answered: false });
+  const tick = () => {
+    const L = launching.get(key); if (!L) return;
+    if (Date.now() - L.at > LAUNCH_MS || registered(acct, id)) { launching.delete(key); tmuxCache.at = 0; return; }
+    let screen = ''; try { screen = tmuxRun(['capture-pane', '-p', '-J', '-t', L.pane]); } catch { launching.delete(key); return; }
+    const lines = screen.split('\n');
+    const yesAt = lines.findIndex(l => /Yes, I trust this folder/i.test(l)), noAt = lines.findIndex(l => /No, exit/i.test(l));
+    if (!L.answered && yesAt >= 0 && L.trustFrom && trusts(L.trustFrom, L.cwd)) {
+      L.answered = true;
+      const num = lines[yesAt].match(/(\d+)\.\s+Yes, I trust/i);
+      const keys = num ? [num[1]] : /❯/.test(lines[yesAt]) ? ['Enter'] : noAt >= 0 && /❯/.test(lines[noAt]) ? [yesAt > noAt ? 'Down' : 'Up', 'Enter'] : null;
+      if (keys) (async () => { for (const k of keys) { try { tmuxRun(['send-keys', '-t', L.pane, k]); } catch { } await sleep(250); } })();
+      console.log(`trusted ${L.cwd} on account ${acct} (already trusted on ${L.trustFrom})`);
+    }
+    setTimeout(tick, 700);
+  };
+  setTimeout(tick, 1200);
+}
+
 function paneFor(acct, id) {
   const tm = tmuxMap();
   const sdir = path.join(ACCOUNTS[acct], 'sessions');
@@ -255,6 +298,7 @@ function paneFor(acct, id) {
     const t = tm[String(s.pid)];
     if (t && (!best || (s.updatedAt || 0) > best.at)) best = { pane: t.pane, name: t.name, at: s.updatedAt || 0 };
   }
+  if (!best) { const L = launching.get(acct + '/' + id); if (L && Date.now() - L.at < LAUNCH_MS) best = { pane: L.pane, name: L.name, at: L.at, starting: true }; }
   return best;
 }
 
@@ -379,7 +423,7 @@ async function sendText(pane, text) {
   tmuxRun(['send-keys', '-t', pane, 'Enter']);
 }
 
-function openInTmux(acct, id) {
+function openInTmux(acct, id, trustFrom = acct) {
   const file = findTranscript(acct, id); const c = file && load(file);
   if (!c) throw new Error('chat not found');
   let cwd = c.meta.cwd && fs.existsSync(c.meta.cwd) ? c.meta.cwd : HOME;
@@ -389,6 +433,7 @@ function openInTmux(acct, id) {
   let name = slug, i = 2; while (taken.has(name)) name = `${slug}-${i++}`;
   tmuxRun(['new-session', '-d', '-s', name, '-c', cwd]);
   setTimeout(() => { try { tmuxRun(['send-keys', '-t', name, `${C.accounts[acct].command} --resume ${id}`, 'Enter']); } catch { } }, 800);
+  try { const pane = tmuxRun(['display-message', '-p', '-t', name, '#{pane_id}']).trim(); watchLaunch(acct, id, { pane, name, cwd, trustFrom }); } catch { }
   tmuxCache.at = 0;
   return name;
 }
@@ -484,8 +529,10 @@ async function moveChat(from, to, id) {
   if (changed) saveStore();
   renameKey(from + '/' + id, to + '/' + id);
   let tmux;
-  if (p) { await sleep(700); tmuxRun(['send-keys', '-t', p.tmux.pane, `${C.accounts[to].command} --resume ${id}`, 'Enter']); tmux = p.tmux.name; }
-  else tmux = openInTmux(to, id);
+  if (p) {
+    await sleep(700); tmuxRun(['send-keys', '-t', p.tmux.pane, `${C.accounts[to].command} --resume ${id}`, 'Enter']); tmux = p.tmux.name;
+    const c0 = load(findTranscript(to, id) || ''); watchLaunch(to, id, { pane: p.tmux.pane, name: tmux, cwd: (c0 && c0.meta.cwd) || HOME, trustFrom: from });
+  } else tmux = openInTmux(to, id, from);
   tmuxCache.at = 0;
   return tmux;
 }
@@ -741,6 +788,7 @@ async function handle(req, res, via) {
       const p = paneFor(acct, id);
       if (!p) return send(res, 409, { error: 'This chat is not running in tmux, so it can only be viewed.' });
       if (u.pathname === '/api/send') {
+        if (p.starting) return send(res, 409, { error: 'Claude is still starting in that window. Try again in a moment.' });
         let text = String(body.text || '').replace(/\r\n?/g, '\n').trimEnd();
         if (!text) return send(res, 400, { error: 'empty message' });
         // A guest's message is labelled, which also stops it starting with / (commands), ! (shell) or # (memory).

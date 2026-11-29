@@ -979,7 +979,7 @@ function updateComposer() {
   $('#stop').style.display = can && busy ? '' : 'none';
   $('#chat').classList.toggle('busy', !!busy);
   $('#termbtn').style.display = can ? '' : 'none';
-  input.placeholder = !can ? 'View only' : asking ? 'Answer Claude\'s question above first' : busy ? 'Claude is working · your message will go in when it finishes' : `Message Claude in ${s.tmux} · Enter to send · Shift+Enter for a new line`;
+  input.placeholder = !can ? 'View only' : s.status === 'starting' && !asking ? 'Claude is starting…' : asking ? 'Answer Claude\'s question above first' : busy ? 'Claude is working · your message will go in when it finishes' : `Message Claude in ${s.tmux} · Enter to send · Shift+Enter for a new line`;
   let note = '';
   if (!me.owner) { note = !s ? '' : s.access === 'view' ? 'Shared with you · view only' : !s.live ? "Shared with you · this chat isn't running right now" : !can ? 'Shared with you · this chat is running outside tmux, so it is view-only' : ''; }
   else if (!s || !s.live) note = `This chat isn't running right now. <button class="btn" id="openbtn">Open in tmux</button> <span>starts it on account ${current.acct.toUpperCase()} so you can chat here.</span>`;
