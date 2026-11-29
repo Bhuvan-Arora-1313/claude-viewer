@@ -1465,23 +1465,25 @@ function renderStatus() {
 
 // ---------------- sharing (owner) ----------------
 let shareData = { shares: [], people: [] };
-const describe = sh => sh.kind === 'tmux' ? `tmux “${sh.tmux}”` : (sessions.find(x => x.acct === sh.acct && x.id === sh.sid) || {}).title || sh.title || 'a chat';
+const describe = sh => sh.kind === 'home' ? 'Home dashboard (view only)' : sh.kind === 'tmux' ? `tmux “${sh.tmux}”` : (sessions.find(x => x.acct === sh.acct && x.id === sh.sid) || {}).title || sh.title || 'a chat';
 async function loadShares() { try { shareData = await (await fetch('/api/shares')).json(); } catch {} }
 function shareRow(sh, withWhat) {
   return `<div class="shr"><span class="who">${esc(sh.login)}${withWhat ? ` <span class="what">· ${esc(describe(sh))}</span>` : sh.kind === 'tmux' ? ` <span class="what">· all of tmux “${esc(sh.tmux)}”</span>` : ''}</span>
-    <select data-mode="${sh.id}"><option value="view" ${sh.mode === 'view' ? 'selected' : ''}>Can view</option><option value="chat" ${sh.mode === 'chat' ? 'selected' : ''}>Can chat</option></select>
+    ${sh.kind === 'home' ? '<span class="what">Can view</span>' : `<select data-mode="${sh.id}"><option value="view" ${sh.mode === 'view' ? 'selected' : ''}>Can view</option><option value="chat" ${sh.mode === 'chat' ? 'selected' : ''}>Can chat</option></select>`}
     <button class="btn rm" data-rm="${sh.id}">Remove</button></div>`;
 }
 function renderShare() {
-  const s = curSession(); if (!current) return;
-  const mine = shareData.shares.filter(sh => (sh.kind === 'chat' && sh.acct === current.acct && sh.sid === current.id) || (sh.kind === 'tmux' && s && s.tmux && sh.tmux === s.tmux));
-  $('#sharewhat').textContent = (s && s.title) || current.title || '';
-  $('#shscope').innerHTML = `<option value="chat">This chat only</option>` + (s && s.tmux ? `<option value="tmux">Everything in tmux “${esc(s.tmux)}”, incl. future chats there</option>` : '');
+  const s = curSession(), dash = !current;
+  $('#shmode').style.display = dash ? 'none' : '';
+  if (dash) $('#shmode').value = 'view';
+  const mine = dash ? shareData.shares.filter(sh => sh.kind === 'home') : shareData.shares.filter(sh => (sh.kind === 'chat' && sh.acct === current.acct && sh.sid === current.id) || (sh.kind === 'tmux' && s && s.tmux && sh.tmux === s.tmux));
+  $('#sharewhat').textContent = dash ? 'Home dashboard' : (s && s.title) || current.title || '';
+  $('#shscope').innerHTML = dash ? '<option value="home">Home dashboard, view only (no chats)</option>' : `<option value="chat">This chat only</option>` + (s && s.tmux ? `<option value="tmux">Everything in tmux “${esc(s.tmux)}”, incl. future chats there</option>` : '');
   $('#shlist').innerHTML = mine.length ? mine.map(sh => shareRow(sh, false)).join('') : '<div class="none">Only you</div>';
   $('#shall').innerHTML = shareData.shares.length ? shareData.shares.map(sh => shareRow(sh, true)).join('') : '<div class="none">Nothing shared yet</div>';
   $('#shalld').querySelector('summary').textContent = `All shares (${shareData.shares.length})`;
   $('#people').innerHTML = shareData.people.sort((a, b) => b.last - a.last).map(p => `<option value="${esc(p.login)}">${esc(p.name)}</option>`).join('');
-  $('#shlink').textContent = me.url ? me.url + `#${current.acct}/${current.id}` : 'Tailscale link not available';
+  $('#shlink').textContent = me.url ? me.url + (dash ? '#home' : `#${current.acct}/${current.id}`) : 'Tailscale link not available';
   $('#shwarn').hidden = $('#shmode').value !== 'chat';
 }
 $('#sharebtn').onclick = async () => { await loadShares(); renderShare(); $('#sharedlg').hidden = false; setTimeout(() => $('#shlogin').focus(), 50); };
@@ -1494,7 +1496,7 @@ async function addShare() {
   const s = curSession(), login = $('#shlogin').value.trim(), kind = $('#shscope').value, mode = $('#shmode').value;
   if (!login) { $('#shlogin').focus(); return; }
   try {
-    await api('/api/share', kind === 'tmux' ? { kind, tmux: s.tmux, login, mode, title: s.title } : { kind, acct: current.acct, id: current.id, login, mode, title: (s && s.title) || current.title });
+    await api('/api/share', kind === 'home' ? { kind, login, mode: 'view', title: 'Home dashboard' } : kind === 'tmux' ? { kind, tmux: s.tmux, login, mode, title: s.title } : { kind, acct: current.acct, id: current.id, login, mode, title: (s && s.title) || current.title });
     $('#shlogin').value = ''; toast(`Shared with ${login}`); await loadShares(); renderShare(); refreshList();
   } catch (e) { toast(e.message); }
 }
@@ -1557,7 +1559,7 @@ function openSession(acct, id) {
   termOpen = false; termAuto = false; $('#term').hidden = true; $('#pending').innerHTML = ''; askOpen = null; setTimeout(renderHeld, 0); quotes = []; renderQuotes(); liveState = null; renderLive(); pollScreen(); atts = []; renderAtts();
   input.value = LS.get(`draft:${acct}/${id}`, ''); autosize();
   $('#chat').innerHTML = '<div class="empty">Loading…</div>';
-  $('#resume').style.display = ''; $('#sharebtn').style.display = me.owner ? '' : 'none'; $('#movebtn').style.display = me.owner ? '' : 'none';
+  $('#resume').style.display = ''; $('#sharebtn').style.display = me.owner ? '' : 'none'; $('#sharebtn').title = 'Share this chat with someone on Tailscale'; $('#movebtn').style.display = me.owner ? '' : 'none';
   updateTop(); renderList(); poll(true);
 }
 $('#resume').onclick = () => { if (!current) return; const acc = (me.accounts || []).find(x => x.id === current.acct); copy(`${(acc && acc.command) || 'claude'} --resume ${current.id}`, 'Resume command copied'); };
@@ -1593,6 +1595,7 @@ function showHome() {
   $('#composer').hidden = true; $('#term').hidden = true; $('#pending').innerHTML = ''; liveState = null; renderLive();
   $('#ttl').textContent = 'Home'; $('#sub').textContent = 'Your Claude Code, across every account';
   ['#termbtn', '#resume', '#sharebtn', '#movebtn'].forEach(x => $(x).style.display = 'none');
+  if (me.owner) { $('#sharebtn').style.display = ''; $('#sharebtn').title = 'Let someone on Tailscale see this dashboard'; }
   document.title = 'Home · Claude Viewer';
   $('#chat').className = 'home';
   renderList();
@@ -1600,7 +1603,7 @@ function showHome() {
   clearInterval(homeTimer); homeTimer = setInterval(() => { if (!current) loadHome(true); }, 60000);
 }
 async function loadHome(quiet) {
-  if (!me.owner) { $('#chat').innerHTML = `<div class="empty"><b>Shared with you</b>Pick a chat on the left.</div>`; return; }
+  if (!me.owner && !me.dash) { $('#chat').innerHTML = `<div class="empty"><b>Shared with you</b>Pick a chat on the left.</div>`; return; }
   if (!quiet && !$('#chat .tiles')) $('#chat').innerHTML = '<div class="empty">Loading your stats…</div>';
   const my = token;
   try {
@@ -1671,7 +1674,7 @@ function renderHome(d, all, usage) {
   const mtot = d.models.reduce((t, m) => t + m[1], 0) || 1;
   const models = d.models.map(([n, c]) => `<div class="hrow"><span class="nm">${esc(n.replace(/^claude-/, '').replace(/-(\d)-(\d)$/, ' $1.$2').replace(/-(\d)$/, ' $1').replace(/^./, x => x.toUpperCase()))}</span><span class="hb"><i style="width:${c / mtot * 100}%"></i></span><span class="vv">${Math.round(c / mtot * 100)}%</span></div>`).join('');
   const cmax = Math.max(1, ...d.topChats.map(c => c.screen));
-  const chats = d.topChats.map(c => `<div class="hrow"><span class="nm"><span class="acct ${c.acct}">${c.acct}</span><a href="#${c.acct}/${c.id}">${esc(c.title || 'Untitled')}</a></span><span class="hb"><i style="width:${c.screen / cmax * 100}%"></i></span><span class="vv">${fmtH(c.screen)}</span></div>`).join('');
+  const chats = d.topChats.map(c => `<div class="hrow"><span class="nm"><span class="acct ${c.acct}">${c.acct}</span>${c.id ? `<a href="#${c.acct}/${c.id}">${esc(c.title || 'Untitled')}</a>` : esc(c.title || 'Untitled')}</span><span class="hb"><i style="width:${c.screen / cmax * 100}%"></i></span><span class="vv">${fmtH(c.screen)}</span></div>`).join('');
   const bd = d.busiest;
   $('#chat').innerHTML = `
   <div class="hh"><div><h2>${greeting()}</h2><div class="sub2">Your Claude Code across all accounts · ${rangeName}</div><div class="sub2 nowline" id="nowline"></div></div><div class="ranges">${ranges}</div></div>

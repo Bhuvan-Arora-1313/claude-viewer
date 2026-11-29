@@ -663,6 +663,7 @@ function access(user, acct, id, tmuxName) {
   }
   return best;
 }
+const canDash = user => user.owner || store.shares.some(sh => sh.kind === 'home' && sh.login === user.login); // the Home stats page
 const GUEST_KEYS = new Set(['Escape', 'SendNow']); // guests can stop / send-now, never answer permission prompts
 
 function readBody(req) {
@@ -707,7 +708,7 @@ async function handle(req, res, via) {
     if (u.pathname === '/api/me') {
       const t = tsInfo();
       return send(res, 200, { login: user.login, name: user.name, owner: user.owner, remote: via === 'remote', url: t.host ? `https://${t.host}${TS_PORT === 443 ? '' : ':' + TS_PORT}/` : '',
-        accounts: Object.entries(C.accounts).map(([id, x]) => ({ id, label: x.label, ...(user.owner ? { command: x.command } : {}) })), uploads: user.owner ? UPLOADS : '', home: user.owner ? C.HOME : '' });
+        accounts: Object.entries(C.accounts).map(([id, x]) => ({ id, label: x.label, ...(user.owner ? { command: x.command } : {}) })), uploads: user.owner ? UPLOADS : '', home: user.owner ? C.HOME : '', dash: canDash(user) });
     }
     if (write && u.pathname === '/api/upload') {
       if (!user.owner) {
@@ -730,17 +731,19 @@ async function handle(req, res, via) {
         const login = String(body.login || '').trim().toLowerCase();
         if (!LOGIN.test(login)) return send(res, 400, { error: 'Enter their Tailscale login, e.g. name@example.com' });
         if (login === tsInfo().owner) return send(res, 400, { error: 'That is you; you already see everything.' });
-        const mode = body.mode === 'chat' ? 'chat' : 'view';
+        let mode = body.mode === 'chat' ? 'chat' : 'view';
         let sh;
-        if (body.kind === 'tmux') {
+        if (body.kind === 'home') sh = { kind: 'home' };
+        else if (body.kind === 'tmux') {
           const name = String(body.tmux || ''); if (!name || name.length > 200) return send(res, 400, { error: 'bad tmux session' });
           sh = { kind: 'tmux', tmux: name };
         } else {
           if (!okSession(body.acct, body.id)) return send(res, 400, { error: 'bad session' });
           sh = { kind: 'chat', acct: body.acct, sid: body.id };
         }
-        const same = x => x.login === login && x.kind === sh.kind && (sh.kind === 'tmux' ? x.tmux === sh.tmux : x.acct === sh.acct && x.sid === sh.sid);
+        const same = x => x.login === login && x.kind === sh.kind && (sh.kind === 'home' ? true : sh.kind === 'tmux' ? x.tmux === sh.tmux : x.acct === sh.acct && x.sid === sh.sid);
         const prev = store.shares.find(same);
+        if (sh.kind === 'home') mode = 'view'; // the dashboard is read-only
         if (prev) { prev.mode = mode; prev.title = String(body.title || prev.title || '').slice(0, 200); }
         else store.shares.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...sh, login, mode, title: String(body.title || '').slice(0, 200), created: Date.now() });
         saveStore();
@@ -805,12 +808,15 @@ async function handle(req, res, via) {
       return send(res, 404, { error: 'not found' });
     }
     if (u.pathname === '/api/stats') {
-      if (!user.owner) return send(res, 403, { error: 'owner only' });
+      if (!canDash(user)) return send(res, 403, { error: 'owner only' });
       const range = ['7', '30', '90', 'all'].includes(u.searchParams.get('range')) ? u.searchParams.get('range') : '30';
-      return send(res, 200, await getStats(range));
+      const st = await getStats(range);
+      if (user.owner || !st.ready) return send(res, 200, st);
+      // guests with dashboard access: folder names instead of full paths, chat titles without links
+      return send(res, 200, { ...st, projects: (st.projects || []).map(p => ({ ...p, project: base(p.project) })), topChats: (st.topChats || []).map(({ id, ...c }) => c) });
     }
     if (u.pathname === '/api/usage') {
-      if (!user.owner) return send(res, 403, { error: 'owner only' });
+      if (!canDash(user)) return send(res, 403, { error: 'owner only' });
       return send(res, 200, { usage: usageAll(), now: Date.now() });
     }
     if (u.pathname === '/api/shares') {
