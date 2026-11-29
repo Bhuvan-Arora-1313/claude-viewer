@@ -717,7 +717,6 @@ function auraFrame(t) {
     const sc = 1.05 + .15 * Math.sin(P * b.fs + b.p2);
     b.el.style.transform = `translate(${x.toFixed(2)}vw, ${y.toFixed(2)}vh) scale(${sc.toFixed(3)})`;
   }
-  if (glow > .002 || auraEl.style.opacity !== '') { glow *= Math.exp(-dt / .45); auraEl.style.opacity = glow > .002 ? (.82 + glow).toFixed(3) : ''; }
   auraRaf = requestAnimationFrame(auraFrame);
 }
 function paintMood() {
@@ -735,11 +734,11 @@ document.addEventListener('keydown', e => {
   const now = performance.now(); keyTimes.push(now); if (keyTimes.length > 60) keyTimes = keyTimes.slice(-60);
   if (!auraEl || ap.typeBoost === false || e.repeat) return;
   const send = e.key === 'Enter' && !e.shiftKey;
-  kick(send ? 2 : .35); if (send) { tint(); wave(t); } else { glow = Math.min(glow + .05, .2); }
+  kick(send ? 2 : .35); if (send) { tint(); wave(t); }
 }, true);
 // instant feedback: a nudge to the drift, and a flash of light from the box you're typing in
-// typing lifts the background a little; Enter washes it briefly in another colour
-let glow = 0, tintUntil = 0;
+// Enter washes the background briefly in another colour (keys only nudge the speed, so nothing flickers)
+let tintUntil = 0;
 function tint() { tintUntil = Date.now() + 1400; paintMood(); setTimeout(paintMood, 1450); }
 // Enter: a ring in another colour rolls out from the box across the whole screen
 function wave(target) {
@@ -753,9 +752,9 @@ function wave(target) {
   layer.appendChild(el);
   el.animate([{ transform: 'translate(-50%,-50%) scale(.1)', opacity: .8 }, { transform: `translate(-50%,-50%) scale(${far})`, opacity: 0 }], { duration: 1300, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => el.remove();
 }
-function kick(by) { // a push that fades out; the frame loop turns it into a smooth surge
+function kick(by, cap = 2.5) { // a push that fades out; the frame loop turns it into a smooth surge
   if (calm.matches || !auraEl) return;
-  auraKick = Math.min(auraKick + by * (ap.motion == null ? 1 : ap.motion / 100), 2.5);
+  auraKick = Math.max(auraKick, Math.min(auraKick + by * (ap.motion == null ? 1 : ap.motion / 100), cap));
 }
 
 function typingBoost() {
