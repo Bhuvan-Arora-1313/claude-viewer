@@ -34,6 +34,8 @@ So I put a web page on top of it. Claude Code still runs in tmux like before. Th
 
 ![More of the Home page: a year of activity, hours of the day, projects and accounts](docs/home-charts.jpg)
 
+**Make it yours.** The **Aa** button sets the theme, accent colour, fonts, text size and background, per device. The default background is a slow gradient that follows Claude: blue while it waits, orange while it works, amber when it needs an answer, and a short green wash when it finishes. It speeds up a little while you type, and Enter sends a ring across the screen. Pick a different palette, slow it down, or turn it off if that's not your thing.
+
 It works on a phone too. The chat list slides in from the left.
 
 ## Setup
@@ -81,7 +83,7 @@ On a Mac, `sh scripts/install-macos.sh` adds a LaunchAgent so the viewer starts 
 tailscale serve --bg --https=4545 http://127.0.0.1:4546
 ```
 
-Now `https://<your-machine>.<your-tailnet>.ts.net:4545` works from any device on your tailnet. When you open it while signed in as yourself, you get everything. To let a friend in, share the machine with them in the Tailscale admin console, then open a chat, click **Share**, and type their Tailscale login.
+Now `https://<your-machine>.<your-tailnet>.ts.net:4545` works from any device on your tailnet. When you open it while signed in as yourself, you get everything. To let a friend in, share the machine with them in the Tailscale admin console, then open a chat, click **Share**, and type their Tailscale login. The **Share** button on Home does the same for the stats page, read only.
 
 Use Serve. Funnel would put the page on the public internet, and Funnel requests don't carry the visitor's identity, so the viewer refuses them.
 
