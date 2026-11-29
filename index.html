@@ -370,6 +370,17 @@ body.wall #bg, body.wall #bgdim { display: block; }
 body.wall #side { background: color-mix(in srgb, var(--panel) calc(100% - var(--glass, 0%)), transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 body.wall #top, body.wall #composer { background: color-mix(in srgb, var(--bg) calc(100% - var(--glass, 0%)), transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 body.wall .tile, body.wall .card, body.wall .streak, body.wall .steps, body.wall .livecard, body.wall .box { background: color-mix(in srgb, var(--card) calc(100% - var(--glass, 0%) * .7), transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+/* Live background: soft colour fields that drift; colour and pace follow what Claude is doing */
+@property --c { syntax: '<color>'; inherits: false; initial-value: transparent; }
+#aura { position: absolute; inset: -20%; overflow: hidden; background-color: #070b16; transition: background-color 2.5s ease; }
+#aura i { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; background: radial-gradient(closest-side, var(--c), transparent); transition: --c 2.5s ease, opacity 2.5s ease; will-change: transform; }
+#aura i:nth-child(1) { left: -5%; top: -10%; } #aura i:nth-child(2) { right: -10%; top: 5%; }
+#aura i:nth-child(3) { left: 15%; bottom: -20%; } #aura i:nth-child(4) { right: 5%; bottom: -15%; width: 55vmax; height: 55vmax; }
+#aura b { position: absolute; left: 0; right: 0; bottom: 0; height: 70%; background: radial-gradient(70% 60% at 50% 100%, #f2b84e, transparent 70%); opacity: 0; transition: opacity 1.5s; }
+body[data-mood="ask"] #aura b { animation: breathe 2.6s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { opacity: .1; } 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { body[data-mood="ask"] #aura b { animation: none; opacity: .35; } }
+.nowline b { font-weight: 600; } .nowline .w { color: var(--accent); } .nowline .a { color: #e8a93a; }
 #appdlg { position: fixed; inset: 0; z-index: 42; background: rgba(0,0,0,.35); display: grid; place-items: center; padding: 16px; }
 #appdlg[hidden] { display: none; }
 #appdlg .dlg { width: min(640px, 100%); }
@@ -590,6 +601,7 @@ const WALLS = {
   forest: ['Pine forest', () => { const r = rnd(5); let t = ''; [['#2f4a3e', 640, .9], ['#223a30', 720, 1.1], ['#152821', 820, 1.35]].forEach(([c, base, sc]) => { for (let x = -40; x < 1640; x += 38 * sc + r() * 30) { const hh = (140 + r() * 120) * sc; t += `<path d='M${x} ${base - hh} L${x - 34 * sc} ${base + 20} L${x + 34 * sc} ${base + 20} Z' fill='${c}'/>`; } t += `<rect y='${base + 10}' width='1600' height='400' fill='${c}'/>`; }); return svg(`<defs>${lg('s', [[0, '#c7d8cf'], [1, '#6f8f82']])}</defs><rect width='1600' height='1000' fill='url(#s)'/><rect y='520' width='1600' height='160' fill='#e7efe9' opacity='.35'/>${t}`); }],
   dunes: ['Dunes', () => svg(`<defs>${lg('s', [[0, '#f0c48a'], [1, '#e9a66b']])}${lg('a', [[0, '#d9894f'], [1, '#b86a3a']])}${lg('b', [[0, '#c47543'], [1, '#8f4f2b']])}</defs><rect width='1600' height='1000' fill='url(#s)'/><circle cx='1180' cy='300' r='80' fill='#fff3d9' opacity='.8'/><path d='M0 620 Q 400 480 820 600 T 1600 560 V1000 H0 Z' fill='url(#a)'/><path d='M0 760 Q 500 620 1000 760 T 1600 720 V1000 H0 Z' fill='url(#b)'/><path d='M0 880 Q 600 800 1200 900 T 1600 860 V1000 H0 Z' fill='#7a4224'/>`)],
   aurora: ['Aurora', () => svg(`<defs><filter id='f'><feGaussianBlur stdDeviation='40'/></filter>${lg('s', [[0, '#020611'], [1, '#0b1a2b']])}</defs><rect width='1600' height='1000' fill='url(#s)'/><g filter='url(#f)' opacity='.85'><path d='M-100 420 C 300 200 600 520 900 300 S 1500 260 1700 380 L1700 520 C 1300 420 1100 640 800 520 S 200 560 -100 600 Z' fill='#2fd3a0'/><path d='M-100 300 C 400 120 800 380 1200 220 S 1600 200 1700 260 L1700 340 C 1300 300 1000 460 700 380 S 100 420 -100 440 Z' fill='#5b7cff' opacity='.7'/></g><path d='M0 900 L200 820 L380 870 L600 790 L820 860 L1040 800 L1260 870 L1460 820 L1600 860 V1000 H0 Z' fill='#02050c'/>`)],
+  live: ['Live · follows Claude', () => 'radial-gradient(80% 70% at 20% 20%, #e07b52 0%, transparent 60%), radial-gradient(80% 80% at 90% 80%, #3b2a78 0%, transparent 60%), radial-gradient(60% 60% at 70% 10%, #2a6f8f 0%, transparent 60%), #0b0d16'],
   own: ['Your photo… (click again to change)', () => ap.own ? `url("${ap.own}")` : ''],
 };
 function loadFont(spec) {
@@ -612,10 +624,76 @@ function applyAppearance() {
   const w = WALLS[ap.wall], bgv = w && ap.wall !== 'none' ? w[1]() : '';
   document.body.classList.toggle('wall', !!bgv);
   const bg = document.getElementById('bg'), dim = document.getElementById('bgdim');
-  if (bg) { bg.style.background = bgv ? `${bgv} center / cover no-repeat` : ''; bg.style.filter = ap.blur ? `blur(${ap.blur}px)` : ''; }
+  if (bg) { bg.style.background = bgv && ap.wall !== 'live' ? `${bgv} center / cover no-repeat` : ''; bg.style.filter = ap.blur ? `blur(${ap.blur}px)` : ''; }
+  aura(ap.wall === 'live');
   if (dim) dim.style.background = `color-mix(in srgb, var(--bg) ${ap.dim}%, transparent)`;
   st.setProperty('--glass', ap.glass + '%');
 }
+// ----- Live background -----
+// idle: slow deep blues · start: violet · work: Claude orange, faster with more chats busy · ask: amber, breathing · done: a short green wash
+const MOODS = {
+  idle: { base: '#080d1c', c: ['#2a4f9e', '#2f86a8', '#4d38a0', '#16707f'], rate: .45 },
+  start: { base: '#0a0a18', c: ['#4b3a9e', '#2f5fb8', '#6a3fa0', '#24407a'], rate: 1 },
+  work: { base: '#140a08', c: ['#e07b52', '#c2562f', '#b8406b', '#f0a35a'], rate: 1.6 },
+  ask: { base: '#141005', c: ['#e8a93a', '#d9822b', '#c9603a', '#f2c14e'], rate: .8 },
+  done: { base: '#06130e', c: ['#2fbf7f', '#1f8f6a', '#56c4a0', '#2a7f9e'], rate: .8 },
+};
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let auraEl = null, auraAnims = [], auraRate = .45, auraTarget = .45, mood = '', moodN = 0, workSince = 0, doneTimer = null;
+function aura(on) {
+  if (!on) { if (auraEl) { auraEl.remove(); auraEl = null; auraAnims = []; } return; }
+  if (auraEl) return;
+  const bg = document.getElementById('bg'); if (!bg) return;
+  auraEl = document.createElement('div'); auraEl.id = 'aura';
+  auraEl.innerHTML = '<i></i><i></i><i></i><i></i><b></b>';
+  bg.appendChild(auraEl);
+  const r = rnd(42);
+  auraAnims = [...auraEl.querySelectorAll('i')].map((el, k) => {
+    const pts = Array.from({ length: 5 }, () => `translate(${Math.round((r() - .5) * 50)}vw, ${Math.round((r() - .5) * 40)}vh) scale(${(.8 + r() * .5).toFixed(2)})`);
+    return el.animate(pts.concat(pts[0]).map(t => ({ transform: t })), { duration: 38000 + k * 9000, iterations: Infinity, direction: k % 2 ? 'reverse' : 'normal', easing: 'ease-in-out' });
+  });
+  paintMood(true);
+}
+function paintMood(now) {
+  if (!auraEl) return;
+  const m = MOODS[mood] || MOODS.idle;
+  auraEl.style.backgroundColor = m.base;
+  const busyMore = mood === 'work' ? Math.min(moodN, 4) : 0;
+  auraEl.querySelectorAll('i').forEach((el, k) => { el.style.setProperty('--c', m.c[k]); el.style.opacity = mood === 'idle' ? .7 : Math.min(1, .8 + busyMore * .05); });
+  auraTarget = calm.matches ? 0 : m.rate + busyMore * .35;
+  if (now) { auraRate = auraTarget; auraAnims.forEach(a => a.updatePlaybackRate(auraRate)); }
+}
+setInterval(() => { // ease the drift speed instead of jumping
+  if (!auraAnims.length || Math.abs(auraRate - auraTarget) < .01) return;
+  auraRate += (auraTarget - auraRate) * .15; auraAnims.forEach(a => a.updatePlaybackRate(auraRate));
+}, 120);
+let moodCtx = '';
+function setMood(m, n = 0) {
+  const ctx = current ? current.acct + '/' + current.id : 'home';
+  if (ctx !== moodCtx) { moodCtx = ctx; clearTimeout(doneTimer); doneTimer = null; workSince = m === 'work' ? Date.now() : 0; } // a different chat, not a finished turn
+  else if (m === 'idle' && mood === 'work' && workSince && Date.now() - workSince > 4000) { // Claude just finished something
+    m = 'done'; clearTimeout(doneTimer); doneTimer = setTimeout(() => { doneTimer = null; computeMood(); }, 6000);
+  } else if (m === 'idle' && doneTimer) m = 'done';
+  else if (m !== 'idle' && doneTimer) { clearTimeout(doneTimer); doneTimer = null; }
+  if (m === 'work' && !workSince) workSince = Date.now();
+  if (m !== 'work') workSince = 0;
+  if (m === mood && n === moodN) return;
+  mood = m; moodN = n; document.body.dataset.mood = m; paintMood();
+}
+function computeMood() {
+  const s = current && curSession();
+  const live = sessions.filter(x => x.live), working = live.filter(x => x.status === 'busy').length;
+  const waiting = live.filter(x => x.status && !['busy', 'idle', 'starting'].includes(x.status)).length;
+  const nl = document.getElementById('nowline');
+  if (nl) nl.innerHTML = !live.length ? 'Nothing running right now' : [working && `<b class="w">${working} working</b>`, waiting && `<b class="a">${waiting} waiting for you</b>`, `${live.length - working - waiting} idle`].filter(Boolean).join(' · ');
+  if (current) {
+    if (!s || !s.live) return setMood('idle');
+    const st = liveState;
+    return setMood(st && st.dialog ? 'ask' : s.status === 'starting' ? 'start' : isBusy(s) ? 'work' : 'idle', 1);
+  }
+  setMood(waiting ? 'ask' : working ? 'work' : 'idle', working);
+}
+calm.addEventListener('change', () => paintMood(true));
 function saveAp() { LS.set('appearance', ap); applyAppearance(); renderAp(); }
 function renderAp() {
   const box = document.getElementById('appdlg'); if (!box || box.hidden) return;
@@ -810,7 +888,7 @@ document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.s
 document.addEventListener('click', e => { if (document.body.classList.contains('nav') && !e.target.closest('#side, #menu')) document.body.classList.remove('nav'); });
 
 async function refreshList() {
-  try { const r = await fetch('/api/sessions'); const j = await r.json(); sessions = j.sessions; if (j.org && pop.hidden && !dragging) org = j.org; if (!dragging) { renderFilters(); renderList(); } updateTop(); } catch {}
+  try { const r = await fetch('/api/sessions'); const j = await r.json(); sessions = j.sessions; if (j.org && pop.hidden && !dragging) org = j.org; if (!dragging) { renderFilters(); renderList(); } updateTop(); computeMood(); } catch {}
 }
 
 // ---------------- conversation ----------------
@@ -1187,7 +1265,7 @@ function renderLive() {
     if (st && st.queued && st.queued.length) $('#pending').innerHTML = '';
     if (stick) scroller.scrollTop = scroller.scrollHeight;
   }
-  renderStatus();
+  renderStatus(); computeMood();
 }
 $('#live').addEventListener('click', e => {
   if (!e.target.closest('[data-sendnow]')) return;
@@ -1419,7 +1497,7 @@ async function loadHome(quiet) {
       $('#chat').innerHTML = `<div class="empty"><b>Reading your chat history…</b>${fmtN(p.done || 0)}B of ${fmtN(p.total || 0)}B<div class="loadbar"><i style="width:${pct}%"></i></div>First time only. After this it reads just what's new.</div>`;
       setTimeout(() => { if (!current) loadHome(true); }, 1500); return;
     }
-    renderHome(d, all, u.usage || {});
+    renderHome(d, all, u.usage || {}); computeMood();
   } catch (e) { if (!quiet) $('#chat').innerHTML = `<div class="empty"><b>Could not load stats</b>${esc(e.message)}</div>`; }
 }
 function greeting() { const h = new Date().getHours(); return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
@@ -1482,7 +1560,7 @@ function renderHome(d, all, usage) {
   const chats = d.topChats.map(c => `<div class="hrow"><span class="nm"><span class="acct ${c.acct}">${c.acct}</span><a href="#${c.acct}/${c.id}">${esc(c.title || 'Untitled')}</a></span><span class="hb"><i style="width:${c.screen / cmax * 100}%"></i></span><span class="vv">${fmtH(c.screen)}</span></div>`).join('');
   const bd = d.busiest;
   $('#chat').innerHTML = `
-  <div class="hh"><div><h2>${greeting()}</h2><div class="sub2">Your Claude Code across all accounts · ${rangeName}</div></div><div class="ranges">${ranges}</div></div>
+  <div class="hh"><div><h2>${greeting()}</h2><div class="sub2">Your Claude Code across all accounts · ${rangeName}</div><div class="sub2 nowline" id="nowline"></div></div><div class="ranges">${ranges}</div></div>
   <div class="streak"><span class="fire">🔥</span><div><div class="big">${all.streak.current} day${all.streak.current === 1 ? '' : 's'}</div><div class="lab2">streak with Claude · longest ${all.streak.longest}</div></div>
     <div class="side"><div><b>${all.activeDays}</b>days you used Claude</div><div><b>${d.firstEver ? dlabel(dkey(new Date(d.firstEver)), { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}</b>first chat</div>${bd ? `<div><b>${fmtH(bd.screen)}</b>busiest day · ${dlabel(bd.day)}</div>` : ''}</div></div>
   <div class="tiles">
