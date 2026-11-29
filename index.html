@@ -372,7 +372,7 @@ body.wall #top, body.wall #composer { background: color-mix(in srgb, var(--bg) c
 body.wall .tile, body.wall .card, body.wall .streak, body.wall .steps, body.wall .livecard, body.wall .box { background: color-mix(in srgb, var(--card) calc(100% - var(--glass, 0%) * .7), transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 /* Live background: soft colour fields that drift; colour and pace follow what Claude is doing */
 @property --c { syntax: '<color>'; inherits: false; initial-value: transparent; }
-#aura { position: absolute; inset: -20%; overflow: hidden; background-color: #070b16; transition: background-color 2.5s ease; }
+#aura { position: absolute; inset: -20%; overflow: hidden; opacity: .82; background-color: #070b16; transition: background-color 2.5s ease; }
 #aura i { position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; background: radial-gradient(closest-side, var(--c), transparent); transition: --c 2.5s ease, opacity 2.5s ease; will-change: transform; }
 #aura i:nth-child(1) { left: -5%; top: -10%; } #aura i:nth-child(2) { right: -10%; top: 5%; }
 #aura i:nth-child(3) { left: 15%; bottom: -20%; } #aura i:nth-child(4) { right: 5%; bottom: -15%; width: 55vmax; height: 55vmax; }
@@ -380,10 +380,6 @@ body.wall .tile, body.wall .card, body.wall .streak, body.wall .steps, body.wall
 body[data-mood="ask"] #aura b { animation: breathe 2.6s ease-in-out infinite; }
 @keyframes breathe { 0%, 100% { opacity: .1; } 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { body[data-mood="ask"] #aura b { animation: none; opacity: .35; } }
-#hits { position: fixed; inset: 0; z-index: 55; pointer-events: none; overflow: hidden; }
-#hits i { position: absolute; width: 360px; height: 360px; border-radius: 50%; background: radial-gradient(closest-side, var(--c), transparent); }
-body.dk #hits i { mix-blend-mode: screen; }
-#hits i.wave { width: 200px; height: 200px; background: radial-gradient(closest-side, transparent 55%, var(--c) 80%, transparent); box-shadow: 0 0 60px var(--c); }
 .nowline b { font-weight: 600; } .nowline .w { color: var(--accent); } .nowline .a { color: #e8a93a; }
 #upd { position: fixed; left: 50%; top: 52px; transform: translateX(-50%); z-index: 60; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
 #upd[hidden] { display: none; }
@@ -690,7 +686,7 @@ const palette = () => ap.livePal === 'accent' ? accentPal() : (LIVE_PALS[ap.live
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let auraEl = null, auraAnims = [], auraRate = .45, mood = '', moodN = 0, workSince = 0, doneTimer = null;
 function aura(on) {
-  if (!on) { if (auraEl) { auraEl.remove(); auraEl = null; auraAnims = []; } if (hitsEl) { hitsEl.remove(); hitsEl = null; } return; }
+  if (!on) { if (auraEl) { auraEl.remove(); auraEl = null; auraAnims = []; } return; }
   if (!auraEl) {
     const bg = document.getElementById('bg'); if (!bg) return;
     auraEl = document.createElement('div'); auraEl.id = 'aura';
@@ -707,7 +703,7 @@ function aura(on) {
 }
 function paintMood() {
   if (!auraEl) return;
-  const pal = palette(), m = pal[ap.moodColor === false ? 'idle' : mood] || pal.idle;
+  const pal = palette(), m = Date.now() < tintUntil ? (mood === 'done' ? pal.ask : pal.done) : pal[ap.moodColor === false ? 'idle' : mood] || pal.idle;
   auraEl.style.backgroundColor = m[0];
   const busyMore = mood === 'work' ? Math.min(moodN, 4) : 0;
   auraEl.querySelectorAll('i').forEach((el, k) => { el.style.setProperty('--c', m[k + 1]); el.style.opacity = mood === 'idle' ? .7 : Math.min(1, .8 + busyMore * .05); });
@@ -720,32 +716,18 @@ document.addEventListener('keydown', e => {
   const now = performance.now(); keyTimes.push(now); if (keyTimes.length > 60) keyTimes = keyTimes.slice(-60);
   if (!auraEl || ap.typeBoost === false || e.repeat) return;
   const send = e.key === 'Enter' && !e.shiftKey;
-  kick(send ? 3 : .7); hit(t, send);
+  kick(send ? 3 : .7); if (send) tint(); else { glow = Math.min(glow + .05, .2); }
 }, true);
 // instant feedback: a nudge to the drift, and a flash of light from the box you're typing in
+// typing lifts the background a little; Enter washes it briefly in another colour
+let glow = 0, tintUntil = 0;
+function tint() { tintUntil = Date.now() + 1400; paintMood(); setTimeout(paintMood, 1450); }
 function kick(by) {
   if (calm.matches || !auraAnims.length) return;
   auraRate = Math.min(auraRate + by * (ap.motion == null ? 1 : ap.motion / 100), 9);
   auraAnims.forEach(a => { a.playbackRate = auraRate; });
 }
-let hitsEl = null;
-function hit(target, big) {
-  if (calm.matches) return;
-  if (!hitsEl || !hitsEl.isConnected) { hitsEl = document.createElement('div'); hitsEl.id = 'hits'; document.body.appendChild(hitsEl); }
-  if (hitsEl.childElementCount > 14) hitsEl.firstElementChild.remove();
-  const r = target.getBoundingClientRect(), pal = palette(), cur = pal[ap.moodColor === false ? 'idle' : mood] || pal.idle;
-  const x = big ? r.left + r.width / 2 : r.left + r.width * (.15 + Math.random() * .7), y = r.top + r.height / 2;
-  const el = document.createElement('i'); el.style.left = x + 'px'; el.style.top = y + 'px';
-  if (big) { // a wave in a different colour that rolls across the whole screen
-    const c = mood === 'done' ? pal.ask[1] : pal.done[1], far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) * 2 / 200;
-    el.className = 'wave'; el.style.setProperty('--c', c);
-    el.animate([{ transform: 'translate(-50%,-50%) scale(.1)', opacity: .8 }, { transform: `translate(-50%,-50%) scale(${far})`, opacity: 0 }], { duration: 1300, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => el.remove();
-  } else {
-    el.style.setProperty('--c', cur[1 + Math.floor(Math.random() * 4)]);
-    el.animate([{ transform: 'translate(-50%,-50%) scale(.25)', opacity: .7 }, { transform: 'translate(-50%,-50%) scale(1.2)', opacity: 0 }], { duration: 650, easing: 'ease-out' }).onfinish = () => el.remove();
-  }
-  hitsEl.appendChild(el);
-}
+
 function typingBoost() {
   if (ap.typeBoost === false) return 0;
   const now = performance.now(); keyTimes = keyTimes.filter(k => now - k < 2000);
@@ -758,6 +740,7 @@ function targetRate() {
 }
 setInterval(() => { // ease the drift speed toward where it should be instead of jumping
   if (!auraAnims.length) return;
+  if (glow > .005 || auraEl.style.opacity !== '') { glow *= .82; auraEl.style.opacity = glow > .005 ? (.82 + glow).toFixed(3) : ''; }
   const t = targetRate(); if (Math.abs(auraRate - t) < .01) return;
   auraRate += (t - auraRate) * (t > auraRate ? .3 : .08); // speeds up quickly when you type, settles slowly
   auraAnims.forEach(a => a.updatePlaybackRate(auraRate));
