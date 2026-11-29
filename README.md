@@ -34,7 +34,7 @@ So I put a web page on top of it. Claude Code still runs in tmux like before. Th
 
 ![More of the Home page: a year of activity, hours of the day, projects and accounts](docs/home-charts.jpg)
 
-**Make it yours.** The **Aa** button sets the theme, accent colour, fonts, text size and background, per device. The default background is a slow gradient that follows Claude: blue while it waits, orange while it works, amber when it needs an answer, and a short green wash when it finishes. It speeds up a little while you type, and Enter sends a ring across the screen. Pick a different palette, slow it down, or turn it off if that's not your thing.
+**Make it yours.** The **Aa** button sets the theme, accent colour, fonts, text size and background. It's saved in your browser, so everyone you share with sets up their own. The default background is a slow gradient that follows Claude: blue while it waits, orange while it works, amber when it needs an answer, and a short green wash when it finishes. It speeds up a little while you type, and Enter sends a ring across the screen. Pick a different palette, slow it down, or turn it off if that's not your thing.
 
 It works on a phone too. The chat list slides in from the left.
 

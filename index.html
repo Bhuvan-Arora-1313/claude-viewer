@@ -1785,7 +1785,7 @@ fetch('/api/me').then(r => r.json()).then(j => {
   me = j; document.body.classList.toggle('guest', !me.owner);
   if (me.home) HOME_RE = new RegExp('^' + me.home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=/|$)');
   if (me.uploads) UP_RE = new RegExp('\\S*' + me.uploads.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/(\\S+)', 'g'); document.body.classList.toggle('owner', !!me.owner);
-  if (!me.owner) { $('#side h1').lastChild.textContent = 'Shared with you'; $('#sub').textContent = `Signed in as ${me.login}`; }
+  if (!me.owner) { $('#side h1 .logo').nextElementSibling.textContent = 'Shared with you'; $('#sub').textContent = `Signed in as ${me.login}`; }
 }).catch(() => {}).finally(() => refreshList().then(() => { route(); if (innerWidth < 760 && !location.hash) document.body.classList.add('nav'); }));
 setInterval(refreshList, 4000);
 $('#upd').addEventListener('click', () => location.reload());
