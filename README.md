@@ -2,7 +2,7 @@
 
 A browser front end for the Claude Code sessions you already run in tmux. You can read them, reply to them, answer Claude's permission prompts with a click, hand a single chat to a friend, and see how much of your plan you've burned this week.
 
-![A chat in Claude Viewer, with Claude mid-task and a queued message](docs/chat.jpg)
+![A chat in Claude Viewer on the glass theme, with Claude mid-task, a /btw side question and a queued message](docs/chat.jpg)
 
 ## Why I made this
 
@@ -14,13 +14,19 @@ So I put a web page on top of it. Claude Code still runs in tmux like before. Th
 
 **Every chat, every account, one list.** Sessions from all your Claude accounts show up together, sorted into what's running now and what's finished. Pin the ones you care about, drop the rest into groups, rename them, search them.
 
-**Real two-way chat.** Type in the browser, and the message lands in the tmux pane as if you'd typed it there. Multi-line messages arrive as one message. Paste or drag in screenshots and files and Claude gets them the same way it would from the terminal. If Claude is busy, your message queues, and a **Send now** button pushes it in at the next step.
+**Real two-way chat.** Type in the browser, and the message lands in the tmux pane as if you'd typed it there. Multi-line messages arrive as one message. Paste or drag in screenshots and files and Claude gets them the same way it would from the terminal. If Claude is busy, your message queues, and a **Send now** button pushes it in at the next step. If something you send can't get through, it stays on screen with a **Resend** button instead of quietly vanishing.
 
 **You see what Claude is doing right now.** The spinner line, the tool it's running, how long it's been thinking, how many tokens it's written. Markdown renders, code gets highlighted, and tool calls fold into a tidy list you can open when you want the details.
 
 **Questions become buttons.** When Claude asks "Do you want to make this edit?", you get the diff and one button per option. Pick an option and add a note ("no, call it b.txt") the way Tab does in the terminal. Multiple choice questions work too, including multi-select and "type your own answer".
 
 ![Claude asking for permission to edit a file, shown as a card with buttons](docs/question.jpg)
+
+**Slash commands, like in the terminal.** Type `/` and you get the commands you used lately, Claude Code's own commands and your skills, filtered as you type. Arrows to move, Tab to pick. Once the message starts with a real command it gets a pill around it, so you know it will run as a command. Pickers and panels that commands open, like `/model`, `/usage` or `/resume`, show up as cards with the keys they need, and `/btw` side questions show their answer in the chat. The viewer won't type into a menu that's open on Claude's screen, so a message can't get swallowed by one.
+
+![Typing / in the message box lists recent commands, built-in commands and skills](docs/slash.jpg)
+
+![A real command gets a pill around it in the message box](docs/slash-pill.jpg)
 
 **Move a chat to another account.** Hit your 5-hour limit on one account? Click Move, pick another account, and the viewer closes Claude in that window, copies the chat over, and resumes it on the new account in the same tmux window. The window shows each account's 5-hour and weekly usage, so you can pick one with room left.
 
@@ -34,7 +40,9 @@ So I put a web page on top of it. Claude Code still runs in tmux like before. Th
 
 ![More of the Home page: a year of activity, hours of the day, projects and accounts](docs/home-charts.jpg)
 
-**Make it yours.** The **Aa** button sets the theme, accent colour, fonts, text size and background. It's saved in your browser, so everyone you share with sets up their own. The default background is a slow gradient that follows Claude: blue while it waits, orange while it works, amber when it needs an answer, and a short green wash when it finishes. It speeds up a little while you type, and Enter sends a ring across the screen. Pick a different palette, slow it down, or turn it off if that's not your thing.
+**Make it yours.** The **Aa** button sets the theme, accent colour, fonts, text size and background. It's saved in your browser, so everyone you share with sets up their own. The default background is a slow gradient that follows Claude: blue while it waits, orange while it works, amber when it needs an answer, and a short green wash when it finishes. It speeds up a little while you type, and Enter sends a ring across the screen. Pick a different palette, slow it down, or turn it off if that's not your thing. The screenshots here use the Live background with the glass panels turned all the way up.
+
+![The Appearance window: themes, accent colours, backgrounds, glass and Live colours](docs/appearance.jpg)
 
 It works on a phone too. The chat list slides in from the left.
 
