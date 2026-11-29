@@ -486,7 +486,7 @@ body[data-mood="ask"] #aura b { animation: breathe 2.6s ease-in-out infinite; }
 <div id="pop" hidden></div>
 <div id="appdlg" class="modal" hidden>
   <div class="dlg" role="dialog" aria-label="Appearance">
-    <div class="dh"><b>Appearance</b><span class="dsub">Saved on this device</span><button class="btn" id="appclose" title="Close">✕</button></div>
+    <div class="dh"><b>Appearance</b><span class="dsub">Saved on this device · <span id="apver"></span></span><button class="btn" id="appclose" title="Close">✕</button></div>
     <div class="aps">
       <div class="lbl">Theme</div><div class="swatches" id="ap-theme"></div>
       <div class="lbl">Accent</div><div class="dots" id="ap-accent"></div>
@@ -700,6 +700,7 @@ calm.addEventListener('change', () => paintMood(true));
 function saveAp() { LS.set('appearance', ap); applyAppearance(); renderAp(); }
 function renderAp() {
   const box = document.getElementById('appdlg'); if (!box || box.hidden) return;
+  $('#apver').textContent = 'version ' + (pageVer ? new Date(+pageVer).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '?');
   $('#ap-theme').innerHTML = THEMES.map(([id, name, cols]) => `<button data-theme="${id}" class="${ap.theme === id ? 'on' : ''}"><span class="sw">${cols.map(c => `<i style="background:${c}"></i>`).join('')}</span><span>${name}</span></button>`).join('');
   $('#ap-accent').innerHTML = Object.entries(ACCENTS).map(([id, [name, c]]) => `<button data-accent="${id}" title="${name}" class="${ap.accent === id ? 'on' : ''}" style="background:${c ? c[1] : 'conic-gradient(#e07b52 0 50%, #c2562f 0)'}"></button>`).join('');
   $('#ap-wall').innerHTML = Object.entries(WALLS).map(([id, [name, fn]]) => {
