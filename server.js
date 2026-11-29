@@ -675,6 +675,7 @@ function readBody(req) {
 
 // ---------- http ----------
 const INDEX = path.join(__dirname, 'index.html');
+const pageVer = () => { try { return String(Math.floor(fs.statSync(INDEX).mtimeMs)); } catch { return ''; } }; // lets open pages notice an update
 function send(res, code, body, type = 'application/json; charset=utf-8') {
   res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
@@ -844,7 +845,7 @@ async function handle(req, res, via) {
       res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
       return send(res, 200, fs.readFileSync(INDEX), 'text/html; charset=utf-8');
     }
-    if (u.pathname === '/api/sessions') return send(res, 200, { sessions: sessionsFor(user), now: Date.now(), ...(user.owner ? { org } : {}) });
+    if (u.pathname === '/api/sessions') return send(res, 200, { sessions: sessionsFor(user), now: Date.now(), ver: pageVer(), ...(user.owner ? { org } : {}) });
     if (u.pathname === '/api/session') {
       const acct = u.searchParams.get('acct'), id = u.searchParams.get('id');
       const from = Math.max(0, parseInt(u.searchParams.get('from') || '0', 10) || 0);

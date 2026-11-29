@@ -381,6 +381,8 @@ body[data-mood="ask"] #aura b { animation: breathe 2.6s ease-in-out infinite; }
 @keyframes breathe { 0%, 100% { opacity: .1; } 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { body[data-mood="ask"] #aura b { animation: none; opacity: .35; } }
 .nowline b { font-weight: 600; } .nowline .w { color: var(--accent); } .nowline .a { color: #e8a93a; }
+#upd { position: fixed; left: 50%; top: 52px; transform: translateX(-50%); z-index: 60; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+#upd[hidden] { display: none; }
 #appdlg { position: fixed; inset: 0; z-index: 42; background: rgba(0,0,0,.35); display: grid; place-items: center; padding: 16px; }
 #appdlg[hidden] { display: none; }
 #appdlg .dlg { width: min(640px, 100%); }
@@ -479,6 +481,7 @@ body[data-mood="ask"] #aura b { animation: breathe 2.6s ease-in-out infinite; }
   </div>
 </main>
 <div class="toast" id="toast"></div>
+<button id="upd" class="btn primary" hidden>Viewer updated · Reload</button>
 <div id="tip" hidden></div>
 <div id="pop" hidden></div>
 <div id="appdlg" class="modal" hidden>
@@ -887,8 +890,16 @@ $('#menu').onclick = e => { e.stopPropagation(); toggleSide(); };
 document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleSide(); } });
 document.addEventListener('click', e => { if (document.body.classList.contains('nav') && !e.target.closest('#side, #menu')) document.body.classList.remove('nav'); });
 
+// When the page file changes on the server, reload: straight away at Home (nothing to lose), otherwise offer a button
+let pageVer = '';
+function checkVersion(v) {
+  if (!v) return; if (!pageVer) { pageVer = v; return; }
+  if (v === pageVer) return;
+  const quiet = !current && $('#appdlg').hidden && pop.hidden;
+  if (quiet) location.reload(); else $('#upd').hidden = false;
+}
 async function refreshList() {
-  try { const r = await fetch('/api/sessions'); const j = await r.json(); sessions = j.sessions; if (j.org && pop.hidden && !dragging) org = j.org; if (!dragging) { renderFilters(); renderList(); } updateTop(); computeMood(); } catch {}
+  try { const r = await fetch('/api/sessions'); const j = await r.json(); sessions = j.sessions; checkVersion(j.ver); if (j.org && pop.hidden && !dragging) org = j.org; if (!dragging) { renderFilters(); renderList(); } updateTop(); computeMood(); } catch {}
 }
 
 // ---------------- conversation ----------------
@@ -1624,6 +1635,7 @@ fetch('/api/me').then(r => r.json()).then(j => {
   if (!me.owner) { $('#side h1').lastChild.textContent = 'Shared with you'; $('#sub').textContent = `Signed in as ${me.login}`; }
 }).catch(() => {}).finally(() => refreshList().then(() => { route(); if (innerWidth < 760 && !location.hash) document.body.classList.add('nav'); }));
 setInterval(refreshList, 4000);
+$('#upd').addEventListener('click', () => location.reload());
 setInterval(() => poll(false), 1000);
 </script>
 </body>
