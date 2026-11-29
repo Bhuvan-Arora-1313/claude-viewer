@@ -1311,11 +1311,11 @@ async function flushHeld() {
 }
 async function sendHeldNow(i) {
   const list = getHeld(), h = list[i]; if (!h) return;
-  try { await api('/api/send', { acct: current.acct, id: current.id, text: h.text }); list.splice(i, 1); setHeld(list); toast('Sent. Claude will take it in mid-task.'); }
+  try { await api('/api/send', { acct: current.acct, id: current.id, text: h.text, now: true }); list.splice(i, 1); setHeld(list); toast('Sent now. Claude takes it in at its next step.'); setTimeout(pollScreen, 300); }
   catch (e) { toast(e.message); }
 }
 document.addEventListener('click', e => {
-  const n = e.target.closest('[data-heldnow]'); if (n) { sendHeldNow(+n.dataset.heldnow); return; }
+  const n = e.target.closest('[data-heldnow]'); if (n) { if (n.disabled) return; n.disabled = true; n.textContent = 'Sending…'; sendHeldNow(+n.dataset.heldnow); return; }
   const x = e.target.closest('[data-heldx]'); if (x) { const list = getHeld(), h = list.splice(+x.dataset.heldx, 1)[0]; setHeld(list); if (h && !input.value.trim()) { input.value = h.text; autosize(); } toast('Cancelled. The text is back in the box.'); }
 });
 

@@ -952,6 +952,14 @@ async function handle(req, res, via) {
         }
         if (!scr.prompt) return send(res, 409, { error: scr.dialog ? 'Claude is asking something first. Answer it above, then send again.' : scr.panel ? `Claude is showing ${scr.panel.title ? '“' + scr.panel.title + '”' : 'a panel'}. Close it above, then send again.` : 'Claude\'s text box is not on screen right now. Open Terminal to see why, then send again.', covered: true });
         await sendText(p.pane, text);
+        if (body.now) { // "Send now": once Claude Code has it in its queue, push it in mid-task (Ctrl+X Ctrl+S), all in one click
+          for (let t = 0; t < 16; t++) {
+            await sleep(200);
+            const st = parseScreen(tmuxRun(['capture-pane', '-p', '-J', '-t', p.pane]).replace(/\s+$/, ''));
+            if (st.queued && st.queued.length) { tmuxRun(['send-keys', '-t', p.pane, 'C-x', 'C-s']); break; }
+            if (st.busy === false) break; // Claude finished meanwhile and took it as a normal message
+          }
+        }
         return send(res, 200, { ok: true, tmux: p.name });
       }
       if (u.pathname === '/api/key') {
