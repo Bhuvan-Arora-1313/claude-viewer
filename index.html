@@ -407,6 +407,8 @@ body[data-mood="ask"] #aura b { animation: breathe 2.6s ease-in-out infinite; }
 .aprow input[type=range] { grid-column: 1 / -1; grid-row: 2; width: 100%; accent-color: var(--accent); }
 .aprow label span { font-variant-numeric: tabular-nums; color: var(--text); }
 #ap-wallctl.off { opacity: .45; pointer-events: none; }
+#ap-livectl[hidden] { display: none; }
+.aprow label.chk { display: flex; gap: 8px; align-items: center; color: var(--text); cursor: pointer; } .aprow label.chk input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
 .toast { position: fixed; bottom: 20px; right: 20px; background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.on { opacity: 1; }
 
@@ -496,6 +498,14 @@ body[data-mood="ask"] #aura b { animation: breathe 2.6s ease-in-out infinite; }
         <label>Blur <input type="range" id="ap-blur" min="0" max="24" step="1"><span id="ap-blurv"></span></label>
         <label>Glass panels <input type="range" id="ap-glass" min="0" max="80" step="1"><span id="ap-glassv"></span></label>
       </div>
+      <div id="ap-livectl">
+        <div class="lbl">Live colours</div><div class="swatches" id="ap-pal"></div>
+        <div class="aprow">
+          <label>Motion <input type="range" id="ap-motion" min="0" max="300" step="10"><span id="ap-motionv"></span></label>
+          <label class="chk"><input type="checkbox" id="ap-moodColor"> Colour follows Claude</label>
+          <label class="chk"><input type="checkbox" id="ap-typeBoost"> Speed up as I type</label>
+        </div>
+      </div>
       <input type="file" id="ap-file" accept="image/*" hidden>
       <div class="lbl">Font</div><div class="fonts" id="ap-font"></div>
       <div class="lbl">Code font</div><div class="fonts" id="ap-code"></div>
@@ -565,7 +575,7 @@ let sessions = [], current = null, acctFilter = LS.get('acct', 'all');
 let me = { owner: true }; // replaced by /api/me at start
 
 // ---------------- Appearance (per device) ----------------
-const AP_DEFAULT = { theme: 'auto', accent: '', wall: 'live', dim: 45, blur: 0, glass: 25, font: 'system', code: 'system', fs: 15, lh: 1.6, cw: 860, own: '' };
+const AP_DEFAULT = { theme: 'auto', accent: '', wall: 'live', dim: 45, blur: 0, glass: 25, font: 'system', code: 'system', fs: 15, lh: 1.6, cw: 860, own: '', livePal: 'claude', motion: 100, moodColor: true, typeBoost: true };
 let ap = { ...AP_DEFAULT, ...LS.get('appearance', {}) };
 const THEMES = [
   ['auto', 'Auto', ['#faf9f7', '#1a1918']], ['warm', 'Warm dark', ['#1a1918', '#262422', '#e07b52']], ['midnight', 'Midnight', ['#0f1420', '#182132', '#6ea8ff']],
@@ -634,42 +644,92 @@ function applyAppearance() {
 }
 // ----- Live background -----
 // idle: slow deep blues · start: violet · work: Claude orange, faster with more chats busy · ask: amber, breathing · done: a short green wash
-const MOODS = {
-  idle: { base: '#080d1c', c: ['#2a4f9e', '#2f86a8', '#4d38a0', '#16707f'], rate: .45 },
-  start: { base: '#0a0a18', c: ['#4b3a9e', '#2f5fb8', '#6a3fa0', '#24407a'], rate: 1 },
-  work: { base: '#140a08', c: ['#e07b52', '#c2562f', '#b8406b', '#f0a35a'], rate: 1.6 },
-  ask: { base: '#141005', c: ['#e8a93a', '#d9822b', '#c9603a', '#f2c14e'], rate: .8 },
-  done: { base: '#06130e', c: ['#2fbf7f', '#1f8f6a', '#56c4a0', '#2a7f9e'], rate: .8 },
+// Each palette: per mood, [base, four colour fields]. Pace comes from the mood, your Motion setting and your typing.
+const MOOD_RATE = { idle: .45, start: 1, work: 1.6, ask: .8, done: .8 };
+const LIVE_PALS = {
+  claude: ['Claude', {
+    idle: ['#080d1c', '#2a4f9e', '#2f86a8', '#4d38a0', '#16707f'], start: ['#0a0a18', '#4b3a9e', '#2f5fb8', '#6a3fa0', '#24407a'],
+    work: ['#140a08', '#e07b52', '#c2562f', '#b8406b', '#f0a35a'], ask: ['#141005', '#e8a93a', '#d9822b', '#c9603a', '#f2c14e'], done: ['#06130e', '#2fbf7f', '#1f8f6a', '#56c4a0', '#2a7f9e'] }],
+  ocean: ['Ocean', {
+    idle: ['#04101a', '#0e3b5c', '#145a73', '#0b2a4a', '#1d6b7a'], start: ['#06101c', '#1f4f8a', '#2a6fa8', '#183d73', '#2f8fb0'],
+    work: ['#03141a', '#00a6c8', '#1e7fd6', '#33c6b8', '#4f6df0'], ask: ['#141006', '#f0b04a', '#e08a3a', '#f5d06a', '#c9703a'], done: ['#04140f', '#2fc08a', '#1fa39a', '#5ad6b0', '#2a8fb0'] }],
+  sunset: ['Sunset', {
+    idle: ['#140a18', '#4a2350', '#6b2c4f', '#3a2160', '#7a3a4a'], start: ['#160a1a', '#7a3a8a', '#a04070', '#5a3090', '#c05a6a'],
+    work: ['#1a0a0a', '#ff7a59', '#ff4f81', '#ffa94d', '#c2408f'], ask: ['#1a1206', '#ffc94d', '#ff9f40', '#ffe08a', '#e07a3a'], done: ['#0a1214', '#3fcfae', '#5aa8e0', '#8fe0c0', '#3a8fb0'] }],
+  forest: ['Forest', {
+    idle: ['#06120c', '#1d4a33', '#2a5f3e', '#163a2e', '#3a5a2a'], start: ['#08140e', '#2f6f55', '#3f7f4a', '#2a5f6a', '#4a7f3a'],
+    work: ['#0a1406', '#7bc043', '#3fbf7f', '#c0d040', '#2a9f6a'], ask: ['#141006', '#e8b23a', '#d98a2b', '#f2d04e', '#b8702a'], done: ['#06140f', '#5fe0a0', '#2fbfa0', '#a0f0c0', '#3a9fb0'] }],
+  neon: ['Neon', {
+    idle: ['#07060f', '#3a1a6b', '#1a2a6b', '#5a1a5a', '#0f3a5a'], start: ['#08061a', '#6a2aff', '#2a5aff', '#a02aff', '#2a9aff'],
+    work: ['#0a0414', '#ff2bd6', '#7b2bff', '#00e5ff', '#ff3b6b'], ask: ['#121004', '#ffe600', '#ffaa00', '#fff04a', '#ff7a00'], done: ['#041210', '#00ff9c', '#00d4ff', '#7bff5a', '#00b39f'] }],
+  candy: ['Candy', {
+    idle: ['#121420', '#5b6bb5', '#7a62b5', '#4f8fb0', '#9a6fb0'], start: ['#141224', '#8a7ae0', '#6a9ae0', '#b07ae0', '#7ab0e0'],
+    work: ['#1a1016', '#ff9ec4', '#ffb38a', '#c9a0ff', '#ffd08a'], ask: ['#1a160c', '#ffd98a', '#ffbf80', '#fff0a0', '#ffa070'], done: ['#0e1614', '#9ef0c8', '#8ad8f0', '#c8f5a0', '#80e0d0'] }],
+  mono: ['Greyscale', {
+    idle: ['#0a0a0a', '#2a2a2a', '#3a3a3a', '#1f1f1f', '#333333'], start: ['#0c0c0e', '#4a4a55', '#3d3d48', '#55555f', '#44444f'],
+    work: ['#0e0e0e', '#9a9a9a', '#7a7a7a', '#bdbdbd', '#8a8a8a'], ask: ['#12100a', '#c9a95a', '#a8874a', '#e0c070', '#8f7040'], done: ['#0a0e0c', '#8fbfa8', '#6f9f8a', '#a8d8c0', '#7aa898'] }],
+  accent: ['Your accent', null], // built from the accent colour you picked
 };
+function hexHue(hex) {
+  const m = String(hex).trim().match(/^#?([0-9a-f]{6})$/i); if (!m) return 20;
+  const n = parseInt(m[1], 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  if (!d) return 20; const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return Math.round((h * 60 + 360) % 360);
+}
+function accentPal() {
+  const h = hexHue(getComputedStyle(document.documentElement).getPropertyValue('--accent'));
+  const set = (dh, sat, lit, base) => [base, ...[0, 18, -22, 36].map((o, i) => `hsl(${(h + dh + o + 360) % 360} ${sat}% ${lit + (i % 2 ? 6 : 0)}%)`)];
+  return { idle: set(180, 40, 30, `hsl(${(h + 180) % 360} 35% 6%)`), start: set(120, 50, 42, `hsl(${(h + 120) % 360} 35% 7%)`), work: set(0, 75, 55, `hsl(${h} 40% 7%)`),
+    ask: LIVE_PALS.claude[1].ask, done: LIVE_PALS.claude[1].done };
+}
+const palette = () => ap.livePal === 'accent' ? accentPal() : (LIVE_PALS[ap.livePal] || LIVE_PALS.claude)[1];
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let auraEl = null, auraAnims = [], auraRate = .45, auraTarget = .45, mood = '', moodN = 0, workSince = 0, doneTimer = null;
+let auraEl = null, auraAnims = [], auraRate = .45, mood = '', moodN = 0, workSince = 0, doneTimer = null;
 function aura(on) {
   if (!on) { if (auraEl) { auraEl.remove(); auraEl = null; auraAnims = []; } return; }
-  if (auraEl) return;
-  const bg = document.getElementById('bg'); if (!bg) return;
-  auraEl = document.createElement('div'); auraEl.id = 'aura';
-  auraEl.innerHTML = '<i></i><i></i><i></i><i></i><b></b>';
-  bg.appendChild(auraEl);
-  const r = rnd(42);
-  auraAnims = [...auraEl.querySelectorAll('i')].map((el, k) => {
-    const pts = Array.from({ length: 5 }, () => `translate(${Math.round((r() - .5) * 50)}vw, ${Math.round((r() - .5) * 40)}vh) scale(${(.8 + r() * .5).toFixed(2)})`);
-    return el.animate(pts.concat(pts[0]).map(t => ({ transform: t })), { duration: 38000 + k * 9000, iterations: Infinity, direction: k % 2 ? 'reverse' : 'normal', easing: 'ease-in-out' });
-  });
-  paintMood(true);
+  if (!auraEl) {
+    const bg = document.getElementById('bg'); if (!bg) return;
+    auraEl = document.createElement('div'); auraEl.id = 'aura';
+    auraEl.innerHTML = '<i></i><i></i><i></i><i></i><b></b>';
+    bg.appendChild(auraEl);
+    const r = rnd(42);
+    auraAnims = [...auraEl.querySelectorAll('i')].map((el, k) => {
+      const pts = Array.from({ length: 5 }, () => `translate(${Math.round((r() - .5) * 50)}vw, ${Math.round((r() - .5) * 40)}vh) scale(${(.8 + r() * .5).toFixed(2)})`);
+      return el.animate(pts.concat(pts[0]).map(t => ({ transform: t })), { duration: 38000 + k * 9000, iterations: Infinity, direction: k % 2 ? 'reverse' : 'normal', easing: 'ease-in-out' });
+    });
+    auraRate = targetRate(); auraAnims.forEach(a => a.updatePlaybackRate(auraRate));
+  }
+  paintMood(); // also re-run when the palette or accent changes
 }
-function paintMood(now) {
+function paintMood() {
   if (!auraEl) return;
-  const m = MOODS[mood] || MOODS.idle;
-  auraEl.style.backgroundColor = m.base;
+  const pal = palette(), m = pal[ap.moodColor === false ? 'idle' : mood] || pal.idle;
+  auraEl.style.backgroundColor = m[0];
   const busyMore = mood === 'work' ? Math.min(moodN, 4) : 0;
-  auraEl.querySelectorAll('i').forEach((el, k) => { el.style.setProperty('--c', m.c[k]); el.style.opacity = mood === 'idle' ? .7 : Math.min(1, .8 + busyMore * .05); });
-  auraTarget = calm.matches ? 0 : m.rate + busyMore * .35;
-  if (now) { auraRate = auraTarget; auraAnims.forEach(a => a.updatePlaybackRate(auraRate)); }
+  auraEl.querySelectorAll('i').forEach((el, k) => { el.style.setProperty('--c', m[k + 1]); el.style.opacity = mood === 'idle' ? .7 : Math.min(1, .8 + busyMore * .05); });
 }
-setInterval(() => { // ease the drift speed instead of jumping
-  if (!auraAnims.length || Math.abs(auraRate - auraTarget) < .01) return;
-  auraRate += (auraTarget - auraRate) * .15; auraAnims.forEach(a => a.updatePlaybackRate(auraRate));
-}, 120);
+// typing speed: keys in the last 2 seconds, in any text box on the page
+let keyTimes = [];
+document.addEventListener('keydown', e => {
+  const t = e.target; if (!t || !(t.matches && t.matches('textarea, input[type=text], input:not([type]), [contenteditable]'))) return;
+  if (e.key.length !== 1 && e.key !== 'Backspace' && e.key !== 'Enter') return;
+  const now = performance.now(); keyTimes.push(now); if (keyTimes.length > 60) keyTimes = keyTimes.slice(-60);
+}, true);
+function typingBoost() {
+  if (ap.typeBoost === false) return 0;
+  const now = performance.now(); keyTimes = keyTimes.filter(k => now - k < 2000);
+  return Math.min(3.5, keyTimes.length / 2 * .4); // ~5 keys a second adds 1x, fast typing up to 3.5x
+}
+function targetRate() {
+  if (calm.matches) return 0;
+  const busyMore = mood === 'work' ? Math.min(moodN, 4) : 0;
+  return ((MOOD_RATE[mood] || MOOD_RATE.idle) + busyMore * .35 + typingBoost()) * (ap.motion == null ? 1 : ap.motion / 100);
+}
+setInterval(() => { // ease the drift speed toward where it should be instead of jumping
+  if (!auraAnims.length) return;
+  const t = targetRate(); if (Math.abs(auraRate - t) < .01) return;
+  auraRate += (t - auraRate) * (t > auraRate ? .3 : .08); // speeds up quickly when you type, settles slowly
+  auraAnims.forEach(a => a.updatePlaybackRate(auraRate));
+}, 100);
 let moodCtx = '';
 function setMood(m, n = 0) {
   const ctx = current ? current.acct + '/' + current.id : 'home';
@@ -696,7 +756,7 @@ function computeMood() {
   }
   setMood(waiting ? 'ask' : working ? 'work' : 'idle', working);
 }
-calm.addEventListener('change', () => paintMood(true));
+
 function saveAp() { LS.set('appearance', ap); applyAppearance(); renderAp(); }
 function renderAp() {
   const box = document.getElementById('appdlg'); if (!box || box.hidden) return;
@@ -711,6 +771,10 @@ function renderAp() {
   $('#ap-code').innerHTML = Object.entries(CODEFONTS).map(([id, [name, fam]]) => `<button data-code="${id}" class="${ap.code === id ? 'on' : ''}" style="font-family:${fam.replace(/"/g, "'")}">${name}</button>`).join('');
   for (const [k, unit] of [['dim', '%'], ['blur', 'px'], ['glass', '%'], ['fs', 'px'], ['lh', ''], ['cw', 'px']]) { $('#ap-' + k).value = ap[k]; $('#ap-' + k + 'v').textContent = (k === 'lh' ? (+ap[k]).toFixed(2) : ap[k]) + unit; }
   $('#ap-wallctl').classList.toggle('off', ap.wall === 'none');
+  $('#ap-livectl').hidden = ap.wall !== 'live';
+  $('#ap-pal').innerHTML = Object.entries(LIVE_PALS).map(([id, [name, p]]) => { p = p || accentPal(); return `<button data-pal="${id}" class="${(ap.livePal || 'claude') === id ? 'on' : ''}" title="Idle · working · asking · done"><span class="sw">${[p.idle[1], p.idle[3], p.work[1], p.work[3], p.ask[1], p.done[1]].map(c => `<i style="background:${c}"></i>`).join('')}</span><span>${name}</span></button>`; }).join('');
+  $('#ap-motion').value = ap.motion ?? 100; $('#ap-motionv').textContent = (ap.motion ?? 100) + '%';
+  $('#ap-moodColor').checked = ap.moodColor !== false; $('#ap-typeBoost').checked = ap.typeBoost !== false;
   Object.values(FONTS).forEach(f => loadFont(f[2])); Object.values(CODEFONTS).forEach(f => loadFont(f[2])); // previews
 }
 // shrink a chosen photo so it fits in this browser's storage
@@ -1620,12 +1684,15 @@ $('#appdlg').addEventListener('click', e => {
   if (b.dataset.theme) { ap.theme = b.dataset.theme; if (ap.wall !== 'none' && ['paper', 'cool'].includes(ap.theme) && ap.dim < 70) ap.dim = 78; saveAp(); }
   else if (b.dataset.accent !== undefined) { ap.accent = b.dataset.accent; saveAp(); }
   else if (b.dataset.wall) { if (b.dataset.wall === 'own' && (!ap.own || ap.wall === 'own')) { $('#ap-file').click(); return; } ap.wall = b.dataset.wall; saveAp(); }
+  else if (b.dataset.pal) { ap.livePal = b.dataset.pal; saveAp(); }
   else if (b.dataset.font) { ap.font = b.dataset.font; saveAp(); }
   else if (b.dataset.code) { ap.code = b.dataset.code; saveAp(); }
   else if (b.id === 'ap-reset') { ap = { ...AP_DEFAULT }; saveAp(); }
 });
 $('#appdlg').addEventListener('dblclick', e => { if (e.target.closest('[data-wall="own"]')) $('#ap-file').click(); });
 $('#ap-file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) ownPhoto(f); };
+$('#ap-motion').addEventListener('input', e => { ap.motion = +e.target.value; LS.set('appearance', ap); $('#ap-motionv').textContent = ap.motion + '%'; });
+for (const k of ['moodColor', 'typeBoost']) $('#ap-' + k).addEventListener('change', e => { ap[k] = e.target.checked; saveAp(); });
 for (const k of ['dim', 'blur', 'glass', 'fs', 'lh', 'cw']) $('#ap-' + k).addEventListener('input', e => { ap[k] = +e.target.value; LS.set('appearance', ap); applyAppearance(); $('#ap-' + k + 'v').textContent = (k === 'lh' ? (+ap[k]).toFixed(2) : ap[k]) + ({ dim: '%', glass: '%', blur: 'px', fs: 'px', cw: 'px' }[k] || ''); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#appdlg').hidden) $('#appdlg').hidden = true; });
 
