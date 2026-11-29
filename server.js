@@ -316,9 +316,11 @@ function parseDialog(L, rules) {
   for (let i = L.length - 1; i >= Math.max(0, L.length - 6); i--) if (HINT.test(L[i])) { hintAt = i; break; }
   if (hintAt < 0) { // the Submit step of AskUserQuestion has no hint line; recognise it by its tab bar
     let last = L.length - 1; while (last >= 0 && !L[last].trim()) last--;
-    const tabsAt = L.slice(Math.max(0, last - 30), last + 1).some(l => /^←.*→$/.test(l.trim()));
-    if (!tabsAt || !OPT.test(L[last])) return null;
-    hintAt = last + 1;
+    let lastOpt = -1; for (let i = last; i >= Math.max(0, last - 12); i--) if (OPT.test(L[i])) { lastOpt = i; break; }
+    if (lastOpt < 0) return null;
+    const tabs = L.slice(Math.max(0, lastOpt - 80), lastOpt).filter(l => /^←.*→$/.test(l.trim()));
+    if (!tabs.length || !/Submit/.test(tabs[tabs.length - 1])) return null;
+    hintAt = lastOpt + 1;
   }
   // the dialog sits below the last ─── line; AskUserQuestion has one more ─── just above "Chat about this"
   const prevRule = from => { for (let i = from - 1; i >= 0; i--) if (RULE.test(L[i])) return i; return -1; };
@@ -328,9 +330,18 @@ function parseDialog(L, rules) {
   if (L.slice(r + 1, hintAt).every(l => !l.trim() || OPT.test(l))) { const r2 = prevRule(r); if (r2 >= 0 && hintAt - r2 < 80) start = r2 + 1; }
   if (!L.slice(start, hintAt).some(l => OPT.test(l))) return null;
   const d = { title: [], question: '', body: [], options: [], tabs: null, amend: /Tab to amend/i.test(L[hintAt] || ''), hint: (L[hintAt] || '').trim(), review: [] };
-  let opt = null, inOpts = false;
+  let opt = null, inOpts = false, quoted = '';
   for (let i = start; i < hintAt; i++) {
-    const l = L[i];
+    let l = L[i];
+    // long questions are drawn with a │ bar down the left and wrapped over several lines
+    const qm = !inOpts && l.match(/^\s?│\s?(.*)$/);
+    if (qm) {
+      const t = qm[1];
+      if (/^●\s/.test(t)) { d.review.push(t.trim()); quoted = 'review'; continue; }
+      if (quoted === 'review' && d.review.length) { d.review[d.review.length - 1] += ' ' + t.trim(); continue; }
+      d.question = quoted === 'q' ? d.question + ' ' + t.trim() : t.trim(); quoted = 'q'; continue;
+    }
+    quoted = '';
     if (!l.trim() || RULE.test(l) || /^╌+$/.test(l.trim()) || /^\s*Tip:/.test(l)) continue;
     if (/^←.*→$/.test(l.trim())) {
       d.tabs = l.trim().replace(/^←|→$/g, '').trim().split(/\s{2,}/).map(t => ({ done: /^[☒✔]/.test(t), submit: /Submit/.test(t), label: t.replace(/^[☐☒✔]\s*/, '') }));
