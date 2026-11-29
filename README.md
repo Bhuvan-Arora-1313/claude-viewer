@@ -99,7 +99,9 @@ Out of the box the server listens on 127.0.0.1 only. It checks the Host header s
 
 Remote access goes through a second port that only Tailscale Serve talks to. Tailscale stamps each request with the visitor's login and strips any copy the visitor tries to send, and the viewer uses that login to decide what they can see. Your own login gets full access. Anyone else gets only what you shared with them.
 
-Keep one thing in mind: giving someone **Can chat** on a session means they can ask Claude to do anything that session is allowed to do on your machine, and approve its permission prompts too. Share chats that run in a project folder you're happy for them to touch, or give **Can view**.
+Keep one thing in mind: giving someone **Can chat** on a session means they can ask Claude to do anything that session is allowed to do on your machine, and approve its permission prompts too.
+
+Two things keep your personal stuff out of their reach. Every guest message, including slash commands like `/btw`, carries their name and a line telling Claude that your personal accounts and data are off limits. And `guard.js` is a Claude Code hook that refuses tools like WhatsApp, email, calendar, Drive and your browser whenever the latest message in that chat came from a guest, whatever the message says. Install it with `node scripts/install-guard.js`, and change the list with `guestBlockedTools` in `config.json`. Share chats that run in a project folder you're happy for them to touch, or give **Can view**.
 
 ## Caveats
 

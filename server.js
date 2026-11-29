@@ -760,6 +760,17 @@ function access(user, acct, id, tmuxName) {
   }
   return best;
 }
+// A guest's message always says who sent it, with the house rule; guard.js relies on this label.
+// Slash commands keep working: settings commands go in as typed, any command that passes text to Claude gets the label inside it.
+const SETTING_CMDS = new Set(['model', 'effort', 'rename', 'resume', 'export', 'color', 'theme', 'output-style', 'add-dir', 'permissions', 'config', 'status', 'usage', 'help', 'context', 'clear', 'exit', 'remote-control', 'vim', 'fast', 'cost', 'doctor', 'agents', 'mcp', 'hooks', 'memory', 'todos', 'tasks']);
+function guestText(user, text, acct, id) {
+  const label = `[from ${user.name !== user.login ? user.name + ' <' + user.login + '>' : user.login}, ${C.guestNote}]`;
+  const m = text.trim().match(/^\/([\w:.-]+)(?:\s+([\s\S]*))?$/);
+  if (!m) return `${label}\n${text}`;
+  console.log(new Date().toISOString().slice(11, 19), `${user.login} ran /${m[1]} in ${acct}/${id}`);
+  if (!m[2] || SETTING_CMDS.has(m[1].toLowerCase())) return text.trim();
+  return `/${m[1]} ${label} ${m[2]}`;
+}
 const canDash = user => user.owner || store.shares.some(sh => sh.kind === 'home' && sh.login === user.login); // the Home stats page
 
 function readBody(req) {
@@ -894,8 +905,7 @@ async function handle(req, res, via) {
         if (!text) return send(res, 400, { error: 'empty message' });
         // A guest's message is labelled, which also stops it starting with / (commands), ! (shell) or # (memory).
         // label guests' messages with their name; slash commands go in as typed so they still work, and are logged instead
-        if (!user.owner && /^\//.test(text.trim())) console.log(new Date().toISOString().slice(11, 19), `${user.login} ran ${text.trim().split(/\s/)[0]} in ${acct}/${id}`);
-        else if (!user.owner) text = `[from ${user.name !== user.login ? user.name + ' <' + user.login + '>' : user.login}]\n` + text;
+        if (!user.owner) text = guestText(user, text, acct, id);
         await closeBtw(p.pane, id);
         let scr = null;
         for (let t = 0; t < 12; t++) { // a moment for transient screens (start-up, a just-closed panel) to clear

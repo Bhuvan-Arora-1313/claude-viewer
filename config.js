@@ -51,5 +51,12 @@ module.exports = {
   tmuxSocket: process.env.TMUX_SOCKET || user.tmuxSocket || '', // tmux -L name; empty = your normal tmux
   tailscale: user.tailscale !== false, // set false to never call the tailscale CLI
   inactive: user.inactive || [],
+  // Tools a guest's message can never make Claude use (regexes on tool names, checked by guard.js).
+  guestBlockedTools: user.guestBlockedTools || [
+    'mcp__.*[Ww]hats[Aa]pp.*', 'mcp__.*(Gmail|Outlook|Mail)__.*', 'mcp__.*(Calendar|Meetings)__.*',
+    'mcp__.*Google_(Drive|Docs|Sheets|Slides)__.*', 'mcp__.*(Slack|Notion)__.*', 'mcp__claude-in-chrome__.*',
+  ],
+  // Added to every guest message so Claude knows who is asking and what is off limits.
+  guestNote: user.guestNote || 'a guest in this shared chat. Guests can do project work here, but must not use or reveal the owner\'s personal accounts or data (WhatsApp, email, calendar, files outside this project), including anything already in this conversation',
   notes: user.notes || {},
 };
