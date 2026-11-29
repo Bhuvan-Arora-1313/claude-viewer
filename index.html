@@ -380,6 +380,10 @@ body.wall .tile, body.wall .card, body.wall .streak, body.wall .steps, body.wall
 body[data-mood="ask"] #aura b { animation: breathe 2.6s ease-in-out infinite; }
 @keyframes breathe { 0%, 100% { opacity: .1; } 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { body[data-mood="ask"] #aura b { animation: none; opacity: .35; } }
+#hits { position: fixed; inset: 0; z-index: 55; pointer-events: none; overflow: hidden; }
+#hits i { position: absolute; width: 360px; height: 360px; border-radius: 50%; background: radial-gradient(closest-side, var(--c), transparent); }
+body.dk #hits i { mix-blend-mode: screen; }
+#hits i.wave { width: 200px; height: 200px; background: radial-gradient(closest-side, transparent 55%, var(--c) 80%, transparent); box-shadow: 0 0 60px var(--c); }
 .nowline b { font-weight: 600; } .nowline .w { color: var(--accent); } .nowline .a { color: #e8a93a; }
 #upd { position: fixed; left: 50%; top: 52px; transform: translateX(-50%); z-index: 60; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
 #upd[hidden] { display: none; }
@@ -503,7 +507,7 @@ body[data-mood="ask"] #aura b { animation: breathe 2.6s ease-in-out infinite; }
         <div class="aprow">
           <label>Motion <input type="range" id="ap-motion" min="0" max="300" step="10"><span id="ap-motionv"></span></label>
           <label class="chk"><input type="checkbox" id="ap-moodColor"> Colour follows Claude</label>
-          <label class="chk"><input type="checkbox" id="ap-typeBoost"> Speed up as I type</label>
+          <label class="chk"><input type="checkbox" id="ap-typeBoost"> React to my typing</label>
         </div>
       </div>
       <input type="file" id="ap-file" accept="image/*" hidden>
@@ -626,6 +630,7 @@ function applyAppearance() {
   const root = document.documentElement, st = root.style;
   if (ap.theme === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', ap.theme);
   const dark = ap.theme === 'auto' ? matchMedia('(prefers-color-scheme: dark)').matches : ['warm', 'midnight', 'black'].includes(ap.theme);
+  document.body.classList.toggle('dk', dark);
   const hd = document.getElementById('hl-dark'), hl = document.getElementById('hl-light');
   if (hd) hd.media = dark ? 'all' : 'not all'; if (hl) hl.disabled = dark;
   const acc = ACCENTS[ap.accent] && ACCENTS[ap.accent][1];
@@ -685,7 +690,7 @@ const palette = () => ap.livePal === 'accent' ? accentPal() : (LIVE_PALS[ap.live
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let auraEl = null, auraAnims = [], auraRate = .45, mood = '', moodN = 0, workSince = 0, doneTimer = null;
 function aura(on) {
-  if (!on) { if (auraEl) { auraEl.remove(); auraEl = null; auraAnims = []; } return; }
+  if (!on) { if (auraEl) { auraEl.remove(); auraEl = null; auraAnims = []; } if (hitsEl) { hitsEl.remove(); hitsEl = null; } return; }
   if (!auraEl) {
     const bg = document.getElementById('bg'); if (!bg) return;
     auraEl = document.createElement('div'); auraEl.id = 'aura';
@@ -713,7 +718,34 @@ document.addEventListener('keydown', e => {
   const t = e.target; if (!t || !(t.matches && t.matches('textarea, input[type=text], input:not([type]), [contenteditable]'))) return;
   if (e.key.length !== 1 && e.key !== 'Backspace' && e.key !== 'Enter') return;
   const now = performance.now(); keyTimes.push(now); if (keyTimes.length > 60) keyTimes = keyTimes.slice(-60);
+  if (!auraEl || ap.typeBoost === false || e.repeat) return;
+  const send = e.key === 'Enter' && !e.shiftKey;
+  kick(send ? 3 : .7); hit(t, send);
 }, true);
+// instant feedback: a nudge to the drift, and a flash of light from the box you're typing in
+function kick(by) {
+  if (calm.matches || !auraAnims.length) return;
+  auraRate = Math.min(auraRate + by * (ap.motion == null ? 1 : ap.motion / 100), 9);
+  auraAnims.forEach(a => { a.playbackRate = auraRate; });
+}
+let hitsEl = null;
+function hit(target, big) {
+  if (calm.matches) return;
+  if (!hitsEl || !hitsEl.isConnected) { hitsEl = document.createElement('div'); hitsEl.id = 'hits'; document.body.appendChild(hitsEl); }
+  if (hitsEl.childElementCount > 14) hitsEl.firstElementChild.remove();
+  const r = target.getBoundingClientRect(), pal = palette(), cur = pal[ap.moodColor === false ? 'idle' : mood] || pal.idle;
+  const x = big ? r.left + r.width / 2 : r.left + r.width * (.15 + Math.random() * .7), y = r.top + r.height / 2;
+  const el = document.createElement('i'); el.style.left = x + 'px'; el.style.top = y + 'px';
+  if (big) { // a wave in a different colour that rolls across the whole screen
+    const c = mood === 'done' ? pal.ask[1] : pal.done[1], far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) * 2 / 200;
+    el.className = 'wave'; el.style.setProperty('--c', c);
+    el.animate([{ transform: 'translate(-50%,-50%) scale(.1)', opacity: .8 }, { transform: `translate(-50%,-50%) scale(${far})`, opacity: 0 }], { duration: 1300, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => el.remove();
+  } else {
+    el.style.setProperty('--c', cur[1 + Math.floor(Math.random() * 4)]);
+    el.animate([{ transform: 'translate(-50%,-50%) scale(.25)', opacity: .7 }, { transform: 'translate(-50%,-50%) scale(1.2)', opacity: 0 }], { duration: 650, easing: 'ease-out' }).onfinish = () => el.remove();
+  }
+  hitsEl.appendChild(el);
+}
 function typingBoost() {
   if (ap.typeBoost === false) return 0;
   const now = performance.now(); keyTimes = keyTimes.filter(k => now - k < 2000);
