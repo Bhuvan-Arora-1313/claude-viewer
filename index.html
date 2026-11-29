@@ -278,7 +278,7 @@ body.drop #main::after { content: "Drop files to attach"; position: fixed; inset
 .lnk { font-size: 11px; opacity: .7; }
 .badge { font-size: 10.5px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
 body.guest .owner-only { display: none !important; }
-body.guest #term [data-key="BTab"], body.guestview #term [data-key]:not([data-key="Escape"]) { display: none; }
+body.guestview #term [data-key]:not([data-key="Escape"]) { display: none; }
 @media (hover: none) { .copy { opacity: 1; } }
 /* sidebar groups, pins, menus */
 .item { position: relative; }
@@ -308,7 +308,7 @@ body.guest #term [data-key="BTab"], body.guestview #term [data-key]:not([data-ke
 #pop input { width: 100%; font: inherit; font-size: 14px; color: var(--text); background: var(--bg); border: 1px solid var(--accent); border-radius: 7px; padding: 6px 8px; outline: none; }
 #pop .prow { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
 #pop .phint { font-size: 11.5px; color: var(--faint); padding: 2px 6px 4px; white-space: normal; }
-body.owner #ttl { cursor: text; } body.owner #ttl:hover { text-decoration: underline dotted; text-underline-offset: 3px; }
+body.owner #ttl, body.canchat #ttl { cursor: text; } body.owner #ttl:hover, body.canchat #ttl:hover { text-decoration: underline dotted; text-underline-offset: 3px; }
 @media (max-width: 760px) { #input, #pop input { font-size: 16px; } }
 /* ---------- home ---------- */
 .homebtn { margin-left: auto; font-size: 12px; padding: 2px 9px; font-weight: 500; }
@@ -540,7 +540,7 @@ body.dk #hits i { mix-blend-mode: screen; }
         <select id="shmode"><option value="view">Can view</option><option value="chat">Can chat</option></select>
         <button class="btn primary" id="shadd">Share</button>
       </div>
-      <div class="warn" id="shwarn" hidden><b>Can chat</b> lets them ask Claude to do anything this session can do on your Mac, like run commands or read and edit files, and answer Claude's permission questions the same way you do. Their messages are labelled with their name. Only switching the permission mode stays yours.</div>
+      <div class="warn" id="shwarn" hidden><b>Can chat</b> gives them this chat the way you have it: they can ask Claude to do anything this session can do on your Mac, answer its permission questions, switch its permission mode, run slash commands and rename it. Their messages are labelled with their name.</div>
     </div>
     <div class="lbl">People with access</div>
     <div id="shlist"></div>
@@ -901,7 +901,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidde
 function chatMenu(anchor, k, view) {
   const s = sessions.find(x => skey(x) === k); if (!s) return;
   const g = groupOf(k);
-  if (view === 'rename') return openPop(anchor, `<div class="ptitle">Rename chat</div><form data-f="rename" data-k="${k}"><input name="v" maxlength="100" value="${esc(s.title)}"><div class="prow"><button type="button" class="btn" data-back="${k}">Back</button><button class="btn primary">Rename</button></div></form><div class="phint">${s.live && s.tmux ? 'Types /rename in its tmux window, like you would.' : s.live ? 'It is open outside tmux, so rename it there.' : 'Saved in the chat itself, like /rename.'}</div>`);
+  if (view === 'rename') return openPop(anchor, `<div class="ptitle">Rename chat</div><form data-f="rename" data-k="${k}"><input name="v" maxlength="100" value="${esc(s.title)}"><div class="prow">${me.owner ? `<button type="button" class="btn" data-back="${k}">Back</button>` : ''}<button class="btn primary">Rename</button></div></form><div class="phint">${s.live && s.tmux ? 'Types /rename in its tmux window, like you would.' : s.live ? 'It is open outside tmux, so rename it there.' : 'Saved in the chat itself, like /rename.'}</div>`);
   if (view === 'newgroup') return openPop(anchor, `<div class="ptitle">New group</div><form data-f="newgroup" data-k="${k}"><input name="v" maxlength="60" placeholder="Group name"><div class="prow"><button type="button" class="btn" data-back="${k}">Back</button><button class="btn primary">Create &amp; add</button></div></form>`);
   openPop(anchor, `<div class="ptitle">${esc(s.title)}</div>
     <button class="pi" data-act="pin" data-k="${k}">${org.pins.includes(k) ? '📌 Unpin' : '📌 Pin to top'}</button>
@@ -967,7 +967,7 @@ pop.addEventListener('submit', async e => {
   }
 });
 // rename from the header: click the title
-$('#ttl').addEventListener('click', () => { if (current && me.owner) chatMenu($('#ttl'), current.acct + '/' + current.id, 'rename'); });
+$('#ttl').addEventListener('click', () => { if (current && (me.owner || (curSession() || {}).access === 'chat')) chatMenu($('#ttl'), current.acct + '/' + current.id, 'rename'); });
 
 // drag a chat onto a group (or Pinned / back to the main list)
 let dragging = null;
@@ -1167,6 +1167,7 @@ function updateComposer() {
   $('#composer').hidden = false;
   const s = curSession(), can = !!(s && s.canSend);
   document.body.classList.toggle('guestview', !me.owner && !(s && s.access === 'chat'));
+  document.body.classList.toggle('canchat', !me.owner && !!(s && s.access === 'chat'));
   input.disabled = !can; $('#send').disabled = !can; $('#attach').disabled = !can;
   const busy = isBusy(s), asking = !!(liveState && liveState.dialog);
   $('#stop').style.display = can && busy ? '' : 'none';

@@ -787,7 +787,7 @@ async function handle(req, res, via) {
         return send(res, 200, { ok: true });
       }
       if (u.pathname === '/api/rename') {
-        if (a !== 'owner') return send(res, 403, { error: 'Only the owner can rename chats.' });
+        if (a !== 'owner' && a !== 'chat') return send(res, 403, { error: 'You can only view this chat.' });
         return send(res, 200, { ok: true, ...(await renameChat(acct, id, body.name)) });
       }
       if (u.pathname === '/api/move') {
@@ -807,13 +807,14 @@ async function handle(req, res, via) {
         let text = String(body.text || '').replace(/\r\n?/g, '\n').trimEnd();
         if (!text) return send(res, 400, { error: 'empty message' });
         // A guest's message is labelled, which also stops it starting with / (commands), ! (shell) or # (memory).
-        if (!user.owner) text = `[from ${user.name !== user.login ? user.name + ' <' + user.login + '>' : user.login}]\n` + text;
+        // label guests' messages with their name; slash commands go in as typed so they still work, and are logged instead
+        if (!user.owner && /^\//.test(text.trim())) console.log(new Date().toISOString().slice(11, 19), `${user.login} ran ${text.trim().split(/\s/)[0]} in ${acct}/${id}`);
+        else if (!user.owner) text = `[from ${user.name !== user.login ? user.name + ' <' + user.login + '>' : user.login}]\n` + text;
         await sendText(p.pane, text);
         return send(res, 200, { ok: true, tmux: p.name });
       }
       if (u.pathname === '/api/key') {
-        // people with Can chat press the same keys you can, except Shift+Tab, which changes the session's permission mode
-        if (!KEYS.has(body.key) || (!user.owner && body.key === 'BTab')) return send(res, 400, { error: 'key not allowed' });
+        if (!KEYS.has(body.key)) return send(res, 400, { error: 'key not allowed' }); // Can chat guests press the same keys you can
         tmuxRun(['send-keys', '-t', p.pane, ...(body.key === 'SendNow' ? ['C-x', 'C-s'] : [body.key])]);
         return send(res, 200, { ok: true });
       }

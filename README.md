@@ -26,7 +26,7 @@ So I put a web page on top of it. Claude Code still runs in tmux like before. Th
 
 ![The Move window showing each account's 5-hour and weekly usage](docs/move.jpg)
 
-**Share one chat, not your whole laptop.** With Tailscale Serve, the viewer gets an HTTPS address on your tailnet. You decide, chat by chat, who can see it and who can type in it. Guests see the chats you shared and nothing else. With **Can chat** they can also answer Claude's questions and permission prompts the way you do. They can't start new chats, switch the permission mode, or run slash commands, and every message they send is labelled with their name.
+**Share one chat, not your whole laptop.** With Tailscale Serve, the viewer gets an HTTPS address on your tailnet. You decide, chat by chat, who can see it and who can type in it. Guests see the chats you shared and nothing else. With **Can chat** they get that chat the way you have it: they can answer Claude's questions and permission prompts, switch the permission mode, run slash commands and rename it. Every message they send is labelled with their name.
 
 **A Home page you can leave open.** It has no text box, so nothing you bump into ends up in a chat. Instead it shows your streak, screen time, hours Claude spent working, prompts, words you typed, lines of code Claude wrote, tokens in and out, and which projects, accounts, tools and models you lean on. If you leave a chat open and walk away, the page goes back to Home after 15 minutes.
 
