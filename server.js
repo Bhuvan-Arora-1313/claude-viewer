@@ -70,7 +70,7 @@ function load(file) {
   let st; try { st = fs.statSync(file); } catch { return null; }
   let c = cache.get(file);
   if (!c || st.size < c.size) {
-    c = { size: 0, items: [], meta: { prompts: 0 }, seen: new Set(), decoder: new StringDecoder('utf8'), partial: '' };
+    c = { size: 0, items: [], meta: { prompts: 0 }, seen: new Set(), decoder: new StringDecoder('utf8'), partial: '', sid: path.basename(file, '.jsonl'), btwDone: 0 };
     cache.set(file, c);
   }
   if (st.size > c.size) {
@@ -84,14 +84,36 @@ function load(file) {
     for (const l of lines) {
       if (!l.trim()) continue;
       let j; try { j = JSON.parse(l); } catch { continue; }
+      if (j.timestamp) flushBtw(c, j.timestamp);
       ingest(c, j);
     }
+    flushBtw(c);
   }
   c.mtime = st.mtimeMs;
   return c;
 }
 
 function push(c, item) { item.n = c.items.length; c.items.push(item); }
+
+// ---------- /btw side questions ----------
+// Claude Code shows /btw answers in a panel and never writes them to the chat file, so the viewer keeps them here
+// and slots them into the chat at the time they were asked.
+const BTW = path.join(C.DATA, 'btw.json');
+let btwStore = readJSON(BTW) || {};
+function recordBtw(sid, q, a) {
+  const list = btwStore[sid] || (btwStore[sid] = []);
+  if (list.some(x => x.q === q && x.a === a)) return;
+  list.push({ q, a, ts: new Date().toISOString() }); if (list.length > 100) list.shift();
+  try { const t = BTW + '.tmp'; fs.writeFileSync(t, JSON.stringify(btwStore)); fs.renameSync(t, BTW); } catch { }
+  for (const c of cache.values()) if (c.sid === sid) flushBtw(c);
+}
+function flushBtw(c, upTo) {
+  const list = btwStore[c.sid] || [];
+  while ((c.btwDone || 0) < list.length && (upTo === undefined || list[c.btwDone || 0].ts <= upTo)) {
+    const b = list[c.btwDone || 0]; c.btwDone = (c.btwDone || 0) + 1;
+    push(c, { k: 'btw', q: b.q, a: b.a, ts: b.ts });
+  }
+}
 
 function ingest(c, j) {
   const m = c.meta;
@@ -108,6 +130,17 @@ function ingest(c, j) {
       const t = Date.parse(j.timestamp || ''); if (t && !(t <= (m.lastTs || 0))) m.lastTs = t;
       push(c, { k: 'user', text: cut(text), ts: j.timestamp, midturn: true });
     }
+    return;
+  }
+  if (j.type === 'system' && j.subtype === 'local_command' && typeof j.content === 'string' && !j.isSidechain) {
+    if (j.uuid) { if (c.seen.has(j.uuid)) return; c.seen.add(j.uuid); }
+    const s = j.content;
+    if (s.includes('<command-name>')) {
+      const name = tag(s, 'command-name'), args = tag(s, 'command-args');
+      if (/^\/?btw$/.test(name)) return; // shown from the btw panel instead, with its answer
+      return push(c, { k: 'cmd', text: `${name.startsWith('/') ? '' : '/'}${name}${args ? ' ' + args : ''}`, ts: j.timestamp });
+    }
+    if (s.includes('<local-command-stdout>')) { const out = tag(s, 'local-command-stdout'); if (out && !/forked /.test(out)) push(c, { k: 'cmdout', text: cut(out), ts: j.timestamp }); }
     return;
   }
   if (j.type !== 'user' && j.type !== 'assistant') return;
@@ -370,10 +403,43 @@ function parseDialog(L, rules) {
   return d;
 }
 
+// Typing into the /btw panel closes it and throws the text away, so close it first (after its answer is in)
+async function closeBtw(pane, sid) {
+  for (let tries = 0; tries < 40; tries++) {
+    const b = parseBtw(tmuxRun(['capture-pane', '-p', '-J', '-t', pane]).split('\n').map(l => l.replace(/\s+$/, '')));
+    if (!b) return;
+    if (b.loading && tries < 30) { await sleep(700); continue; }
+    if (b.a) recordBtw(sid, b.q, b.a);
+    tmuxRun(['send-keys', '-t', pane, 'Escape']); await sleep(300);
+  }
+}
+function parseBtw(L) {
+  let foot = -1;
+  for (let i = L.length - 1; i >= Math.max(0, L.length - 4); i--) if (/Esc to close$/.test(L[i].trim())) { foot = i; break; }
+  if (foot < 0) return null;
+  let sep = -1; for (let i = foot - 1; i >= Math.max(0, foot - 120); i--) if (/^▔{10,}$/.test(L[i].trim())) { sep = i; break; }
+  if (sep < 0) return null;
+  let qi = -1; for (let i = foot - 1; i > sep; i--) if (/^\s{1,3}\/btw\s/.test(L[i])) { qi = i; break; }
+  if (qi < 0) return null;
+  const width = Math.max(...L.map(l => l.length));
+  const wrapped = l => l.length >= width - 14; // a line that ran to the edge continues on the next one
+  let q = L[qi].trim().replace(/^\/btw\s+/, ''), i = qi + 1;
+  while (i < foot && wrapped(L[i - 1]) && !/^\s{4}/.test(L[i])) q += ' ' + L[i++].trim();
+  const out = [];
+  for (; i < foot; i++) {
+    const t = L[i].replace(/^\s{4}/, '');
+    if (out.length && wrapped(L[i - 1]) && t.trim()) out[out.length - 1] += ' ' + t.trim(); else out.push(t);
+  }
+  const a = out.join('\n').trim();
+  const loading = /^\S?\s*Answering…?$/.test(a) || !/to copy/.test(L[foot]);
+  return { q, a: loading ? '' : a, loading };
+}
 function parseScreen(screen) {
   const L = screen.split('\n').map(l => l.replace(/\s+$/, ''));
   const rules = []; L.forEach((l, i) => { if (RULE.test(l)) rules.push(i); });
-  const st = { busy: null, spinner: null, activity: [], queued: [], status: [], mode: '', bg: [], dialog: parseDialog(L, rules) };
+  const st = { busy: null, spinner: null, activity: [], queued: [], status: [], mode: '', bg: [], btw: parseBtw(L), dialog: null };
+  if (st.btw) return st; // the side-question panel covers the prompt box
+  st.dialog = parseDialog(L, rules);
   if (st.dialog) { st.busy = true; return st; }
   if (rules.length < 2) return st; // something else is covering the prompt box
   const end = rules[rules.length - 2];
@@ -810,6 +876,7 @@ async function handle(req, res, via) {
         // label guests' messages with their name; slash commands go in as typed so they still work, and are logged instead
         if (!user.owner && /^\//.test(text.trim())) console.log(new Date().toISOString().slice(11, 19), `${user.login} ran ${text.trim().split(/\s/)[0]} in ${acct}/${id}`);
         else if (!user.owner) text = `[from ${user.name !== user.login ? user.name + ' <' + user.login + '>' : user.login}]\n` + text;
+        await closeBtw(p.pane, id);
         await sendText(p.pane, text);
         return send(res, 200, { ok: true, tmux: p.name });
       }
@@ -844,7 +911,9 @@ async function handle(req, res, via) {
       const p = paneFor(acct, id);
       if (!p) return send(res, 200, { screen: null });
       const screen = tmuxRun(['capture-pane', '-p', '-J', '-t', p.pane]).replace(/\s+$/, '');
-      return send(res, 200, { screen, tmux: p.name, state: parseScreen(screen) });
+      const state = parseScreen(screen);
+      if (state.btw && state.btw.a) recordBtw(id, state.btw.q, state.btw.a);
+      return send(res, 200, { screen, tmux: p.name, state });
     }
     if (u.pathname.startsWith('/uploads/')) {
       const rel = decodeURIComponent(u.pathname.slice(9));

@@ -130,6 +130,11 @@ pre:hover .copy { opacity: 1; }
 .detail pre.del { border-left: 3px solid var(--err); } .detail pre.add { border-left: 3px solid var(--ok); }
 .detail pre.errout { color: var(--err); }
 
+.btwb { border: 1px dashed var(--line); border-radius: 12px; padding: 10px 14px; background: color-mix(in srgb, var(--card) 70%, transparent); }
+.btwq { font-weight: 600; margin-bottom: 6px; } .btwq .tag { font: 12px var(--mono); color: var(--accent); margin-right: 8px; font-weight: 600; }
+.btwa > :first-child { margin-top: 0; } .btwa > :last-child { margin-bottom: 0; } .btwa .ans { color: var(--muted); }
+.btwb .time { font-size: 11.5px; color: var(--faint); margin-top: 6px; }
+.livebtw .lh { display: flex; align-items: center; gap: 8px; } .livebtw .lh .grow { flex: 1; }
 .cmd { font: 13px var(--mono); color: var(--muted); display: flex; justify-content: flex-end; }
 .cmd span { border: 1px dashed var(--line); border-radius: 8px; padding: 3px 10px; }
 .shell pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: 13px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; }
@@ -563,6 +568,8 @@ const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === n
 
 marked.setOptions({ gfm: true, breaks: false });
 const md = s => DOMPurify.sanitize(marked.parse(s || ''));
+// a /btw side question: Claude answers it on the side, outside the main conversation
+const btwHTML = (q, a, when) => `<div class="btwq"><span class="tag">/btw</span>${esc(q)}</div><div class="btwa">${a ? md(a) : '<span class="ans">Answering…</span>'}</div>${when ? `<div class="time">side question · not part of the conversation · ${when}</div>` : ''}`;
 
 function ago(ms) {
   const s = (Date.now() - ms) / 1000;
@@ -1112,6 +1119,7 @@ function render(it) {
       addBlock(`<div><div class="bubble">${userHTML(it)}</div><div class="time">${it.midturn ? '<span title="Claude took this in while it was already working, so it may not have replied to it directly">sent while Claude was working · </span>' : ''}${clock(it.ts)}</div></div>`, 'user'); break;
     case 'asst': { const d = addBlock(md(it.text), 'asst'); enhance(d); break; }
     case 'cmd': addBlock(`<span>${esc(it.text)}</span>`, 'cmd'); break;
+    case 'btw': { const d = addBlock(btwHTML(it.q, it.a, clock(it.ts)), 'btwb'); enhance(d); break; }
     case 'cmdout': addBlock(`<pre>${esc(it.text)}</pre>`, 'shell'); break;
     case 'bash': addBlock(`<pre><span class="p">!</span> ${esc(it.text)}</pre>`, 'shell'); break;
     case 'bashout': addBlock(`<pre>${esc(it.text)}</pre>`, 'shell'); break;
@@ -1293,11 +1301,12 @@ async function sendMsg() {
   const body = [input.value.replace(/\s+$/, ''), ...paths].filter(s => s.trim()).join('\n');
   const text = [quoted, body].filter(Boolean).join('\n\n');
   if (!text.trim()) return;
-  if (isBusy(curSession()) && !sendMsg.now) { holdMsg(text); return; }
+  if (isBusy(curSession()) && !sendMsg.now && !/^\/btw\s/.test(text.trim())) { holdMsg(text); return; }
   $('#send').disabled = true;
   try {
     await api('/api/send', { acct: current.acct, id: current.id, text });
     input.value = ''; autosize(); LS.set(draftKey(), ''); atts = []; renderAtts(); quotes = []; renderQuotes();
+    if (/^\/btw\s/.test(text.trim())) { setTimeout(pollScreen, 300); return; } // its question and answer show in the Side question card
     const d = document.createElement('div'); d.className = 'msg user pending';
     d.innerHTML = `<div><div class="bubble">${userHTML({ text })}</div><div class="time"></div></div>`;
     $('#pending').appendChild(d); scroller.scrollTop = scroller.scrollHeight;
@@ -1338,7 +1347,7 @@ async function pollScreen() {
     // the bottom) and the prompt-like text sits below the last ─── line, never in the conversation above it.
     let lastRule = -1; lines.forEach((l, i) => { if (/^─{10,}/.test(l)) lastRule = i; });
     const bottom = lines.slice(Math.max(lastRule + 1, lines.length - 25)).join('\n');
-    const covered = !!liveState && liveState.busy === null && !liveState.dialog;
+    const covered = !!liveState && liveState.busy === null && !liveState.dialog && !liveState.btw;
     const asking = covered && ASK.test(bottom);
     const sig = asking ? bottom.replace(/\s+/g, ' ').slice(-400) : '';
     if (asking && !termOpen && sig !== termDismissed) { termOpen = true; termAuto = true; }
@@ -1361,6 +1370,7 @@ function renderLive() {
   const s = curSession(), st = liveState;
   let html = '';
   if (current && s && s.live) {
+    if (st && st.btw) html += `<div class="livecard livebtw"><div class="lh"><span>Side question</span><span class="grow"></span>${st.btw.a ? '<button class="btn" data-btwcopy>Copy</button>' : ''}<button class="btn" data-btwclose>Close</button></div><div class="btwb" style="border:0;padding:4px 0 0;background:none">${btwHTML(st.btw.q, st.btw.a)}</div></div>`;
     if (st && st.dialog) html += askHTML(st.dialog);
     if (st && st.activity && st.activity.length) html += `<div class="livecard"><div class="lh">Now</div><pre>${esc(st.activity.join('\n'))}</pre></div>`;
     if (st && st.queued) html += st.queued.map(q => `<div class="queued"><div class="bubble">${esc(q)}</div><div class="qm">Queued · Claude reads it when it finishes this step <button class="btn" data-sendnow>Send now</button></div></div>`).join('');
@@ -1383,6 +1393,8 @@ function renderLive() {
   renderStatus(); computeMood();
 }
 $('#live').addEventListener('click', e => {
+  if (e.target.closest('[data-btwclose]')) { key('Escape'); setTimeout(pollScreen, 400); return; }
+  if (e.target.closest('[data-btwcopy]')) { copy((liveState && liveState.btw && liveState.btw.a) || '', 'Answer copied'); return; }
   if (!e.target.closest('[data-sendnow]')) return;
   e.target.disabled = true; e.target.textContent = 'Sending…';
   key('SendNow'); toast('Sent now');
