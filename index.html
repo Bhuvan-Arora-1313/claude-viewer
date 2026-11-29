@@ -182,6 +182,8 @@ body.drop #main::after { content: "Drop files to attach"; position: fixed; inset
 #pending { max-width: var(--cw, 860px); margin: 0 auto; padding: 0 28px 40px; font-size: var(--fs, 15px); }
 .pending .bubble { opacity: .55; }
 .pending .time::after { content: "sending…"; }
+.pending.lost .time::after { content: none; } .pending.lost .bubble { opacity: 1; border: 1px dashed var(--err); }
+.pending.lost .time { color: var(--err); display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
 
 /* live activity (read from the terminal screen) */
 #live { max-width: var(--cw, 860px); margin: -24px auto 0; padding: 0 28px 40px; font-size: min(var(--fs, 15px), 17px); }
@@ -1115,7 +1117,7 @@ function userHTML(it) {
 
 function render(it) {
   switch (it.k) {
-    case 'user': { const p = $('#pending').firstElementChild; if (p) p.remove(); }
+    case 'user': { const ps = [...$('#pending').children], p = ps.find(x => x.dataset.text && it.text && x.dataset.text.trim() === it.text.trim()) || ps.find(x => !x.classList.contains('lost')); if (p) p.remove(); }
       addBlock(`<div><div class="bubble">${userHTML(it)}</div><div class="time">${it.midturn ? '<span title="Claude took this in while it was already working, so it may not have replied to it directly">sent while Claude was working · </span>' : ''}${clock(it.ts)}</div></div>`, 'user'); break;
     case 'asst': { const d = addBlock(md(it.text), 'asst'); enhance(d); break; }
     case 'cmd': addBlock(`<span>${esc(it.text)}</span>`, 'cmd'); break;
@@ -1310,11 +1312,22 @@ async function sendMsg() {
     const d = document.createElement('div'); d.className = 'msg user pending';
     d.innerHTML = `<div><div class="bubble">${userHTML({ text })}</div><div class="time"></div></div>`;
     $('#pending').appendChild(d); scroller.scrollTop = scroller.scrollHeight;
-    setTimeout(() => d.remove(), 30000);
+    d.dataset.text = text;
+    setTimeout(() => { // never let a message vanish quietly: if it hasn't shown up, say so
+      if (!d.isConnected || (liveState && liveState.queued && liveState.queued.length)) return;
+      d.classList.add('lost');
+      d.querySelector('.time').innerHTML = `Not in the chat yet · Claude may not have received it <button class="btn" data-resend>Resend</button><button class="btn" data-dismiss>Dismiss</button>`;
+    }, 30000);
   } catch (e) { toast(e.message); }
   finally { $('#send').disabled = false; input.focus(); }
 }
 input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMsg(); } });
+$('#pending').addEventListener('click', async e => {
+  const m = e.target.closest('.pending'); if (!m) return;
+  if (e.target.closest('[data-dismiss]')) { m.remove(); return; }
+  if (!e.target.closest('[data-resend]') || !current) return;
+  try { await api('/api/send', { acct: current.acct, id: current.id, text: m.dataset.text }); m.remove(); toast('Sent again'); } catch (err) { toast(err.message); }
+});
 input.addEventListener('input', () => { autosize(); LS.set(draftKey(), input.value); });
 $('#send').onclick = sendMsg;
 const key = k => current && api('/api/key', { acct: current.acct, id: current.id, key: k }).then(() => setTimeout(pollScreen, 250)).catch(e => toast(e.message));
