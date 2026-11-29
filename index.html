@@ -151,7 +151,19 @@ pre:hover .copy { opacity: 1; }
 #composer .inner { max-width: var(--cw, 860px); margin: 0 auto; }
 .box { display: flex; gap: 8px; align-items: flex-end; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 8px 8px 14px; }
 .box:focus-within { border-color: var(--accent); }
-#input { min-height: 32px; flex: 1; border: 0; outline: 0; resize: none; background: none; color: var(--text); font: inherit; max-height: 220px; padding: 4px 0; line-height: 1.5; }
+#composer .inner { position: relative; }
+.inwrap { position: relative; flex: 1; min-width: 0; display: flex; }
+#inhl { position: absolute; inset: 0; padding: 4px 0; font: inherit; line-height: 1.5; color: transparent; white-space: pre-wrap; overflow-wrap: break-word; overflow: hidden; pointer-events: none; }
+#inhl mark { color: transparent; background: color-mix(in srgb, var(--accent) 22%, transparent); border-radius: 5px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+#slash { position: absolute; left: 0; right: 0; bottom: calc(100% - 6px); z-index: 30; max-height: 300px; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.28); padding: 6px; }
+#slash[hidden] { display: none; }
+#slash .sg { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); padding: 6px 10px 3px; }
+#slash .si { display: flex; gap: 10px; align-items: baseline; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+#slash .si.on { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+#slash .si b { font: 600 13px var(--mono); color: var(--text); white-space: nowrap; } #slash .si b i { font-style: normal; color: var(--accent); }
+#slash .si span { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#slash .si .kd { margin-left: auto; font-size: 10.5px; color: var(--faint); flex: none; }
+#input { position: relative; min-height: 32px; flex: 1; width: 100%; border: 0; outline: 0; resize: none; background: none; color: var(--text); font: inherit; max-height: 220px; padding: 4px 0; line-height: 1.5; }
 #input:disabled { cursor: not-allowed; }
 #send { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
 #send:disabled { opacity: .35; cursor: default; }
@@ -318,7 +330,7 @@ body.guestview #term [data-key]:not([data-key="Escape"]) { display: none; }
 #pop .prow { display: flex; gap: 6px; justify-content: flex-end; margin-top: 6px; }
 #pop .phint { font-size: 11.5px; color: var(--faint); padding: 2px 6px 4px; white-space: normal; }
 body.owner #ttl, body.canchat #ttl { cursor: text; } body.owner #ttl:hover, body.canchat #ttl:hover { text-decoration: underline dotted; text-underline-offset: 3px; }
-@media (max-width: 760px) { #input, #pop input { font-size: 16px; } }
+@media (max-width: 760px) { #input, #inhl, #pop input { font-size: 16px; } }
 /* ---------- home ---------- */
 .homebtn { margin-left: auto; font-size: 12px; padding: 2px 9px; font-weight: 500; }
 body.athome .homebtn { border-color: var(--accent); color: var(--accent); }
@@ -431,7 +443,7 @@ body.dk #hits i { mix-blend-mode: screen; }
   #top { padding: 4px 12px; }
   #chat { padding: 14px 14px 8px; } #pending { padding: 0 14px 30px; } #held { padding: 0 14px 30px; } #live { padding: 0 14px 30px; }
   #composer { padding: 6px 10px calc(8px + env(safe-area-inset-bottom)); }
-  #input { font-size: 16px; } /* stops iOS zooming into the box */
+  #input, #inhl { font-size: 16px; } /* stops iOS zooming into the box */
   .box { padding: 6px 6px 6px 10px; }
   #statusbar { gap: 4px 10px; font-size: 11px; } #statusbar .rs, #statusbar .plain { display: none; } #statusbar .bar { width: 32px; }
   #top .sub { display: none; } #top .t { max-width: none; flex: 1; }
@@ -482,10 +494,11 @@ body.dk #hits i { mix-blend-mode: screen; }
       </div>
       <div id="quotes"></div>
       <div id="atts" style="display:none"></div>
+      <div id="slash" hidden role="listbox"></div>
       <div class="box">
         <button id="attach" title="Attach images or files (you can also paste or drag them in)">📎</button>
         <input type="file" id="file" multiple hidden>
-        <textarea id="input" rows="1" placeholder="Message Claude…"></textarea>
+        <div class="inwrap"><div id="inhl" aria-hidden="true"></div><textarea id="input" rows="1" placeholder="Message Claude…"></textarea></div>
         <button class="btn" id="stop" style="display:none" title="Interrupt Claude (Esc)">Stop</button>
         <button class="btn" id="send">Send</button>
       </div>
@@ -744,7 +757,7 @@ document.addEventListener('keydown', e => {
   if (e.key.length !== 1 && e.key !== 'Backspace' && e.key !== 'Enter') return;
   const now = performance.now(); keyTimes.push(now); if (keyTimes.length > 60) keyTimes = keyTimes.slice(-60);
   if (!auraEl || ap.typeBoost === false || e.repeat) return;
-  const send = e.key === 'Enter' && !e.shiftKey;
+  const send = e.key === 'Enter' && !e.shiftKey && $('#slash').hidden;
   kick(send ? 2 : .35); if (send) { tint(); wave(t); }
 }, true);
 // instant feedback: a nudge to the drift, and a flash of light from the box you're typing in
@@ -1320,6 +1333,8 @@ async function sendMsg() {
   try {
     await api('/api/send', { acct: current.acct, id: current.id, text });
     input.value = ''; autosize(); LS.set(draftKey(), ''); atts = []; renderAtts(); quotes = []; renderQuotes();
+    { const n = cmdOf(text.trim()); if (n) LS.set('recentCmds', [n, ...LS.get('recentCmds', []).filter(x => x !== n)].slice(0, 8)); }
+    $('#inhl').innerHTML = ''; input.classList.remove('cmd');
     if (/^\/btw\s/.test(text.trim())) { setTimeout(pollScreen, 300); return; } // its question and answer show in the Side question card
     const d = document.createElement('div'); d.className = 'msg user pending';
     d.innerHTML = `<div><div class="bubble">${userHTML({ text })}</div><div class="time"></div></div>`;
@@ -1333,7 +1348,65 @@ async function sendMsg() {
   } catch (e) { toast(e.message); }
   finally { $('#send').disabled = false; input.focus(); }
 }
-input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMsg(); } });
+input.addEventListener('keydown', e => { if (slashKey(e)) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMsg(); } });
+
+// ----- slash commands: suggestions as you type, and a pill around a real command -----
+let cmdList = null, cmdFor = '', slashSel = 0, slashItems = [], slashShut = '';
+async function loadCommands() {
+  if (!current) return; const k = current.acct + '/' + current.id; if (cmdFor === k && cmdList) return;
+  cmdFor = k; cmdList = { commands: [], recent: [] };
+  try { const j = await (await fetch(`/api/commands?acct=${current.acct}&id=${current.id}`)).json(); if (cmdFor === k) cmdList = { commands: j.commands || [], recent: (j.recent || []).concat(LS.get('recentCmds', [])).filter((x, i, a) => a.indexOf(x) === i).slice(0, 6) }; } catch {}
+  updateSlash();
+}
+const cmdOf = v => { const m = v.match(/^\/([\w:.-]+)/); return m ? m[1] : null; };
+const knownCmd = n => !!(cmdList && cmdList.commands.some(c => c.name === n));
+function updateSlash() {
+  if (current && cmdFor !== current.acct + '/' + current.id && input.value.startsWith('/')) { loadCommands(); return; }
+  const v = input.value, m = v.match(/^\/([\w:.-]*)$/);
+  // pill around the command at the start, once it is a real one
+  const name = cmdOf(v), ok = name && knownCmd(name);
+  input.classList.toggle('cmd', !!ok);
+  $('#inhl').innerHTML = ok ? `<mark>${esc('/' + name)}</mark>${esc(v.slice(name.length + 1))}\n` : '';
+  if (!m || v === slashShut || !current) { closeSlash(); return; }
+  if (!cmdList || cmdFor !== current.acct + '/' + current.id) { loadCommands(); return; }
+  const q = m[1].toLowerCase(), all = cmdList.commands;
+  const score = c => { const n = c.name.toLowerCase(); return n === q ? 0 : n.startsWith(q) ? 1 : n.includes(q) ? 2 : (c.desc || '').toLowerCase().includes(q) && q.length > 2 ? 3 : 9; };
+  const recent = q ? [] : cmdList.recent.map(n => all.find(c => c.name === n) || { name: n, desc: '', kind: 'recent' });
+  const rest = all.filter(c => !recent.includes(c) && score(c) < 9).sort((a, b) => score(a) - score(b) || (a.kind === 'builtin' ? 0 : 1) - (b.kind === 'builtin' ? 0 : 1) || a.name.localeCompare(b.name));
+  slashItems = [...recent, ...rest].slice(0, 40);
+  if (!slashItems.length) { closeSlash(); return; }
+  slashSel = Math.min(slashSel, slashItems.length - 1);
+  const hiName = n => { const i = n.toLowerCase().indexOf(q); return q && i >= 0 ? esc(n.slice(0, i)) + '<i>' + esc(n.slice(i, i + q.length)) + '</i>' + esc(n.slice(i + q.length)) : esc(n); };
+  let html = '', head = '';
+  slashItems.forEach((c, i) => {
+    const g = i < recent.length ? 'Recent' : q ? 'Matches' : 'Commands';
+    if (g !== head) { html += `<div class="sg">${g}</div>`; head = g; }
+    html += `<div class="si ${i === slashSel ? 'on' : ''}" data-i="${i}" role="option"><b>/${hiName(c.name)}</b><span>${esc(c.desc || '')}</span><span class="kd">${c.kind === 'skill' ? 'skill' : c.kind === 'command' ? 'your command' : ''}</span></div>`;
+  });
+  const box = $('#slash'); box.innerHTML = html; box.hidden = false;
+  const on = box.querySelector('.si.on'); if (on) on.scrollIntoView({ block: 'nearest' });
+}
+function closeSlash() { $('#slash').hidden = true; slashItems = []; }
+function pickSlash(i) {
+  const c = slashItems[i]; if (!c) return;
+  input.value = '/' + c.name + ' '; slashShut = ''; autosize(); LS.set(draftKey(), input.value); closeSlash(); updateSlash(); input.focus();
+}
+function slashKey(e) {
+  if ($('#slash').hidden || !slashItems.length) return false;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); slashSel = (slashSel + (e.key === 'ArrowDown' ? 1 : -1) + slashItems.length) % slashItems.length; updateSlash(); return true; }
+  if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey && !e.isComposing)) {
+    const c = slashItems[slashSel], typed = input.value.slice(1);
+    if (e.key === 'Enter' && c && c.name === typed) { closeSlash(); return false; } // already complete: Enter sends it
+    e.preventDefault(); pickSlash(slashSel); return true;
+  }
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); slashShut = input.value; closeSlash(); return true; }
+  return false;
+}
+input.addEventListener('input', () => { slashSel = 0; updateSlash(); });
+input.addEventListener('scroll', () => { $('#inhl').scrollTop = input.scrollTop; });
+input.addEventListener('blur', () => setTimeout(closeSlash, 150));
+input.addEventListener('focus', updateSlash);
+$('#slash').addEventListener('mousedown', e => { const it = e.target.closest('.si'); if (!it) return; e.preventDefault(); pickSlash(+it.dataset.i); });
 $('#pending').addEventListener('click', async e => {
   const m = e.target.closest('.pending'); if (!m) return;
   if (e.target.closest('[data-dismiss]')) { m.remove(); return; }

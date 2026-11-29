@@ -771,6 +771,43 @@ function guestText(user, text, acct, id) {
   if (!m[2] || SETTING_CMDS.has(m[1].toLowerCase())) return text.trim();
   return `/${m[1]} ${label} ${m[2]}`;
 }
+// ---------- slash command suggestions ----------
+const BUILTIN_CMDS = [
+  ['btw', 'Ask a quick side question without interrupting'], ['clear', 'Start a fresh conversation'], ['compact', 'Summarise the chat to free up context'],
+  ['context', 'See what is filling the context window'], ['model', 'Choose the model'], ['effort', 'Set how hard Claude thinks'],
+  ['usage', 'Plan usage and limits'], ['status', 'Version, account and connection'], ['config', 'Open settings'],
+  ['rename', 'Rename this chat'], ['resume', 'Open an earlier chat here'], ['rewind', 'Go back to an earlier point'],
+  ['remote-control', 'Carry on from your phone or claude.ai'], ['review', 'Review a pull request'], ['security-review', 'Security review of your changes'],
+  ['pr-comments', 'Fetch comments from a pull request'], ['init', 'Write a CLAUDE.md for this project'], ['memory', 'Edit memory files'],
+  ['add-dir', 'Add another working folder'], ['agents', 'Manage subagents'], ['mcp', 'Manage MCP servers'], ['hooks', 'Manage hooks'],
+  ['permissions', 'Manage tool permissions'], ['plugin', 'Manage plugins'], ['tasks', 'Background tasks'], ['todos', 'Current todo list'],
+  ['export', 'Export the conversation'], ['output-style', 'Change the reply style'], ['statusline', 'Set up the status line'],
+  ['keybindings', 'Customise keyboard shortcuts'], ['vim', 'Toggle vim keys'], ['fast', 'Toggle fast mode'], ['help', 'Help and shortcuts'],
+  ['doctor', 'Check your Claude Code install'], ['release-notes', "What's new"], ['login', 'Sign in'], ['logout', 'Sign out'], ['exit', 'Quit Claude Code'],
+];
+function firstLine(t) { return String(t || '').replace(/\s+/g, ' ').trim().replace(/^(.{0,90}?[.!?])\s.*$/, '$1').slice(0, 100); }
+function frontmatter(file) {
+  let t = ''; try { const fd = fs.openSync(file, 'r'), b = Buffer.alloc(4096); const n = fs.readSync(fd, b, 0, 4096, 0); fs.closeSync(fd); t = b.slice(0, n).toString('utf8'); } catch { return {}; }
+  const m = t.match(/^---\n([\s\S]*?)\n---/); const fm = {};
+  if (m) { const ls = m[1].split('\n'); for (let i = 0; i < ls.length; i++) { const kv = ls[i].match(/^(\w[\w-]*):\s*(.*)$/); if (!kv) continue;
+    let v = kv[2]; if (/^[|>][-+]?$/.test(v)) { const more = []; while (i + 1 < ls.length && /^\s+\S/.test(ls[i + 1])) more.push(ls[++i].trim()); v = more.join(' '); } // multi-line YAML
+    fm[kv[1]] = v.replace(/^["']|["']$/g, ''); } }
+  if (!fm.description) fm.description = (t.replace(/^---[\s\S]*?---/, '').split('\n').find(l => l.trim() && !l.startsWith('#')) || '').trim();
+  return fm;
+}
+function userCommands(acct, cwd) {
+  const out = [];
+  for (const base of [ACCOUNTS[acct], cwd && path.join(cwd, '.claude')].filter(Boolean)) {
+    let skills = []; try { skills = fs.readdirSync(path.join(base, 'skills')); } catch { }
+    for (const d of skills) { const f = path.join(base, 'skills', d, 'SKILL.md'); if (fs.existsSync(f)) { const fm = frontmatter(f); out.push({ name: fm.name || d, desc: firstLine(fm.description), kind: 'skill' }); } }
+    const walk = (dir, pre) => { let es = []; try { es = fs.readdirSync(dir, { withFileTypes: true }); } catch { } for (const e of es) {
+      if (e.isDirectory()) walk(path.join(dir, e.name), pre + e.name + ':');
+      else if (e.name.endsWith('.md')) out.push({ name: pre + e.name.slice(0, -3), desc: firstLine(frontmatter(path.join(dir, e.name)).description), kind: 'command' });
+    } };
+    walk(path.join(base, 'commands'), '');
+  }
+  return out;
+}
 const canDash = user => user.owner || store.shares.some(sh => sh.kind === 'home' && sh.login === user.login); // the Home stats page
 
 function readBody(req) {
@@ -971,6 +1008,16 @@ async function handle(req, res, via) {
       return send(res, 200, fs.readFileSync(INDEX), 'text/html; charset=utf-8');
     }
     if (u.pathname === '/api/sessions') return send(res, 200, { sessions: sessionsFor(user), now: Date.now(), ver: pageVer(), ...(user.owner ? { org } : {}) });
+    if (u.pathname === '/api/commands') {
+      const acct = u.searchParams.get('acct'), id = u.searchParams.get('id');
+      if (!okSession(acct, id)) return send(res, 400, { error: 'bad session' });
+      if (!access(user, acct, id)) return send(res, 403, { error: 'not shared with you' });
+      const file = findTranscript(acct, id), c = file && load(file);
+      const recent = []; if (c) for (let i = c.items.length - 1; i >= 0 && recent.length < 8; i--) { const it = c.items[i]; if (it.k === 'cmd') { const n = it.text.slice(1).split(/\s/)[0]; if (n && !recent.includes(n)) recent.push(n); } else if (it.k === 'btw' && !recent.includes('btw')) recent.push('btw'); }
+      const seen = new Set(), list = [];
+      for (const x of [...userCommands(acct, c && c.meta.cwd), ...BUILTIN_CMDS.map(([name, desc]) => ({ name, desc, kind: 'builtin' }))]) if (!seen.has(x.name)) { seen.add(x.name); list.push(x); }
+      return send(res, 200, { commands: list, recent });
+    }
     if (u.pathname === '/api/session') {
       const acct = u.searchParams.get('acct'), id = u.searchParams.get('id');
       const from = Math.max(0, parseInt(u.searchParams.get('from') || '0', 10) || 0);
