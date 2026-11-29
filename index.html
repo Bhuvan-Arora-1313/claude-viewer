@@ -687,22 +687,38 @@ function accentPal() {
 }
 const palette = () => ap.livePal === 'accent' ? accentPal() : (LIVE_PALS[ap.livePal] || LIVE_PALS.claude)[1];
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let auraEl = null, auraAnims = [], auraRate = .45, mood = '', moodN = 0, workSince = 0, doneTimer = null;
+let auraEl = null, auraBlobs = [], auraRaf = 0, auraLast = 0, auraPhase = 0, auraKick = 0, auraRate = .45, mood = '', moodN = 0, workSince = 0, doneTimer = null;
+// Each light circles on a slow, wandering ellipse, so it never stops or flips direction,
+// and speed changes are eased frame by frame, so nothing ever jerks or flips direction.
 function aura(on) {
-  if (!on) { if (auraEl) { auraEl.remove(); auraEl = null; auraAnims = []; } return; }
+  if (!on) { if (auraEl) { auraEl.remove(); auraEl = null; auraBlobs = []; cancelAnimationFrame(auraRaf); auraRaf = 0; } return; }
   if (!auraEl) {
     const bg = document.getElementById('bg'); if (!bg) return;
     auraEl = document.createElement('div'); auraEl.id = 'aura';
     auraEl.innerHTML = '<i></i><i></i><i></i><i></i><b></b>';
     bg.appendChild(auraEl);
-    const r = rnd(42);
-    auraAnims = [...auraEl.querySelectorAll('i')].map((el, k) => {
-      const pts = Array.from({ length: 5 }, () => `translate(${Math.round((r() - .5) * 50)}vw, ${Math.round((r() - .5) * 40)}vh) scale(${(.8 + r() * .5).toFixed(2)})`);
-      return el.animate(pts.concat(pts[0]).map(t => ({ transform: t })), { duration: 38000 + k * 9000, iterations: Infinity, direction: k % 2 ? 'reverse' : 'normal', easing: 'ease-in-out' });
-    });
-    auraRate = targetRate(); auraAnims.forEach(a => a.updatePlaybackRate(auraRate));
+    const r = rnd(42); // each light circles on a slow ellipse (alternate ones the other way round) that wanders a little
+    auraBlobs = [...auraEl.querySelectorAll('i')].map((el, k) => ({ el, ax: 16 + r() * 8, ay: 13 + r() * 6, w: (.7 + r() * .4) * (k % 2 ? -1 : 1), w2: .23 + r() * .2, p: r() * 6.28, p2: r() * 6.28, fs: .3 + r() * .2 }));
+    auraRate = targetRate(); auraLast = 0; auraRaf = requestAnimationFrame(auraFrame);
   }
   paintMood(); // also re-run when the palette or accent changes
+}
+function auraFrame(t) {
+  if (!auraEl) return;
+  const dt = auraLast ? Math.min(.1, (t - auraLast) / 1000) : 0; auraLast = t;
+  const target = targetRate() + auraKick;
+  auraKick *= Math.exp(-dt / .7);
+  auraRate += (target - auraRate) * (1 - Math.exp(-dt / (target > auraRate ? .35 : 1.2))); // pick up fast, settle slowly
+  auraPhase += dt * auraRate * .16;
+  const P = auraPhase;
+  for (const b of auraBlobs) {
+    const a = P * b.w + b.p, a2 = P * b.w2 + b.p2;
+    const x = b.ax * (.8 * Math.sin(a) + .2 * Math.sin(a2)), y = b.ay * (.8 * Math.cos(a) + .2 * Math.cos(a2 * 1.3));
+    const sc = 1.05 + .15 * Math.sin(P * b.fs + b.p2);
+    b.el.style.transform = `translate(${x.toFixed(2)}vw, ${y.toFixed(2)}vh) scale(${sc.toFixed(3)})`;
+  }
+  if (glow > .002 || auraEl.style.opacity !== '') { glow *= Math.exp(-dt / .45); auraEl.style.opacity = glow > .002 ? (.82 + glow).toFixed(3) : ''; }
+  auraRaf = requestAnimationFrame(auraFrame);
 }
 function paintMood() {
   if (!auraEl) return;
@@ -719,7 +735,7 @@ document.addEventListener('keydown', e => {
   const now = performance.now(); keyTimes.push(now); if (keyTimes.length > 60) keyTimes = keyTimes.slice(-60);
   if (!auraEl || ap.typeBoost === false || e.repeat) return;
   const send = e.key === 'Enter' && !e.shiftKey;
-  kick(send ? 3 : .7); if (send) { tint(); wave(t); } else { glow = Math.min(glow + .05, .2); }
+  kick(send ? 2 : .35); if (send) { tint(); wave(t); } else { glow = Math.min(glow + .05, .2); }
 }, true);
 // instant feedback: a nudge to the drift, and a flash of light from the box you're typing in
 // typing lifts the background a little; Enter washes it briefly in another colour
@@ -737,29 +753,21 @@ function wave(target) {
   layer.appendChild(el);
   el.animate([{ transform: 'translate(-50%,-50%) scale(.1)', opacity: .8 }, { transform: `translate(-50%,-50%) scale(${far})`, opacity: 0 }], { duration: 1300, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => el.remove();
 }
-function kick(by) {
-  if (calm.matches || !auraAnims.length) return;
-  auraRate = Math.min(auraRate + by * (ap.motion == null ? 1 : ap.motion / 100), 9);
-  auraAnims.forEach(a => { a.playbackRate = auraRate; });
+function kick(by) { // a push that fades out; the frame loop turns it into a smooth surge
+  if (calm.matches || !auraEl) return;
+  auraKick = Math.min(auraKick + by * (ap.motion == null ? 1 : ap.motion / 100), 2.5);
 }
 
 function typingBoost() {
   if (ap.typeBoost === false) return 0;
   const now = performance.now(); keyTimes = keyTimes.filter(k => now - k < 2000);
-  return Math.min(3.5, keyTimes.length / 2 * .4); // ~5 keys a second adds 1x, fast typing up to 3.5x
+  return Math.min(2, keyTimes.length / 2 * .4); // ~5 keys a second adds 1x, fast typing up to 2x
 }
 function targetRate() {
   if (calm.matches) return 0;
   const busyMore = mood === 'work' ? Math.min(moodN, 4) : 0;
   return ((MOOD_RATE[mood] || MOOD_RATE.idle) + busyMore * .35 + typingBoost()) * (ap.motion == null ? 1 : ap.motion / 100);
 }
-setInterval(() => { // ease the drift speed toward where it should be instead of jumping
-  if (!auraAnims.length) return;
-  if (glow > .005 || auraEl.style.opacity !== '') { glow *= .82; auraEl.style.opacity = glow > .005 ? (.82 + glow).toFixed(3) : ''; }
-  const t = targetRate(); if (Math.abs(auraRate - t) < .01) return;
-  auraRate += (t - auraRate) * (t > auraRate ? .3 : .08); // speeds up quickly when you type, settles slowly
-  auraAnims.forEach(a => a.updatePlaybackRate(auraRate));
-}, 100);
 let moodCtx = '';
 function setMood(m, n = 0) {
   const ctx = current ? current.acct + '/' + current.id : 'home';
