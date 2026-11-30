@@ -47,6 +47,12 @@ module.exports = {
   port: Number(process.env.PORT) || user.port || 4545,
   remotePort: Number(process.env.REMOTE_PORT) || user.remotePort || 4546,
   tailscalePort: Number(process.env.TS_PORT) || user.tailscalePort || 4545,
+  // Public sign-in side: people you give a username and password. Point Tailscale Funnel (or any tunnel) at this port.
+  // It never grants owner rights; see "Public link" in the README.
+  publicPort: Number(process.env.PUBLIC_PORT) || user.publicPort || 4547,
+  publicPath: String(user.publicPath === undefined ? '/viewer' : user.publicPath).replace(/\/+$/, ''), // the path the tunnel mounts it at ('' for the root)
+  publicUrl: user.publicUrl || '', // only if the viewer can't work it out from `tailscale serve status`
+  publicHosts: user.publicHosts || [], // extra Host names the public side answers to (e.g. a Cloudflare hostname)
   usageDir: expand(user.usageDir) || path.join(DATA, 'usage'),
   tmuxSocket: process.env.TMUX_SOCKET || user.tmuxSocket || '', // tmux -L name; empty = your normal tmux
   tailscale: user.tailscale !== false, // set false to never call the tailscale CLI

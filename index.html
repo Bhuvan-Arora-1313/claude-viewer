@@ -295,6 +295,20 @@ body.drop #main::after { content: "Drop files to attach"; position: fixed; inset
 .none { color: var(--faint); font-size: 13px; }
 .linkrow { display: flex; gap: 8px; align-items: center; } .linkrow code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12.5px var(--mono); background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
 .hint { font-size: 12px; color: var(--faint); margin-top: 8px; }
+#signin { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--bg) 40%, transparent); }
+#signin[hidden] { display: none; }
+body.signin #side, body.signin #main, body.signin #upd { visibility: hidden; }
+#signin .dlg { width: min(380px, 100%); padding: 22px 22px 20px; }
+#signin h2 { margin: 0 0 4px; font-size: 19px; display: flex; gap: 8px; align-items: center; } #signin h2 .logo { color: var(--accent); }
+#signin p { margin: 0 0 14px; color: var(--muted); font-size: 13.5px; }
+#signin .frm input { margin-bottom: 8px; } #signin .btn.primary { width: 100%; padding: 9px; font-size: 14px; margin-top: 4px; }
+#signin .err { color: var(--err); font-size: 13px; min-height: 18px; margin-top: 8px; }
+#signout { font-size: 12px; padding: 2px 8px; }
+.newpw { margin-top: 10px; border: 1px solid var(--accent); border-radius: 10px; padding: 10px 12px; background: color-mix(in srgb, var(--accent) 8%, var(--card)); font-size: 13px; }
+.newpw pre { margin: 6px 0 8px; font: 12.5px/1.6 var(--mono); white-space: pre-wrap; word-break: break-all; }
+.newpw .frow { margin-top: 0; }
+.shr .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; margin-left: 4px; }
+.shr .act { font-size: 12px; padding: 2px 8px; }
 #shalld { margin-top: 14px; font-size: 13px; } #shalld summary { cursor: pointer; color: var(--muted); }
 .lnk { font-size: 11px; opacity: .7; }
 .badge { font-size: 10.5px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
@@ -555,22 +569,37 @@ body.dk #hits i { mix-blend-mode: screen; }
   <div class="dlg" role="dialog" aria-label="Share">
     <div class="dh"><b>Share</b><span class="dsub" id="sharewhat"></span><button class="btn" id="shareclose" title="Close">✕</button></div>
     <div class="frm">
-      <input id="shlogin" list="people" placeholder="Their Tailscale login, e.g. name@example.com" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <input id="shlogin" list="people" placeholder="Tailscale login (name@example.com) or a username for the public link" autocomplete="off" autocapitalize="off" spellcheck="false">
       <datalist id="people"></datalist>
       <div class="frow">
         <select id="shscope"></select>
         <select id="shmode"><option value="view">Can view</option><option value="chat">Can chat</option></select>
         <button class="btn primary" id="shadd">Share</button>
       </div>
+      <div class="newpw" id="shnew" hidden></div>
       <div class="warn" id="shwarn" hidden><b>Can chat</b> gives them this chat the way you have it: they can ask Claude to do anything this session can do on your Mac, answer its permission questions, switch its permission mode, run slash commands and rename it. Their messages are labelled with their name.</div>
     </div>
     <div class="lbl">People with access</div>
     <div id="shlist"></div>
-    <div class="lbl">Link to send them</div>
+    <div class="lbl">Public link, for usernames</div>
+    <div class="linkrow"><code id="shpub"></code><button class="btn" id="shpubcopy">Copy</button></div>
+    <div class="hint" id="shpubhint">Anyone can open it, but only the usernames you add can sign in, and they see only what you share with them. Type a new username above to create one; you get its password once.</div>
+    <div class="lbl">Tailscale link, for Tailscale logins</div>
     <div class="linkrow"><code id="shlink"></code><button class="btn" id="shcopy">Copy</button></div>
     <div class="hint">They need this Mac shared with them in Tailscale (admin console → Machines → ⋯ → Share). They then sign in with that same login and see only what you share.</div>
+    <details id="shpwd"><summary>Usernames</summary><div id="shpwlist"></div></details>
     <details id="shalld"><summary>All shares</summary><div id="shall"></div></details>
   </div>
+</div>
+<div id="signin" hidden>
+  <form class="dlg frm" id="signinf" autocomplete="on">
+    <h2><span class="logo">✳</span>Claude Viewer</h2>
+    <p>Sign in with the username and password you were given.</p>
+    <input name="username" id="siu" placeholder="Username" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+    <input name="password" id="sip" type="password" placeholder="Password" autocomplete="current-password" required>
+    <button class="btn primary" id="sibtn">Sign in</button>
+    <div class="err" id="sierr"></div>
+  </form>
 </div>
 <button class="btn" id="quotebtn" style="display:none" title="Quote this in your reply (Q)">❝ Quote</button>
 
@@ -581,6 +610,22 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 let HOME_RE = /^\/Users\/[^/]+/; // replaced with the real home folder from /api/me
 const short = p => String(p || '').replace(HOME_RE, '~');
 const base = p => short(p).split('/').filter(Boolean).pop() || '~';
+// On the public link the page lives under a path (e.g. /viewer); every request goes there, and a lapsed sign-in shows the form.
+const BASE = (document.querySelector('meta[name="cv-base"]') || {}).content || '';
+const PUBLIC = !!document.querySelector('meta[name="cv-base"]');
+let signedOut = false;
+if (PUBLIC) {
+  const f0 = window.fetch.bind(window);
+  window.fetch = (url, o) => f0(typeof url === 'string' && url.startsWith('/') ? BASE + url : url, o).then(r => {
+    if (r.status === 401 && !String(url).startsWith('/api/login')) showSignin();
+    return r;
+  });
+}
+function showSignin() {
+  if (signedOut) return; signedOut = true; document.body.classList.add('signin');
+  document.getElementById('signin').hidden = false;
+  setTimeout(() => document.getElementById('siu').focus(), 50);
+}
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 
 marked.setOptions({ gfm: true, breaks: false });
@@ -1035,6 +1080,7 @@ function followWindow() {
   if (nx) { following = null; toast('This window moved on to a new chat, so the page followed it'); location.hash = `${nx.acct}/${nx.id}`; }
 }
 async function refreshList() {
+  if (signedOut) return;
   try { const r = await fetch('/api/sessions'); const j = await r.json(); sessions = j.sessions; checkVersion(j.ver); if (j.org && pop.hidden && !dragging) org = j.org; if (!dragging) { renderFilters(); renderList(); } updateTop(); computeMood(); followWindow(); } catch {}
 }
 
@@ -1131,7 +1177,7 @@ function userHTML(it) {
   if (it.img) return `<div class="files"><img class="thumb" src="${it.img}" alt="image"></div>`;
   let files = '';
   const text = String(it.text || '').replace(UP_RE, (m, rel) => {
-    const url = '/uploads/' + rel.split('/').map(encodeURIComponent).join('/') + (current ? `?s=${current.acct}/${current.id}` : '');
+    const url = BASE + '/uploads/' + rel.split('/').map(encodeURIComponent).join('/') + (current ? `?s=${current.acct}/${current.id}` : '');
     const label = rel.split('/').pop().replace(/^[a-z0-9]+-/, '');
     files += IMG_EXT.test(rel) ? `<a href="${url}" target="_blank" rel="noopener"><img class="thumb" src="${url}" alt="${esc(label)}"></a>`
                                : `<a class="file" href="${url}" target="_blank" rel="noopener">📄 ${esc(label)}</a>`;
@@ -1170,7 +1216,7 @@ function render(it) {
 }
 
 async function poll(first) {
-  if (!current || loading) return;
+  if (!current || loading || signedOut) return;
   loading = true;
   const my = token;
   try {
@@ -1584,8 +1630,9 @@ function renderStatus() {
 let shareData = { shares: [], people: [] };
 const describe = sh => sh.kind === 'home' ? 'Home dashboard (view only)' : sh.kind === 'tmux' ? `tmux “${sh.tmux}”` : (sessions.find(x => x.acct === sh.acct && x.id === sh.sid) || {}).title || sh.title || 'a chat';
 async function loadShares() { try { shareData = await (await fetch('/api/shares')).json(); } catch {} }
+const isPwLogin = l => !String(l).includes('@');
 function shareRow(sh, withWhat) {
-  return `<div class="shr"><span class="who">${esc(sh.login)}${withWhat ? ` <span class="what">· ${esc(describe(sh))}</span>` : sh.kind === 'tmux' ? ` <span class="what">· all of tmux “${esc(sh.tmux)}”</span>` : ''}</span>
+  return `<div class="shr"><span class="who">${esc(sh.login)}${isPwLogin(sh.login) ? '<span class="tag">password</span>' : ''}${withWhat ? ` <span class="what">· ${esc(describe(sh))}</span>` : sh.kind === 'tmux' ? ` <span class="what">· all of tmux “${esc(sh.tmux)}”</span>` : ''}</span>
     ${sh.kind === 'home' ? '<span class="what">Can view</span>' : `<select data-mode="${sh.id}"><option value="view" ${sh.mode === 'view' ? 'selected' : ''}>Can view</option><option value="chat" ${sh.mode === 'chat' ? 'selected' : ''}>Can chat</option></select>`}
     <button class="btn rm" data-rm="${sh.id}">Remove</button></div>`;
 }
@@ -1600,21 +1647,42 @@ function renderShare() {
   $('#shall').innerHTML = shareData.shares.length ? shareData.shares.map(sh => shareRow(sh, true)).join('') : '<div class="none">Nothing shared yet</div>';
   $('#shalld').querySelector('summary').textContent = `All shares (${shareData.shares.length})`;
   $('#people').innerHTML = shareData.people.sort((a, b) => b.last - a.last).map(p => `<option value="${esc(p.login)}">${esc(p.name)}</option>`).join('');
-  $('#shlink').textContent = me.url ? me.url + (dash ? '#home' : `#${current.acct}/${current.id}`) : 'Tailscale link not available';
+  const hash = dash ? '#home' : `#${current.acct}/${current.id}`;
+  $('#shlink').textContent = me.url ? me.url + hash : 'Tailscale link not available';
+  const pub = shareData.publicUrl || '';
+  $('#shpub').textContent = pub ? pub + hash : 'Public link is off';
+  $('#shpubcopy').disabled = !pub;
+  $('#shpubhint').textContent = pub ? 'Anyone can open it, but only the usernames you add can sign in, and they see only what you share with them. Type a new username above to create one; you get its password once.'
+    : 'Turn it on with: tailscale funnel --bg --https=443 --set-path /viewer http://127.0.0.1:4547 (see Public link in the README).';
+  const pw = shareData.logins || [];
+  $('#shpwd').querySelector('summary').textContent = `Usernames (${pw.length})`;
+  $('#shpwlist').innerHTML = pw.length ? pw.map(x => `<div class="shr"><span class="who">${esc(x.username)} <span class="what">· ${x.last ? 'last seen ' + (ago(x.last) === 'now' ? 'just now' : ago(x.last) + ' ago') : 'never signed in'}${x.devices ? ` · signed in on ${x.devices}` : ''}</span></span>
+    <button class="btn act" data-pw="reset" data-u="${esc(x.username)}" title="Make a new password; the old one and every sign-in stop working">New password</button>
+    ${x.devices ? `<button class="btn act" data-pw="signout" data-u="${esc(x.username)}" title="Sign them out everywhere">Sign out</button>` : ''}
+    <button class="btn rm" data-pw="delete" data-u="${esc(x.username)}" title="Delete the username and everything shared with it">Delete</button></div>`).join('') : '<div class="none">No usernames yet. Type one in the box above and press Share.</div>';
   $('#shwarn').hidden = $('#shmode').value !== 'chat';
 }
-$('#sharebtn').onclick = async () => { await loadShares(); renderShare(); $('#sharedlg').hidden = false; setTimeout(() => $('#shlogin').focus(), 50); };
+function showNewPw(c, again) {
+  const msg = `Claude Viewer\n${c.url ? c.url + (current ? `#${current.acct}/${current.id}` : '#home') : '(the public link is off)'}\nUsername: ${c.username}\nPassword: ${c.password}`;
+  const el = $('#shnew'); el.hidden = false;
+  el.innerHTML = `<b>${again ? 'New password' : 'New login'} for ${esc(c.username)}</b>. Send them this; the password isn't shown again.<pre>${esc(msg)}</pre><div class="frow"><button class="btn primary" id="shnewcopy">Copy</button><button class="btn" id="shnewx">Done</button></div>`;
+  $('#shnewcopy').onclick = () => copy(msg, 'Copied. Send it to them privately');
+  $('#shnewx').onclick = () => { el.hidden = true; el.innerHTML = ''; };
+}
+$('#sharebtn').onclick = async () => { await loadShares(); $('#shnew').hidden = true; $('#shnew').innerHTML = ''; renderShare(); $('#sharedlg').hidden = false; setTimeout(() => $('#shlogin').focus(), 50); };
 $('#shareclose').onclick = () => { $('#sharedlg').hidden = true; };
 $('#sharedlg').addEventListener('click', e => { if (e.target.id === 'sharedlg') $('#sharedlg').hidden = true; });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sharedlg').hidden) $('#sharedlg').hidden = true; });
 $('#shmode').onchange = () => { $('#shwarn').hidden = $('#shmode').value !== 'chat'; };
 $('#shcopy').onclick = () => copy($('#shlink').textContent, 'Link copied');
+$('#shpubcopy').onclick = () => copy($('#shpub').textContent, 'Link copied');
 async function addShare() {
   const s = curSession(), login = $('#shlogin').value.trim(), kind = $('#shscope').value, mode = $('#shmode').value;
   if (!login) { $('#shlogin').focus(); return; }
   try {
-    await api('/api/share', kind === 'home' ? { kind, login, mode: 'view', title: 'Home dashboard' } : kind === 'tmux' ? { kind, tmux: s.tmux, login, mode, title: s.title } : { kind, acct: current.acct, id: current.id, login, mode, title: (s && s.title) || current.title });
+    const r = await api('/api/share', kind === 'home' ? { kind, login, mode: 'view', title: 'Home dashboard' } : kind === 'tmux' ? { kind, tmux: s.tmux, login, mode, title: s.title } : { kind, acct: current.acct, id: current.id, login, mode, title: (s && s.title) || current.title });
     $('#shlogin').value = ''; toast(`Shared with ${login}`); await loadShares(); renderShare(); refreshList();
+    if (r && r.created) showNewPw(r.created);
   } catch (e) { toast(e.message); }
 }
 $('#shadd').onclick = addShare;
@@ -1624,6 +1692,16 @@ $('#sharedlg').addEventListener('change', async e => {
   const sh = shareData.shares.find(x => x.id === id); if (!sh) return;
   try { await api('/api/share', sh.kind === 'tmux' ? { kind: 'tmux', tmux: sh.tmux, login: sh.login, mode: e.target.value, title: sh.title } : { kind: 'chat', acct: sh.acct, id: sh.sid, login: sh.login, mode: e.target.value, title: sh.title }); toast('Updated'); await loadShares(); renderShare(); }
   catch (err) { toast(err.message); }
+});
+$('#sharedlg').addEventListener('click', async e => {
+  const b = e.target.closest('[data-pw]'); if (!b) return;
+  const username = b.dataset.u, action = b.dataset.pw;
+  if (action === 'delete' && b.textContent !== 'Sure?') { b.textContent = 'Sure?'; setTimeout(() => { b.textContent = 'Delete'; }, 3000); return; }
+  try {
+    const r = await api('/api/pwuser', { username, action });
+    if (action === 'reset') showNewPw(r, true); else toast(action === 'delete' ? `Deleted ${username}` : `Signed ${username} out everywhere`);
+    await loadShares(); renderShare(); refreshList();
+  } catch (err) { toast(err.message); }
 });
 $('#sharedlg').addEventListener('click', async e => {
   const id = e.target.dataset.rm; if (!id) return;
@@ -1854,12 +1932,26 @@ for (const k of ['moodColor', 'typeBoost']) $('#ap-' + k).addEventListener('chan
 for (const k of ['dim', 'blur', 'glass', 'fs', 'lh', 'cw']) $('#ap-' + k).addEventListener('input', e => { ap[k] = +e.target.value; LS.set('appearance', ap); applyAppearance(); $('#ap-' + k + 'v').textContent = (k === 'lh' ? (+ap[k]).toFixed(2) : ap[k]) + ({ dim: '%', glass: '%', blur: 'px', fs: 'px', cw: 'px' }[k] || ''); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#appdlg').hidden) $('#appdlg').hidden = true; });
 
+$('#signinf').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('#sibtn').disabled = true; $('#sierr').textContent = '';
+  try {
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Claude-Viewer': '1' }, body: JSON.stringify({ username: $('#siu').value, password: $('#sip').value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { $('#sierr').textContent = j.error || 'Could not sign in'; $('#sip').select(); return; }
+    location.reload();
+  } catch { $('#sierr').textContent = 'Could not reach the viewer. Try again.'; }
+  finally { $('#sibtn').disabled = false; }
+});
 fetch('/api/me').then(r => r.json()).then(j => {
+  if (j.signin) { showSignin(); return; }
   me = j; document.body.classList.toggle('guest', !me.owner);
+  if (me.pw) { const b = document.createElement('button'); b.className = 'btn'; b.id = 'signout'; b.textContent = '⏻'; b.title = `Signed in as ${me.login}. Sign out`; b.setAttribute('aria-label', 'Sign out');
+    b.onclick = async () => { try { await api('/api/logout', {}); } catch {} location.reload(); }; $('#appbtn').after(b); }
   if (me.home) HOME_RE = new RegExp('^' + me.home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=/|$)');
   if (me.uploads) UP_RE = new RegExp('\\S*' + me.uploads.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/(\\S+)', 'g'); document.body.classList.toggle('owner', !!me.owner);
   if (!me.owner) { $('#side h1 .logo').nextElementSibling.textContent = 'Shared with you'; $('#sub').textContent = `Signed in as ${me.login}`; }
-}).catch(() => {}).finally(() => refreshList().then(() => { route(); if (innerWidth < 760 && !location.hash) document.body.classList.add('nav'); }));
+}).catch(() => {}).finally(() => !signedOut && refreshList().then(() => { route(); if (innerWidth < 760 && !location.hash) document.body.classList.add('nav'); }));
 setInterval(refreshList, 4000);
 $('#upd').addEventListener('click', () => location.reload());
 setInterval(() => poll(false), 1000);

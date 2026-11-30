@@ -6,6 +6,8 @@
   "port": 4545,
   "remotePort": 4546,
   "tailscalePort": 4545,
+  "publicPort": 4547,
+  "publicPath": "/viewer",
   "usageDir": "~/claude-viewer/data/usage",
   "inactive": [],
   "notes": {},

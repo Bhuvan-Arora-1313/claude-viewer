@@ -9,6 +9,7 @@ const path = require('path');
 const os = require('os');
 const { execFileSync } = require('child_process');
 const { StringDecoder } = require('string_decoder');
+const crypto = require('crypto');
 
 const HOME = os.homedir();
 const C = require('./config');
@@ -695,9 +696,14 @@ function serveUpload(res, rel) {
 // REMOTE (127.0.0.1:4546) is only reached through `tailscale serve`, which adds Tailscale-User-Login itself and strips
 // any copy a visitor sends, so the login can be trusted. Owner rights go only to the Mac's own Tailscale login.
 const REMOTE_PORT = C.remotePort;
+// PUBLIC (127.0.0.1:4547) is for a public tunnel such as Tailscale Funnel. Nobody there has a Tailscale identity, so
+// the only way in is a username and password you hand out, and it never gets owner rights.
+const PUBLIC_PORT = C.publicPort;
+const pubBase = () => (tsInfo().pubPath != null ? tsInfo().pubPath : C.publicPath); // the path the tunnel mounts us at
+const publicUrl = () => C.publicUrl || tsInfo().pub;
 const TS_PORT = C.tailscalePort; // the https port tailscale serves on
 const TS_BIN = ['/usr/local/bin/tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale'].find(p => fs.existsSync(p));
-let ts = { host: '', owner: '', at: 0 };
+let ts = { host: '', owner: '', pub: '', pubPath: null, at: 0 };
 function tsInfo() {
   if (C.tailscale && TS_BIN && Date.now() - ts.at > 60000) {
     ts.at = Date.now();
@@ -706,10 +712,23 @@ function tsInfo() {
       ts.host = String(d.Self.DNSName || '').replace(/\.$/, '').toLowerCase() || ts.host;
       ts.owner = String((d.User[String(d.Self.UserID)] || {}).LoginName || ts.owner).toLowerCase();
     } catch (e) { console.error('tailscale status:', String(e.message).slice(0, 200)); }
+    try { // is Funnel pointing at the public side? then that is the public link
+      const sv = JSON.parse(execFileSync(TS_BIN, ['serve', 'status', '--json'], { encoding: 'utf8', timeout: 5000 }) || '{}');
+      let pub = '', pubPath = null;
+      for (const [hp, w] of Object.entries(sv.Web || {})) {
+        if (!(sv.AllowFunnel || {})[hp]) continue;
+        for (const [mount, h] of Object.entries(w.Handlers || {})) {
+          const m = String(h.Proxy || '').match(/^http:\/\/(?:127\.0\.0\.1|localhost):(\d+)\/?$/);
+          if (m && +m[1] === PUBLIC_PORT) { pubPath = mount.replace(/\/+$/, ''); pub = `https://${hp.replace(/:443$/, '')}${pubPath}/`; }
+        }
+      }
+      ts.pub = pub; ts.pubPath = pubPath;
+    } catch { }
   }
   return ts;
 }
 const LOCAL_HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`]);
+function publicHosts() { const h = tsInfo().host; return new Set([h, `${h}:443`, `127.0.0.1:${PUBLIC_PORT}`, `localhost:${PUBLIC_PORT}`, ...C.publicHosts.map(x => String(x).toLowerCase())]); }
 function remoteHosts() { const h = tsInfo().host; return new Set([h, `${h}:${TS_PORT}`, `127.0.0.1:${REMOTE_PORT}`, `localhost:${REMOTE_PORT}`]); }
 function decodeHdr(v) { // non-ASCII names arrive RFC 2047 encoded (=?utf-8?q?...?=)
   v = String(v || '');
@@ -721,7 +740,7 @@ function decodeHdr(v) { // non-ASCII names arrive RFC 2047 encoded (=?utf-8?q?..
 // and DNS rebinding (Host must be one of ours).
 function who(req, via) {
   const write = req.method === 'POST';
-  const hosts = via === 'local' ? LOCAL_HOSTS : remoteHosts();
+  const hosts = via === 'local' ? LOCAL_HOSTS : via === 'public' ? publicHosts() : remoteHosts();
   if (!hosts.has(String(req.headers.host || '').toLowerCase())) return null;
   if (write) {
     if (req.headers['x-claude-viewer'] !== '1') return null;
@@ -729,6 +748,11 @@ function who(req, via) {
     if (o && !hosts.has(o.replace(/^https?:\/\//, '').toLowerCase())) return null;
   }
   if (via === 'local') return { login: tsInfo().owner || 'local', name: 'You', owner: true };
+  if (via === 'public') { // password logins only; any Tailscale headers here are ignored
+    const pu = pwUser(req);
+    if (pu) seen(pu);
+    return pu || { login: '', name: '', owner: false, anon: true };
+  }
   const login = String(req.headers['tailscale-user-login'] || '').trim().toLowerCase();
   if (!login) return null; // tagged devices / anything not through tailscale serve
   const user = { login, name: decodeHdr(req.headers['tailscale-user-name']) || login, owner: !!tsInfo().owner && login === tsInfo().owner };
@@ -747,6 +771,55 @@ function seen(user) {
   if (!p || p.name !== user.name || Date.now() - (p.last || 0) > 60000) { store.people[user.login] = { name: user.name, last: Date.now() }; seenDirty = true; }
 }
 setInterval(() => { if (seenDirty) { seenDirty = false; saveStore(); } }, 15000).unref();
+
+// ---------- password logins (the public side) ----------
+// data/logins.json keeps a scrypt hash per username and a sha256 of each sign-in cookie, never the secrets themselves.
+const LOGINS = path.join(C.DATA, 'logins.json');
+let logins = readJSON(LOGINS) || {};
+logins.users = logins.users || {}; logins.sessions = logins.sessions || {};
+function saveLogins() { const t = LOGINS + '.tmp'; fs.writeFileSync(t, JSON.stringify(logins, null, 2), { mode: 0o600 }); fs.renameSync(t, LOGINS); }
+const USERNAME = /^[a-z0-9][a-z0-9._-]{1,31}$/;
+const SESSION_MS = 30 * 86400e3;
+const sha = x => crypto.createHash('sha256').update(x).digest('hex');
+const scrypt = (pw, salt) => new Promise((ok, no) => crypto.scrypt(pw, salt, 32, { N: 16384, r: 8, p: 1 }, (e, k) => e ? no(e) : ok(k)));
+function newPassword() { // 3 groups of 5 from 31 easy-to-read characters, about 74 bits
+  const A = 'abcdefghjkmnpqrstuvwxyz23456789'; let out = '';
+  for (let i = 0; i < 15; i++) out += (i && i % 5 === 0 ? '-' : '') + A[crypto.randomInt(A.length)];
+  return out;
+}
+function endSessions(name) { for (const [k, v] of Object.entries(logins.sessions)) if (v.u === name) delete logins.sessions[k]; }
+async function setPassword(name) {
+  const pw = newPassword(), salt = crypto.randomBytes(16).toString('hex');
+  const prev = logins.users[name] || { created: Date.now() };
+  logins.users[name] = { ...prev, salt, hash: (await scrypt(pw, salt)).toString('hex') };
+  endSessions(name); saveLogins(); fails.delete('u:' + name); // a fresh password also lifts a lockout
+  return pw;
+}
+async function checkPassword(name, pw) {
+  const x = logins.users[name];
+  const k = await scrypt(String(pw || '').slice(0, 200), x ? x.salt : '00000000000000000000000000000000'); // same work either way
+  return !!x && crypto.timingSafeEqual(k, Buffer.from(x.hash, 'hex'));
+}
+function cookieToken(req) { const m = String(req.headers.cookie || '').match(/(?:^|;\s*)cv_s=([A-Za-z0-9_-]{20,100})/); return m && m[1]; }
+let loginsDirty = false;
+function pwUser(req) {
+  const t = cookieToken(req); if (!t) return null;
+  const s = logins.sessions[sha(t)];
+  if (!s || s.exp < Date.now() || !logins.users[s.u]) return null;
+  const x = logins.users[s.u];
+  if (Date.now() - (x.last || 0) > 60000) { x.last = Date.now(); loginsDirty = true; }
+  return { login: s.u, name: s.u, owner: false, pw: true };
+}
+setInterval(() => {
+  for (const [k, v] of Object.entries(logins.sessions)) if (v.exp < Date.now()) { delete logins.sessions[k]; loginsDirty = true; }
+  if (loginsDirty) { loginsDirty = false; saveLogins(); }
+}, 15000).unref();
+// failed sign-ins: 6 per username and 20 per address in 15 minutes, then wait
+const fails = new Map();
+const recent = key => { const now = Date.now(), a = (fails.get(key) || []).filter(t => now - t < 15 * 60e3); if (a.length) fails.set(key, a); else fails.delete(key); return a; };
+const tooMany = (key, max) => recent(key).length >= max;
+const failed = key => fails.set(key, [...recent(key), Date.now()]);
+setInterval(() => { for (const k of [...fails.keys()]) recent(k); }, 60000).unref();
 const LOGIN = /^[^\s@<>"']{1,100}@[^\s@<>"']{1,200}$|^[A-Za-z0-9._-]{1,100}@github$/;
 // 'owner' | 'chat' | 'view' | null
 function access(user, acct, id, tmuxName) {
@@ -843,15 +916,55 @@ function sessionsFor(user) {
 }
 const base = p => String(p || '').split('/').filter(Boolean).pop() || '';
 
+function sendIndex(res, via) {
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+  let html = fs.readFileSync(INDEX, 'utf8');
+  if (via === 'public') html = html.replace('<head>', `<head>\n<meta name="cv-base" content="${pubBase().replace(/[^\w\/.-]/g, '')}">`);
+  return send(res, 200, html, 'text/html; charset=utf-8');
+}
+const clientIp = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim().slice(0, 64);
+const cookie = (tok, age) => `cv_s=${tok}; Path=${pubBase() || '/'}; Max-Age=${age}; HttpOnly; Secure; SameSite=Strict`;
+
 async function handle(req, res, via) {
+  if (via === 'public') { // the tunnel may or may not strip its mount path; accept both
+    const b = pubBase();
+    if (b && (req.url === b || req.url.startsWith(b + '/') || req.url.startsWith(b + '?'))) req.url = req.url.slice(b.length) || '/';
+    if (req.url.startsWith('?')) req.url = '/' + req.url;
+  }
   const u = new URL(req.url, 'http://x');
   const user = who(req, via);
   if (!user) return send(res, 403, { error: 'forbidden' });
   const write = req.method === 'POST';
   try {
+    if (via === 'public' && write && u.pathname === '/api/login') {
+      const body = await readBody(req);
+      const name = String(body.username || '').trim().toLowerCase().slice(0, 40), ip = clientIp(req);
+      if (tooMany('ip:' + ip, 20) || tooMany('u:' + name, 6)) return send(res, 429, { error: 'Too many tries. Wait 15 minutes, then try again.' });
+      if (!USERNAME.test(name) || !(await checkPassword(name, body.password))) {
+        failed('ip:' + ip); failed('u:' + name); await sleep(400);
+        console.log(new Date().toISOString().slice(11, 19), `failed sign-in as "${name}" from ${ip}`);
+        return send(res, 401, { error: 'Wrong username or password.' });
+      }
+      const tok = crypto.randomBytes(32).toString('base64url');
+      logins.sessions[sha(tok)] = { u: name, created: Date.now(), exp: Date.now() + SESSION_MS, ip };
+      logins.users[name].last = Date.now(); saveLogins();
+      console.log(new Date().toISOString().slice(11, 19), `${name} signed in from ${ip}`);
+      res.setHeader('Set-Cookie', cookie(tok, SESSION_MS / 1000));
+      return send(res, 200, { ok: true });
+    }
+    if (via === 'public' && write && u.pathname === '/api/logout') {
+      const t = cookieToken(req); if (t && logins.sessions[sha(t)]) { delete logins.sessions[sha(t)]; saveLogins(); }
+      res.setHeader('Set-Cookie', cookie('', 0));
+      return send(res, 200, { ok: true });
+    }
+    if (user.anon) { // public side, not signed in: the page itself (which shows the sign-in form) and nothing else
+      if (!write && (u.pathname === '/' || u.pathname === '/index.html')) return sendIndex(res, via);
+      if (u.pathname === '/api/me') return send(res, 200, { signin: true });
+      return send(res, 401, { error: 'Please sign in again.', signin: true });
+    }
     if (u.pathname === '/api/me') {
       const t = tsInfo();
-      return send(res, 200, { login: user.login, name: user.name, owner: user.owner, remote: via === 'remote', url: t.host ? `https://${t.host}${TS_PORT === 443 ? '' : ':' + TS_PORT}/` : '',
+      return send(res, 200, { login: user.login, name: user.name, owner: user.owner, remote: via !== 'local', pw: !!user.pw, publicUrl: user.owner || user.pw ? publicUrl() : '', url: user.pw ? publicUrl() : t.host ? `https://${t.host}${TS_PORT === 443 ? '' : ':' + TS_PORT}/` : '',
         accounts: Object.entries(C.accounts).map(([id, x]) => ({ id, label: x.label, ...(user.owner ? { command: x.command } : {}) })), uploads: user.owner ? UPLOADS : '', home: user.owner ? C.HOME : '', dash: canDash(user) });
     }
     if (write && u.pathname === '/api/upload') {
@@ -873,7 +986,8 @@ async function handle(req, res, via) {
           return send(res, 200, { ok: true });
         }
         const login = String(body.login || '').trim().toLowerCase();
-        if (!LOGIN.test(login)) return send(res, 400, { error: 'Enter their Tailscale login, e.g. name@example.com' });
+        const isPw = USERNAME.test(login);
+        if (!LOGIN.test(login) && !isPw) return send(res, 400, { error: 'Enter their Tailscale login (name@example.com), or a username for the public link: 2 to 32 letters, digits, dots, dashes or underscores.' });
         if (login === tsInfo().owner) return send(res, 400, { error: 'That is you; you already see everything.' });
         let mode = body.mode === 'chat' ? 'chat' : 'view';
         let sh;
@@ -891,7 +1005,22 @@ async function handle(req, res, via) {
         if (prev) { prev.mode = mode; prev.title = String(body.title || prev.title || '').slice(0, 200); }
         else store.shares.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...sh, login, mode, title: String(body.title || '').slice(0, 200), created: Date.now() });
         saveStore();
-        return send(res, 200, { ok: true });
+        let created = null;
+        if (isPw && !logins.users[login]) { created = { username: login, password: await setPassword(login), url: publicUrl() }; console.log(new Date().toISOString().slice(11, 19), `created password login ${login}`); }
+        return send(res, 200, { ok: true, created });
+      }
+      if (u.pathname === '/api/pwuser') { // owner: new password, or delete a password login with all its shares
+        if (!user.owner) return send(res, 403, { error: 'owner only' });
+        const name = String(body.username || '').toLowerCase();
+        if (!logins.users[name]) return send(res, 404, { error: 'No such login' });
+        if (body.action === 'reset') return send(res, 200, { ok: true, username: name, password: await setPassword(name), url: publicUrl() });
+        if (body.action === 'signout') { endSessions(name); saveLogins(); return send(res, 200, { ok: true }); }
+        if (body.action === 'delete') {
+          delete logins.users[name]; endSessions(name); saveLogins();
+          store.shares = store.shares.filter(sh => sh.login !== name); delete store.people[name]; saveStore();
+          return send(res, 200, { ok: true });
+        }
+        return send(res, 400, { error: 'bad action' });
       }
       if (u.pathname === '/api/organize') {
         if (!user.owner) return send(res, 403, { error: 'owner only' });
@@ -984,7 +1113,8 @@ async function handle(req, res, via) {
     if (u.pathname === '/api/shares') {
       if (!user.owner) return send(res, 403, { error: 'owner only' });
       const people = Object.entries(store.people).map(([login, p]) => ({ login, name: p.name, last: p.last }));
-      return send(res, 200, { shares: store.shares, people });
+      const pw = Object.entries(logins.users).map(([username, x]) => ({ username, created: x.created, last: x.last || 0, devices: Object.values(logins.sessions).filter(v => v.u === username && v.exp > Date.now()).length }));
+      return send(res, 200, { shares: store.shares, people, logins: pw, publicUrl: publicUrl() });
     }
     if (u.pathname === '/api/screen') {
       const acct = u.searchParams.get('acct'), id = u.searchParams.get('id');
@@ -1011,10 +1141,7 @@ async function handle(req, res, via) {
       }
       return serveUpload(res, u.pathname.slice(9));
     }
-    if (u.pathname === '/' || u.pathname === '/index.html') {
-      res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
-      return send(res, 200, fs.readFileSync(INDEX), 'text/html; charset=utf-8');
-    }
+    if (u.pathname === '/' || u.pathname === '/index.html') return sendIndex(res, via);
     if (u.pathname === '/api/sessions') return send(res, 200, { sessions: sessionsFor(user), now: Date.now(), ver: pageVer(), ...(user.owner ? { org } : {}) });
     if (u.pathname === '/api/commands') {
       const acct = u.searchParams.get('acct'), id = u.searchParams.get('id');
@@ -1049,4 +1176,6 @@ http.createServer((req, res) => handle(req, res, 'local'))
   .listen(PORT, HOST, () => console.log(`Claude Viewer on http://localhost:${PORT}`));
 http.createServer((req, res) => handle(req, res, 'remote'))
   .listen(REMOTE_PORT, '127.0.0.1', () => console.log(`Tailscale side on 127.0.0.1:${REMOTE_PORT} (reach it via tailscale serve)`));
+http.createServer((req, res) => handle(req, res, 'public'))
+  .listen(PUBLIC_PORT, '127.0.0.1', () => console.log(`Public sign-in side on 127.0.0.1:${PUBLIC_PORT} (point Tailscale Funnel at it)`));
 tsInfo();

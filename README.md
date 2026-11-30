@@ -32,7 +32,7 @@ So I put a web page on top of it. Claude Code still runs in tmux like before. Th
 
 ![The Move window showing each account's 5-hour and weekly usage](docs/move.jpg)
 
-**Share one chat, not your whole laptop.** With Tailscale Serve, the viewer gets an HTTPS address on your tailnet. You decide, chat by chat, who can see it and who can type in it. Guests see the chats you shared and nothing else. With **Can chat** they get that chat the way you have it: they can answer Claude's questions and permission prompts, switch the permission mode, run slash commands and rename it. Every message they send is labelled with their name.
+**Share one chat, not your whole laptop.** You decide, chat by chat, who can see it and who can type in it. People on your tailnet sign in with their Tailscale login. Everyone else gets a username and password for a public link, so they don't need to install anything. Guests see the chats you shared and nothing else. With **Can chat** they get that chat the way you have it: they can answer Claude's questions and permission prompts, switch the permission mode, run slash commands and rename it. Every message they send is labelled with their name.
 
 **A Home page you can leave open.** It has no text box, so nothing you bump into ends up in a chat. Instead it shows your streak, screen time, hours Claude spent working, prompts, words you typed, lines of code Claude wrote, tokens in and out, and which projects, accounts, tools and models you lean on. If you leave a chat open and walk away, the page goes back to Home after 15 minutes.
 
@@ -93,7 +93,19 @@ tailscale serve --bg --https=4545 http://127.0.0.1:4546
 
 Now `https://<your-machine>.<your-tailnet>.ts.net:4545` works from any device on your tailnet. When you open it while signed in as yourself, you get everything. To let a friend in, share the machine with them in the Tailscale admin console, then open a chat, click **Share**, and type their Tailscale login. The **Share** button on Home does the same for the stats page, read only.
 
-Use Serve. Funnel would put the page on the public internet, and Funnel requests don't carry the visitor's identity, so the viewer refuses them.
+Don't point Funnel at that port. Funnel requests don't carry the visitor's identity, so the viewer refuses them there. For people outside your tailnet, use the public link below.
+
+### Public link with a username and password
+
+Not everyone will set up Tailscale. The viewer has a third port, 4547, that only knows usernames and passwords. Put it on the internet with Tailscale Funnel under a path of its own:
+
+```sh
+tailscale funnel --bg --https=443 --set-path /viewer http://127.0.0.1:4547
+```
+
+That adds `https://<your-machine>.<your-tailnet>.ts.net/viewer/` and leaves anything else you serve on 443 alone. The viewer spots it on its own and shows the link in the **Share** window. To use another port or tunnel, set `publicPath` and `publicUrl` in `config.json`.
+
+To let someone in, open a chat, click **Share**, type a username instead of an email (say `sam`) and press **Share**. The viewer makes the login and shows you the link, username and password once, ready to copy into a message. Under **Usernames** in the same window you can make a new password, sign someone out everywhere, or delete the username along with everything shared with it.
 
 ## How it works
 
@@ -106,6 +118,8 @@ The whole thing is a small Node server, a worker for the stats, and a single HTM
 Out of the box the server listens on 127.0.0.1 only. It checks the Host header so a random website can't reach it through DNS rebinding, and it requires a custom header on every write, so other sites in your browser can't send it requests either.
 
 Remote access goes through a second port that only Tailscale Serve talks to. Tailscale stamps each request with the visitor's login and strips any copy the visitor tries to send, and the viewer uses that login to decide what they can see. Your own login gets full access. Anyone else gets only what you shared with them.
+
+The public port is stricter. It never gives owner rights, ignores Tailscale headers, and lets people in only with a username and password you made, and then only to what you shared with that username. Passwords are random, stored as scrypt hashes, and the sign-in cookie is HttpOnly, Secure and SameSite=Strict, scoped to the viewer's path. After 6 wrong passwords for one username, or 20 from one address, sign-ins stop for 15 minutes. Making a new password ends every sign-in for that username. To turn the public link off, run `tailscale funnel --https=443 --set-path /viewer off`.
 
 Keep one thing in mind: giving someone **Can chat** on a session means they can ask Claude to do anything that session is allowed to do on your machine, and approve its permission prompts too.
 
