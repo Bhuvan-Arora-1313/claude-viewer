@@ -311,6 +311,7 @@ body.drop #main::after { content: "Drop files to attach"; position: fixed; inset
 .none { color: var(--faint); font-size: 13px; }
 .linkrow { display: flex; gap: 8px; align-items: center; } .linkrow code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12.5px var(--mono); background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
 .hint { font-size: 12px; color: var(--faint); margin-top: 8px; }
+.bubble .from { font-size: 11.5px; color: var(--muted); margin-bottom: 3px; } .bubble .from b { color: var(--accent); font-weight: 600; }
 #signin { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: color-mix(in srgb, var(--bg) 40%, transparent); }
 #signin[hidden] { display: none; }
 body.signin #side, body.signin #main, body.signin #upd { visibility: hidden; }
@@ -1218,17 +1219,21 @@ function quoteFmt(t) {
   flushQ(); flushP();
   return out.join('');
 }
+// "[from Name <login>, house rule]" on a guest's message becomes a small "from Name" line (the full label stays in the chat file)
+const GUEST_LABEL = /^\s*(?:<pasted_content[^>]*>\s*)?\[from ([^\]\n<,]*?)\s*(?:<([^>\]\n]+)>)?\s*(?:,[^\]\n]*)?\]\s*\n?/;
 function userHTML(it) {
   if (it.img) return `<div class="files"><img class="thumb" src="${it.img}" alt="image"></div>`;
-  let files = '';
-  const text = String(it.text || '').replace(UP_RE, (m, rel) => {
+  let files = '', from = '';
+  const raw = String(it.text || '').replace(GUEST_LABEL, (m, name, login) => { from = `<div class="from" title="${esc(login || name)}">from <b>${esc(name || login)}</b></div>`; return ''; })
+    .replace(/<\/?pasted_content[^>]*>\n?/g, '');
+  const text = raw.replace(UP_RE, (m, rel) => {
     const url = BASE + '/uploads/' + rel.split('/').map(encodeURIComponent).join('/') + (current ? `?s=${current.acct}/${current.id}` : '');
     const label = rel.split('/').pop().replace(/^[a-z0-9]+-/, '');
     files += IMG_EXT.test(rel) ? `<a href="${url}" target="_blank" rel="noopener"><img class="thumb" src="${url}" alt="${esc(label)}"></a>`
                                : `<a class="file" href="${url}" target="_blank" rel="noopener">📄 ${esc(label)}</a>`;
     return '';
   }).replace(/\[Image #\d+\]\s*/g, '').trim();
-  return quoteFmt(text) + (files ? `<div class="files">${files}</div>` : '');
+  return from + quoteFmt(text) + (files ? `<div class="files">${files}</div>` : '');
 }
 
 function render(it) {

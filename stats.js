@@ -10,7 +10,7 @@ const os = require('os');
 const C = require('./config');
 const ACCOUNTS = Object.fromEntries(Object.entries(C.accounts).map(([id, a]) => [id, a.dir]));
 const CACHE = path.join(C.DATA, 'stats-cache.json');
-const VERSION = 7;
+const VERSION = 8;
 const GAP = 10 * 60 * 1000;          // a pause longer than this ends a stretch of screen time
 const TURN_CAP = 3 * 3600 * 1000;    // one turn of Claude working never counts for more than this
 const CHUNK = 8 * 1024 * 1024;
@@ -49,8 +49,8 @@ function fresh(acct, main) {
 }
 // People you share chats with: their messages start with "[from Name <login>, ...]" or "[from login, ...]".
 // Each turn they start (and Claude's work on it) is also counted under r.g[login], so they get a Home of their own.
-const guestOf = t => { const m = String(t || '').match(/^\s*\[from (?:[^<\]\n]*<([^>\]\n]+)>|([^,\]\n<]+))[,\]]/); return m ? (m[1] || m[2]).trim().toLowerCase() : ''; };
-const unlabel = t => String(t || '').replace(/^\s*\[from [^\]\n]*\]\n?/, '');
+const guestOf = t => { const m = String(t || '').match(/^\s*(?:<pasted_content[^>]*>\s*)?\[from (?:[^<\]\n]*<([^>\]\n]+)>|([^,\]\n<]+))[,\]]/); return m ? (m[1] || m[2]).trim().toLowerCase() : ''; };
+const unlabel = t => String(t || '').replace(/^\s*(?:<pasted_content[^>]*>\s*)?\[from [^\]\n]*\]\n?/, '').replace(/<\/?pasted_content[^>]*>/g, '');
 const gfresh = () => ({ days: {}, hours: Array(24).fill(0), tools: {}, models: {}, segs: [], first: 0, last: 0 });
 const G = (r, who = r.actor) => who ? (r.g[who] || (r.g[who] = gfresh())) : null;
 function both(r, ts, fn) { fn(day(r, ts)); const g = G(r); if (g) { const k = dayOf(ts); fn(g.days[k] || (g.days[k] = blank())); } }

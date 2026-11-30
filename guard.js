@@ -43,7 +43,8 @@ function lastHumanText(file) {
 }
 
 const text = lastHumanText(input.transcript_path);
-const fromGuest = text != null && (/^\s*\[from [^\]\n]+\]/.test(text) || /<command-args>\s*\[from [^\]\n]+\]/.test(text));
+// Long messages arrive wrapped in Claude Code's <pasted_content ...> tag, with the label just inside it.
+const fromGuest = text != null && (/^\s*(?:<pasted_content[^>]*>\s*)?\[from [^\]\n]+\]/.test(text) || /<command-args>\s*\[from [^\]\n]+\]/.test(text));
 if (!fromGuest) process.exit(0);
 
 const who = (text.match(/\[from ([^\],]+)/) || [])[1] || 'a guest';

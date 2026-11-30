@@ -1095,7 +1095,7 @@ async function handle(req, res, via) {
         if (!text) return send(res, 400, { error: 'empty message' });
         // A guest's message is labelled, which also stops it starting with / (commands), ! (shell) or # (memory).
         // label guests' messages with their name; slash commands go in as typed so they still work, and are logged instead
-        if (!user.owner) text = guestText(user, text, acct, id);
+        if (!user.owner) { text = guestText(user, text, acct, id); console.log(new Date().toISOString().slice(11, 19), `${user.login} sent a message in ${acct}/${id}`); }
         await closeBtw(p.pane, id);
         let scr = null;
         for (let t = 0; t < 12; t++) { // a moment for transient screens (start-up, a just-closed panel) to clear
