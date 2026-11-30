@@ -71,7 +71,7 @@ function load(file) {
   let st; try { st = fs.statSync(file); } catch { return null; }
   let c = cache.get(file);
   if (!c || st.size < c.size) {
-    c = { size: 0, items: [], meta: { prompts: 0 }, seen: new Set(), decoder: new StringDecoder('utf8'), partial: '', sid: path.basename(file, '.jsonl'), btwDone: 0 };
+    c = { size: 0, items: [], meta: { prompts: 0 }, seen: new Set(), decoder: new StringDecoder('utf8'), partial: '', sid: path.basename(file, '.jsonl'), btwDone: 0, side: file.includes(`${path.sep}subagents${path.sep}`) };
     cache.set(file, c);
   }
   if (st.size > c.size) {
@@ -146,7 +146,7 @@ function ingest(c, j) {
     return;
   }
   if (j.type !== 'user' && j.type !== 'assistant') return;
-  if (j.isSidechain) return;
+  if (j.isSidechain && !c.side) return; // a subagent's own file (c.side) is all sidechain
   { const t = Date.parse(j.timestamp || ''); if (t && !(t <= (m.lastTs || 0))) m.lastTs = t; } // last real message, not housekeeping writes
   if (j.uuid) { if (c.seen.has(j.uuid)) return; c.seen.add(j.uuid); }
   const ts = j.timestamp;
@@ -198,6 +198,27 @@ function ingest(c, j) {
   }
 }
 
+// ---------- subagents ----------
+// Each subagent a chat starts writes its own transcript next to the chat: <chat id>/subagents/agent-<id>.jsonl, with a
+// .meta.json whose toolUseId is the Agent step that started it. The page shows that work inside the step.
+const agentsCache = new Map(); // dir -> { at, list }
+function agentsOf(file) {
+  const dir = path.join(path.dirname(file), path.basename(file, '.jsonl'), 'subagents');
+  let names = []; try { names = fs.readdirSync(dir); } catch { return []; }
+  const hit = agentsCache.get(dir);
+  if (hit && Date.now() - hit.at < 1500) return hit.list;
+  const list = [];
+  for (const f of names) {
+    const m = f.match(/^agent-([\w-]+)\.jsonl$/); if (!m) continue;
+    const meta = readJSON(path.join(dir, `agent-${m[1]}.meta.json`)) || {};
+    let mtime = 0, size = 0; try { const st = fs.statSync(path.join(dir, f)); mtime = st.mtimeMs; size = st.size; } catch { }
+    list.push({ agent: m[1], tool: meta.toolUseId || '', type: meta.agentType || '', desc: String(meta.description || '').slice(0, 200), model: meta.model || '', finished: !!meta.finished, bg: meta.requestShape === 'background', depth: meta.spawnDepth || 1, updated: mtime, size });
+  }
+  agentsCache.set(dir, { at: Date.now(), list });
+  return list;
+}
+const agentFile = (file, agent) => path.join(path.dirname(file), path.basename(file, '.jsonl'), 'subagents', `agent-${agent}.jsonl`);
+
 // ---------- session discovery ----------
 const fileIndex = new Map(); // "acct/id" -> path
 function findTranscript(acct, id) {
@@ -213,6 +234,20 @@ function findTranscript(acct, id) {
   return null;
 }
 
+// After /clear (or /resume) the same Claude process carries on as a new chat. Anyone it was shared with keeps the
+// same access to the new one, so a guest isn't locked out of the window they were working in.
+const pidSid = new Map(); // "acct/pid" -> the chat that process was on last time we looked
+function carryShares(acct, from, to) {
+  let changed = false;
+  for (const sh of store.shares.filter(x => x.kind === 'chat' && x.acct === acct && x.sid === from)) {
+    const prev = store.shares.find(x => x.kind === 'chat' && x.login === sh.login && x.acct === acct && x.sid === to);
+    if (prev) { if (sh.mode === 'chat' && prev.mode !== 'chat') { prev.mode = 'chat'; changed = true; } continue; }
+    store.shares.push({ ...sh, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sid: to, from, created: Date.now() });
+    console.log(new Date().toISOString().slice(11, 19), `${sh.login} keeps ${sh.mode} access: ${acct}/${from} became ${to}`);
+    changed = true;
+  }
+  if (changed) saveStore();
+}
 function listSessions() {
   const tm = tmuxMap();
   const byKey = new Map();
@@ -224,6 +259,9 @@ function listSessions() {
     for (const f of files) {
       const s = readJSON(path.join(sdir, f));
       if (!s || !s.sessionId || !alive(s.pid)) continue;
+      const pk = acct + '/' + s.pid, was = pidSid.get(pk);
+      if (was && was !== s.sessionId) carryShares(acct, was, s.sessionId);
+      pidSid.set(pk, s.sessionId);
       const file = findTranscript(acct, s.sessionId);
       if (!file) continue;
       const key = acct + '/' + s.sessionId;
@@ -366,7 +404,9 @@ function parseDialog(L, rules) {
   let start = r + 1;
   if (L.slice(r + 1, hintAt).every(l => !l.trim() || OPT.test(l))) { const r2 = prevRule(r); if (r2 >= 0 && hintAt - r2 < 80) start = r2 + 1; }
   if (!L.slice(start, hintAt).some(l => OPT.test(l))) return null;
-  const d = { title: [], question: '', body: [], options: [], tabs: null, amend: /Tab to amend/i.test(L[hintAt] || ''), hint: (L[hintAt] || '').trim(), review: [] };
+  const d = { title: [], question: '', body: [], options: [], tabs: null, amend: /Tab to amend/i.test(L[hintAt] || ''), hint: (L[hintAt] || '').trim(), review: [], adjust: [], keys: [] };
+  // single-letter keys the hint offers, e.g. "s to use this session only"
+  for (const part of d.hint.split(/\s+·\s+/)) { const k = part.match(/^([a-z])\s+to\s+(.+)$/i); if (k) d.keys.push({ key: k[1], label: k[2].trim() }); }
   let opt = null, inOpts = false, quoted = '';
   for (let i = start; i < hintAt; i++) {
     let l = L[i];
@@ -387,12 +427,17 @@ function parseDialog(L, rules) {
     const m = l.match(OPT);
     if (m) {
       inOpts = true;
-      let label = m[4].trim(), checked = null;
+      let label = m[4].trim(), checked = null, desc = '';
       const cb = label.match(/^\[( |✔|x|X)\]\s*(.*)$/);
       if (cb) { checked = cb[1] !== ' '; label = cb[2]; }
-      opt = { n: +m[3], label, desc: '', cursor: !!m[2], checked, type: /^Type something\.?$/i.test(label) };
+      const cols = label.split(/\s{3,}/); if (cols.length > 1) { label = cols[0]; desc = cols.slice(1).join(' '); } // "Sonnet 5.5     Most efficient…" (menus like /model)
+      opt = { n: +m[3], label, desc, cursor: !!m[2], checked, type: /^Type something\.?$/i.test(label) };
       d.options.push(opt); continue;
     }
+    const ex = l.match(/^\s*(❯\s*)?▸\s+(.+)$/); // a row that opens more choices, e.g. "▸ More models"
+    if (ex && inOpts) { opt = { n: null, expand: true, label: ex[2].trim(), desc: '', cursor: !!ex[1], checked: null, type: false }; d.options.push(opt); continue; }
+    const adj = l.match(/^\s*(?:❯\s*)?(.*?)\s*←\/→ to (adjust|change|switch)\s*$/); // a setting changed with ← →, e.g. "● High effort"
+    if (adj) { d.adjust.push(adj[1].replace(/^[^\w\s]+\s*/, '').trim() || 'Setting'); continue; }
     if (inOpts && opt && /^\s{3,}\S/.test(l)) { if (!/^\s*Submit\s*$/.test(l)) opt.desc = (opt.desc ? opt.desc + ' ' : '') + l.trim(); continue; }
     if (!inOpts) {
       if (/^\s*●\s/.test(l) || /^\s*→\s/.test(l)) { d.review.push(l.trim()); continue; }
@@ -400,7 +445,7 @@ function parseDialog(L, rules) {
       else if (!d.question) d.title.push(l.replace(/^ /, ''));
     }
   }
-  if (!d.options.length) return null;
+  if (!d.options.some(o => o.n)) return null;
   // the title block of a permission prompt also holds the preview (file contents, diff, command)
   d.body = d.title.slice(1, 40); d.title = (d.title[0] || '').trim();
   if (!d.question && d.title) { d.question = d.title; d.title = ''; d.lead = true; } // a heading with text under it
@@ -511,7 +556,15 @@ function parseScreen(screen) {
 
 const tmuxRun = (args, input) => execFileSync(TMUX, [...TMUX_SOCK, ...args], { encoding: 'utf8', timeout: 4000, input });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const KEYS = new Set(['SendNow', 'Escape', 'Enter', 'Up', 'Down', 'Left', 'Right', 'Tab', 'BTab', 'Space', 'BSpace', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'y', 'n']);
+// Keys the page may press in Claude's window: everything its menus, pickers and panels use.
+const KEYS = new Set(['SendNow', 'Escape', 'Enter', 'Up', 'Down', 'Left', 'Right', 'Tab', 'BTab', 'Space', 'BSpace', 'PageUp', 'PageDown', 'Home', 'End',
+  'C-o', 'C-t', 'C-b', 'C-r', 'C-c', ...'abcdefghijklmnopqrstuvwxyz0123456789']);
+const OWNER_KEYS = new Set(['C-c', 'C-r']); // Ctrl+C twice quits Claude; Ctrl+R searches your own prompt history
+// While Claude's message box is on screen a guest may only stop Claude, switch mode, push a queued message in, or open a
+// view. Letters there would make a message without the guest's name on it, and ↑ ↓ would scroll through your old prompts.
+const GUEST_BOX_KEYS = new Set(['Escape', 'BTab', 'SendNow', 'C-o', 'C-t', 'C-b']);
+const typesChar = k => !GUEST_BOX_KEYS.has(k);
+const boxShown = pane => !!parseScreen(tmuxRun(['capture-pane', '-p', '-J', '-t', pane]).replace(/\s+$/, '')).prompt;
 
 async function sendText(pane, text) {
   // Bracketed paste keeps multi-line messages as one message; then Enter submits it.
@@ -1130,10 +1183,12 @@ async function handle(req, res, via) {
         if (!pp) return send(res, 409, { error: 'This chat is not running in tmux.' });
         for (const st of steps) {
           if (st && typeof st.key === 'string') {
-            if (!KEYS.has(st.key) || st.key === 'SendNow') return send(res, 400, { error: 'key not allowed' });
+            if (!KEYS.has(st.key) || st.key === 'SendNow' || (a !== 'owner' && OWNER_KEYS.has(st.key))) return send(res, 400, { error: 'key not allowed' });
+            if (a !== 'owner' && typesChar(st.key) && boxShown(pp.pane)) return send(res, 409, { error: 'The menu closed, so that key would have gone into the message box instead.' });
             tmuxRun(['send-keys', '-t', pp.pane, st.key]);
           } else if (st && typeof st.text === 'string') {
             const t = st.text.replace(/[\r\n]+/g, ' ').slice(0, 4000);
+            if (t && a !== 'owner' && boxShown(pp.pane)) return send(res, 409, { error: 'The menu closed, so your text would have gone into the message box. Send it as a message instead.' });
             if (t) tmuxRun(['send-keys', '-t', pp.pane, '-l', t]);
           } else continue;
           await sleep(st && st.text ? 250 : 120);
@@ -1183,7 +1238,8 @@ async function handle(req, res, via) {
         return send(res, 200, { ok: true, tmux: p.name });
       }
       if (u.pathname === '/api/key') {
-        if (!KEYS.has(body.key)) return send(res, 400, { error: 'key not allowed' }); // Can chat guests press the same keys you can
+        if (!KEYS.has(body.key) || (!user.owner && OWNER_KEYS.has(body.key))) return send(res, 400, { error: 'key not allowed' }); // Can chat guests press the same keys you can
+        if (!user.owner && typesChar(body.key) && boxShown(p.pane)) return send(res, 409, { error: 'That key only works in Claude\'s menus. To write to Claude, send a message.' });
         tmuxRun(['send-keys', '-t', p.pane, ...(body.key === 'SendNow' ? ['C-x', 'C-s'] : [body.key])]);
         return send(res, 200, { ok: true });
       }
@@ -1260,6 +1316,16 @@ async function handle(req, res, via) {
       for (const x of [...userCommands(acct, c && c.meta.cwd), ...BUILTIN_CMDS.map(([name, desc]) => ({ name, desc, kind: 'builtin' }))]) if (!seen.has(x.name)) { seen.add(x.name); list.push(x); }
       return send(res, 200, { commands: list, recent });
     }
+    if (u.pathname === '/api/agent') { // one subagent's own transcript
+      const acct = u.searchParams.get('acct'), id = u.searchParams.get('id'), agent = u.searchParams.get('agent') || '';
+      const from = Math.max(0, parseInt(u.searchParams.get('from') || '0', 10) || 0);
+      if (!okSession(acct, id) || !/^[\w-]{1,80}$/.test(agent)) return send(res, 400, { error: 'bad agent' });
+      if (!access(user, acct, id)) return send(res, 403, { error: 'not shared with you' });
+      const file = findTranscript(acct, id); if (!file) return send(res, 404, { error: 'not found' });
+      const c = load(agentFile(file, agent)); if (!c) return send(res, 404, { error: 'This agent has not written anything yet.' });
+      const info = agentsOf(file).find(a => a.agent === agent) || {};
+      return send(res, 200, { items: c.items.slice(from), total: c.items.length, info });
+    }
     if (u.pathname === '/api/session') {
       const acct = u.searchParams.get('acct'), id = u.searchParams.get('id');
       const from = Math.max(0, parseInt(u.searchParams.get('from') || '0', 10) || 0);
@@ -1269,7 +1335,7 @@ async function handle(req, res, via) {
       const c = file && load(file);
       if (!c) return send(res, 404, { error: 'not found' });
       return send(res, 200, {
-        items: c.items.slice(from), total: c.items.length,
+        items: c.items.slice(from), total: c.items.length, agents: agentsOf(file),
         meta: { title: c.meta.custom || c.meta.ai || c.meta.first || 'Untitled', cwd: user.owner ? c.meta.cwd || '' : base(c.meta.cwd) },
       });
     }

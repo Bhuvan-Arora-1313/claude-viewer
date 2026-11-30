@@ -18,7 +18,7 @@ So I put a web page on top of it. Claude Code still runs in tmux like before. Th
 
 **You see what Claude is doing right now.** The spinner line, the tool it's running, how long it's been thinking, how many tokens it's written. Markdown renders, code gets highlighted, and tool calls fold into a tidy list you can open when you want the details.
 
-**Questions become buttons.** When Claude asks "Do you want to make this edit?", you get the diff and one button per option. Pick an option and add a note ("no, call it b.txt") the way Tab does in the terminal. Multiple choice questions work too, including multi-select and "type your own answer".
+**Questions and menus become buttons.** When Claude asks "Do you want to make this edit?", you get the diff and one button per option. Pick an option and add a note ("no, call it b.txt") the way Tab does in the terminal. Multiple choice questions work too, including multi-select and "type your own answer". Pickers like `/model` work the same way: choose a model, decide whether it's saved as your default or used for this session only, change the effort with ← →, or open **More models**.
 
 ![Claude asking for permission to edit a file, shown as a card with buttons](docs/question.jpg)
 
@@ -30,11 +30,15 @@ So I put a web page on top of it. Claude Code still runs in tmux like before. Th
 
 ![A real command gets a pill around it in the message box](docs/slash-pill.jpg)
 
+**See what subagents are doing.** When Claude hands work to a subagent, the step shows up as its own card, marked working or done. Open it to see the task it was given, every tool it runs, what it writes and its final report, updated live while it works. Agents started by agents open the same way.
+
+**Anything the terminal can do.** Panels like `/config`, `/resume`, `/permissions` or `/agents` show up as cards with the keys they need and a box to type into their search or fields. For anything else, **Terminal** shows Claude's screen with a full row of keys: arrows, Enter, Esc, Tab, Shift+Tab, Space, Page up and down, Ctrl+O, Ctrl+T, Ctrl+B, and a box to type into whatever is on screen.
+
 **Move a chat to another account.** Hit your 5-hour limit on one account? Click Move, pick another account, and the viewer closes Claude in that window, copies the chat over, and resumes it on the new account in the same tmux window. The window shows each account's 5-hour and weekly usage, so you can pick one with room left.
 
 ![The Move window showing each account's 5-hour and weekly usage](docs/move.jpg)
 
-**Share one chat, not your whole laptop.** You decide, chat by chat, who can see it and who can type in it. People on your tailnet sign in with their Tailscale login. Everyone else gets a username and password for a public link, so they don't need to install anything. Guests see the chats you shared and nothing else. With **Can chat** they get that chat the way you have it: they can answer Claude's questions and permission prompts, switch the permission mode, run slash commands and rename it. Every message they send is labelled with their name.
+**Share one chat, not your whole laptop.** You decide, chat by chat, who can see it and who can type in it. People on your tailnet sign in with their Tailscale login. Everyone else gets a username and password for a public link, so they don't need to install anything. Guests see the chats you shared and nothing else. With **Can chat** they get that chat the way you have it: they can answer Claude's questions and permission prompts, switch the model and the permission mode, use `/config` and the other panels, run slash commands, open subagents and rename it. If they run `/clear`, they keep the same access to the new chat in that window. Every message they send is labelled with their name, and while Claude's message box is showing they can't press letter or arrow keys into it, so nothing gets in without their name and they can't scroll through your old prompts.
 
 **Everyone gets a Home.** People you share with get a Home of their own: their streak, time, prompts, words, and the tokens and lines of code Claude spent on their messages. It counts each message they sent and everything Claude did in reply, until someone else wrote next. Tick **Can also see your own Home stats** in **People** and they can flip to yours too. You can open anyone's from **People**.
 

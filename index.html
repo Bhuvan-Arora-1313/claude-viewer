@@ -134,6 +134,8 @@ pre:hover .copy { opacity: 1; }
 .btwq { font-weight: 600; margin-bottom: 6px; } .btwq .tag { font: 12px var(--mono); color: var(--accent); margin-right: 8px; font-weight: 600; }
 .btwa > :first-child { margin-top: 0; } .btwa > :last-child { margin-bottom: 0; } .btwa .ans { color: var(--muted); }
 .btwb .time { font-size: 11.5px; color: var(--faint); margin-top: 6px; }
+.livepanel .ptype { display: flex; gap: 6px; margin-top: 8px; } .livepanel .ptype input { flex: 1; min-width: 0; font: 13px var(--mono); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: 4px 8px; outline: none; } .livepanel .ptype input:focus { border-color: var(--accent); }
+.livepanel .lh { display: flex; align-items: center; gap: 8px; } .livepanel .lh .grow { flex: 1; } .livepanel .lh .btn { font-size: 11px; padding: 1px 8px; }
 .livepanel pre { max-height: 46vh; overflow: auto; font-size: 12.5px; line-height: 1.45; }
 .livepanel .ph { font-size: 12px; color: var(--muted); margin: 6px 0; } .livepanel .pk { display: flex; flex-wrap: wrap; gap: 6px; }
 .livebtw .lh { display: flex; align-items: center; gap: 8px; } .livebtw .lh .grow { flex: 1; }
@@ -237,6 +239,25 @@ body.drop #main::after { content: "Drop files to attach"; position: fixed; inset
 .ask .opt .box2 { flex: none; width: 16px; height: 16px; border: 1.5px solid var(--muted); border-radius: 4px; margin-top: 3px; display: grid; place-items: center; font-size: 11px; color: #fff; }
 .ask .opt .box2.on { background: var(--accent); border-color: var(--accent); }
 .ask .opt .note { margin-left: auto; font-size: 11.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; flex: none; }
+.ask .amode { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin: 0 0 8px; }
+.ask .amode .btn { font-size: 12px; padding: 1px 9px; border-radius: 99px; } .ask .amode .btn.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.ask .adj { display: flex; gap: 6px; align-items: center; margin-top: 8px; font-size: 13px; } .ask .adj span { margin-right: auto; } .ask .adj .btn { padding: 1px 10px; font: 12px var(--mono); }
+.ask .opt.more .ol { font-weight: 500; color: var(--muted); }
+.msg.agent { margin: 10px 0; }
+.agentc { border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--card) 70%, transparent); }
+.agentc > summary { display: flex; align-items: center; gap: 8px; padding: 7px 10px; cursor: pointer; font-size: 13px; list-style: none; }
+.agentc > summary::-webkit-details-marker { display: none; }
+.agentc > summary .agi { color: var(--accent); } .agentc > summary .agn { font-weight: 600; flex: none; }
+.agentc > summary .what { color: var(--muted); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agentc .agb { font-size: 11.5px; color: var(--faint); flex: none; } .agentc .agb.run { color: var(--accent); }
+.agentc[open] > summary { border-bottom: 1px solid var(--line-soft); }
+.agbody { padding: 8px 12px 10px; font-size: calc(var(--fs, 15px) - 1px); }
+.agtask summary { cursor: pointer; font-size: 12px; color: var(--muted); } .agtask pre, .agbody .out pre { white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto; font: 12px/1.45 var(--mono); background: var(--code-bg); border: 1px solid var(--line-soft); border-radius: 8px; padding: 8px 10px; margin: 6px 0; }
+.agwork { border-left: 2px solid var(--line); padding-left: 10px; margin: 8px 0; }
+.agwork:empty { display: none; }
+.agtext { margin: 8px 0; } .agtext > :first-child { margin-top: 0; } .agtext > :last-child { margin-bottom: 0; }
+.agmsg { margin: 8px 0; padding: 6px 10px; background: var(--user-bg); border-radius: 8px; white-space: pre-wrap; }
+.agnest { margin: 8px 0; }
 .ask .opt .note:hover { color: var(--accent); border-color: var(--accent); }
 .ask .tin { display: flex; gap: 6px; margin-top: 6px; }
 .ask .tin input { flex: 1; min-width: 0; font: inherit; font-size: 14px; color: var(--text); background: var(--bg); border: 1px solid var(--accent); border-radius: 8px; padding: 6px 9px; outline: none; }
@@ -330,7 +351,8 @@ body.signin #side, body.signin #main, body.signin #upd { visibility: hidden; }
 .lnk { font-size: 11px; opacity: .7; }
 .badge { font-size: 10.5px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
 body.guest .owner-only { display: none !important; }
-body.guestview #term [data-key]:not([data-key="Escape"]) { display: none; }
+body.guestview #term [data-key]:not([data-key="Escape"]), body.guestview #term .termtype { display: none; }
+.termtype { display: inline-flex; gap: 4px; } .termtype input { font: 12px var(--mono); color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; width: 190px; outline: none; } .termtype input:focus { border-color: var(--accent); }
 @media (hover: none) { .copy { opacity: 1; } }
 /* sidebar groups, pins, menus */
 .item { position: relative; }
@@ -570,6 +592,11 @@ body.dk #hits i { mix-blend-mode: screen; }
           <button class="btn k" data-key="Up">↑</button><button class="btn k" data-key="Down">↓</button>
           <button class="btn k" data-key="Enter">Enter</button><button class="btn k" data-key="Escape">Esc</button>
           <button class="btn k" data-key="Tab">Tab</button><button class="btn k" data-key="BTab" title="Shift+Tab: switch mode">⇧Tab</button>
+          <button class="btn k" data-key="Left">←</button><button class="btn k" data-key="Right">→</button><button class="btn k" data-key="Space">Space</button><button class="btn k" data-key="BSpace" title="Backspace">⌫</button>
+          <button class="btn k" data-key="PageUp" title="Page up">PgUp</button><button class="btn k" data-key="PageDown" title="Page down">PgDn</button>
+          <button class="btn k" data-key="C-o" title="Ctrl+O: Claude's detailed transcript view">^O</button><button class="btn k" data-key="C-t" title="Ctrl+T: show or hide the todo list">^T</button><button class="btn k" data-key="C-b" title="Ctrl+B: send a running command or agent to the background">^B</button>
+          <button class="btn k owner-only" data-key="C-c" title="Ctrl+C: clear the input. Pressing it twice quits Claude">^C</button>
+          <span class="termtype"><input id="termtype" placeholder="Type into a menu or search…" autocomplete="off" spellcheck="false"><button class="btn k" id="termtypego" title="Type this text into Claude's window">Type</button></span>
           <button class="btn k" id="termclose">Hide</button>
         </div>
         <pre id="screen"></pre>
@@ -1387,12 +1414,15 @@ function render(it) {
     case 'user': { const ps = [...$('#pending').children], p = ps.find(x => x.dataset.text && it.text && x.dataset.text.trim() === it.text.trim()) || ps.find(x => !x.classList.contains('lost')); if (p) p.remove(); }
       pinTag(addBlock(`<div><div class="bubble">${userHTML(it)}</div><div class="time">${it.midturn ? '<span title="Claude took this in while it was already working, so it may not have replied to it directly">sent while Claude was working · </span>' : ''}${clock(it.ts)}</div></div>`, 'user'), it); break;
     case 'asst': { const d = addBlock(md(it.text), 'asst'); enhance(d); pinTag(d, it); break; }
-    case 'cmd': addBlock(`<span>${esc(it.text)}</span>`, 'cmd'); break;
+    case 'cmd': { const p = [...$('#pending').children].find(x => (x.dataset.text || '').trim().split(/\s/)[0] === it.text.split(/\s/)[0]); if (p) p.remove(); addBlock(`<span>${esc(it.text)}</span>`, 'cmd'); break; }
     case 'btw': { const d = addBlock(btwHTML(it.q, it.a, clock(it.ts)), 'btwb'); enhance(d); break; }
     case 'cmdout': addBlock(`<pre>${esc(it.text)}</pre>`, 'shell'); break;
     case 'bash': addBlock(`<pre><span class="p">!</span> ${esc(it.text)}</pre>`, 'shell'); break;
     case 'bashout': addBlock(`<pre>${esc(it.text)}</pre>`, 'shell'); break;
     case 'tool': {
+      if (it.name === 'Agent' || it.name === 'Task') { // a subagent gets its own card, so its work can be opened
+        const d = addBlock(agentCardHTML(it), 'agent'); rows[it.id] = { el: d.querySelector('.agentc'), group: null }; updateAgents(); break;
+      }
       if (!lastGroup) lastGroup = newGroup();
       const s = document.createElement('details'); s.className = 'step';
       s.innerHTML = `<summary><span class="name">${esc(prettyName(it.name))}</span><span class="what">${esc(summary(it.name, it.input))}</span><span class="st wait">…</span></summary><div class="detail">${inputHTML(it.name, it.input)}<div class="out"></div></div>`;
@@ -1404,7 +1434,7 @@ function render(it) {
       const r = rows[it.id]; if (!r) break;
       const st = r.el.querySelector('.st');
       st.className = 'st ' + (it.err ? 'err' : 'ok'); st.textContent = it.err ? '✗' : '✓';
-      if (it.err) { r.group.errs++; updateGroup(r.group); }
+      if (it.err && r.group) { r.group.errs++; updateGroup(r.group); }
       r.el.querySelector('.out').innerHTML = `<div class="lbl">${it.err ? 'Error' : 'Result'}</div><pre class="${it.err ? 'errout' : ''}">${esc(it.text || '(empty)')}</pre>`;
       break;
     }
@@ -1421,6 +1451,7 @@ async function poll(first) {
     if (!r.ok) { if (first) $('#chat').innerHTML = '<div class="empty"><b>Session not found</b>It may have been deleted.</div>'; return; }
     const data = await r.json();
     if (data.total < total) { openSession(current.acct, current.id); return; } // file was rewritten
+    if (data.agents) { agents = data.agents; updateAgents(); }
     if (!data.items.length) return;
     const stick = first || nearBottom();
     if (first) { $('#chat').innerHTML = ''; current.title = data.meta.title; current.cwd = data.meta.cwd; updateTop(); }
@@ -1673,6 +1704,13 @@ $('#termbtn').onclick = () => { termOpen = !termOpen; termAuto = false; pollScre
 let termDismissed = '';
 $('#termclose').onclick = () => { termOpen = false; termAuto = false; $('#term').hidden = true; termDismissed = termSig; };
 $('#term').addEventListener('click', e => { const k = e.target.dataset.key; if (k) key(k); });
+// type text into whatever Claude is showing: a search box in /resume, a field in /config, a rule in /permissions…
+function termType() {
+  const t = $('#termtype').value; if (!t || !current) return;
+  api('/api/answer', { acct: current.acct, id: current.id, steps: [{ text: t }] }).then(() => { $('#termtype').value = ''; setTimeout(pollScreen, 250); }).catch(e => toast(e.message));
+}
+$('#termtypego').onclick = termType;
+$('#termtype').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); termType(); } });
 const ASK = /Do you want|❯\s*\d+\.|Esc to cancel|\(y\/n\)|\[y\/n\]|Enter to confirm|Press Enter/i;
 async function pollScreen() {
   const s = curSession();
@@ -1712,11 +1750,13 @@ function renderLive() {
   let html = '';
   if (current && s && s.live) {
     if (st && st.btw) html += `<div class="livecard livebtw"><div class="lh"><span>Side question</span><span class="grow"></span>${st.btw.a ? '<button class="btn" data-btwcopy>Copy</button>' : ''}<button class="btn" data-btwclose>Close</button></div><div class="btwb" style="border:0;padding:4px 0 0;background:none">${btwHTML(st.btw.q, st.btw.a)}</div></div>`;
-    if (st && st.dialog) html += askHTML(st.dialog);
+    if (st && (st.dialog || st.panel)) [...$('#pending').children].forEach(x => { if (/^\//.test((x.dataset.text || '').trim())) x.remove(); });
+    if (st && st.dialog) { if (askModeQ !== st.dialog.question) { askMode = ''; askModeQ = st.dialog.question; } html += askHTML(st.dialog); }
     if (st && st.panel) { // /usage, /help, /status, /config…: Claude's own panels, with the keys they need
       const can = me.owner || (s && s.access === 'chat'), h = st.panel.hint;
-      const keys = [[/←|→|switch|adjust/i.test(h) && 'Left', '←'], [/←|→|switch|adjust/i.test(h) && 'Right', '→'], [/↑|↓|navigate|select/i.test(h) && 'Up', '↑'], [/↑|↓|navigate|select/i.test(h) && 'Down', '↓'], [/Enter|select|confirm|save/i.test(h) && 'Enter', 'Enter'], [/Tab/.test(h) && 'Tab', 'Tab'], [/Space/i.test(h) && 'Space', 'Space'], ['Escape', 'Close (Esc)']].filter(k => k[0]);
-      html += `<div class="livecard livepanel"><div class="lh"><span>Claude is showing a panel</span></div><pre>${esc(st.panel.text)}</pre><div class="ph">${esc(h)}</div>${can ? `<div class="pk">${keys.map(([k, l]) => `<button class="btn" data-pk="${k}">${l}</button>`).join('')}</div>` : ''}</div>`;
+      const letters = h.split(/\s+·\s+/).map(x => x.match(/^([a-z])\s+to\s+(.+)$/i)).filter(Boolean).map(m => [m[1], `${m[1]} · ${m[2]}`]);
+      const keys = [['Up', '↑'], ['Down', '↓'], ['Left', '←'], ['Right', '→'], ['Enter', 'Enter'], [/Tab/.test(h) && 'Tab', 'Tab'], [/Space/i.test(h) && 'Space', 'Space'], [/page|scroll/i.test(h) && 'PageUp', 'PgUp'], [/page|scroll/i.test(h) && 'PageDown', 'PgDn'], ...letters, ['Escape', 'Close (Esc)']].filter(k => k[0]);
+      html += `<div class="livecard livepanel"><div class="lh"><span>Claude is showing ${st.panel.title ? '“' + esc(st.panel.title) + '”' : 'a panel'}</span><span class="grow"></span><button class="btn" data-term>Terminal</button></div><pre>${esc(st.panel.text)}</pre><div class="ph">${esc(h)}</div>${can ? `<div class="pk">${keys.map(([k, l]) => `<button class="btn" data-pk="${k}">${esc(l)}</button>`).join('')}</div><div class="ptype"><input data-ptype placeholder="Type here to search or fill a field" autocomplete="off" spellcheck="false"><button class="btn" data-ptypego>Type</button></div>` : ''}</div>`;
     }
     if (st && st.activity && st.activity.length) html += `<div class="livecard"><div class="lh">Now</div><pre>${esc(st.activity.join('\n'))}</pre></div>`;
     if (st && st.queued) html += st.queued.map(q => `<div class="queued"><div class="bubble">${esc(q)}</div><div class="qm">Queued · Claude reads it when it finishes this step <button class="btn" data-sendnow>Send now</button></div></div>`).join('');
@@ -1731,7 +1771,9 @@ function renderLive() {
     const stick = nearBottom();
     const typed = {}; el.querySelectorAll('.tin input').forEach(i => { typed[i.dataset.for] = i.value; });
     const focused = document.activeElement && document.activeElement.closest && document.activeElement.closest('.tin') ? document.activeElement.dataset.for : null;
+    const pt = el.querySelector('[data-ptype]'), ptv = pt ? pt.value : '', ptf = pt && document.activeElement === pt;
     el.innerHTML = html; el.dataset.html = html;
+    { const p2 = el.querySelector('[data-ptype]'); if (p2 && ptv) p2.value = ptv; if (p2 && ptf) p2.focus(); }
     for (const k in typed) { const i = el.querySelector(`.tin input[data-for="${k}"]`); if (i) { i.value = typed[k]; if (k === focused) i.focus(); } }
     if (st && st.queued && st.queued.length) $('#pending').innerHTML = '';
     if (stick) scroller.scrollTop = scroller.scrollHeight;
@@ -1741,6 +1783,7 @@ function renderLive() {
 $('#live').addEventListener('click', e => {
   if (e.target.closest('[data-btwclose]')) { key('Escape'); setTimeout(pollScreen, 400); return; }
   const pk = e.target.closest('[data-pk]'); if (pk) { key(pk.dataset.pk); return; }
+  if (e.target.closest('[data-ptypego]')) { panelType(); return; }
   if (e.target.closest('[data-btwcopy]')) { copy((liveState && liveState.btw && liveState.btw.a) || '', 'Answer copied'); return; }
   if (!e.target.closest('[data-sendnow]')) return;
   e.target.disabled = true; e.target.textContent = 'Sending…';
@@ -1753,19 +1796,24 @@ function askHTML(d) {
   const multi = d.options.some(o => o.checked !== null && !o.type);
   const tabs = d.tabs ? `<div class="tabs">${d.tabs.map(t => `<span class="${t.submit ? '' : t.done ? 'done' : ''} ${!t.submit && d.question.includes(t.label) ? 'cur' : ''}">${t.submit ? 'Submit' : (t.done ? '✓ ' : '') + esc(t.label)}</span>`).join('')}</div>` : '';
   const body = d.body && d.body.length ? `<pre>${esc(d.body.join('\n'))}</pre>` : '';
-  const opts = d.options.map(o => {
+  const opts = d.options.map((o, oi) => {
+    if (o.expand) return `<div><button class="opt more ${o.cursor ? 'cursor' : ''}" ${owner ? `data-oi="${oi}"` : 'disabled'}><span class="num">▸</span><span><span class="ol">${esc(o.label)}</span></span></button></div>`;
     const key = (o.type ? 't' : 'n') + o.n;
     const box = o.checked !== null && !o.type ? `<span class="box2 ${o.checked ? 'on' : ''}">${o.checked ? '✓' : ''}</span>` : `<span class="num">${o.n}</span>`;
     const desc = o.desc && o.desc !== o.label ? `<span class="od">${esc(o.desc)}</span>` : '';
     const note = owner && d.amend && !o.type ? `<span class="note" data-note="${o.n}" title="Choose this and add a message for Claude">+ note</span>` : '';
     const input = askOpen === key ? `<div class="tin"><input data-for="${key}" placeholder="${o.type ? 'Type your answer' : 'Tell Claude what to do instead'}" autocomplete="off"><button class="btn primary" data-send="${key}">Send</button></div>` : '';
-    return `<div><button class="opt ${o.cursor ? 'cursor' : ''}" ${owner ? `data-opt="${o.n}" data-type="${o.type ? 1 : ''}"` : 'disabled'}>${box}<span><span class="ol">${esc(o.type ? (o.label.replace(/\.$/, '') + '…') : o.label)}</span>${desc}</span>${note}</button>${input}</div>`;
+    return `<div><button class="opt ${o.cursor ? 'cursor' : ''}" ${owner ? `data-opt="${o.n}" data-oi="${oi}" data-type="${o.type ? 1 : ''}"` : 'disabled'}>${box}<span><span class="ol">${esc(o.type ? (o.label.replace(/\.$/, '') + '…') : o.label)}</span>${desc}</span>${note}</button>${input}</div>`;
   }).join('');
-  const foot = owner ? `<div class="foot">${multi ? '<button class="btn primary" data-k="Right">Next →</button>' : ''}<button class="btn" data-k="Escape">Cancel (Esc)</button></div>`
+  // what a pick does: the hint's Enter action, or one of its letter keys ("s to use this session only")
+  const enterAs = ((d.hint || '').match(/Enter to ([^·]+)/i) || [])[1];
+  const keys = owner && d.keys && d.keys.length ? `<div class="amode"><span>When I pick:</span><button class="btn ${!askMode ? 'on' : ''}" data-amode="">${esc((enterAs || 'choose it').trim())}</button>${d.keys.map(k => `<button class="btn ${askMode === k.key ? 'on' : ''}" data-amode="${esc(k.key)}" title="Presses ${esc(k.key)} on your choice">${esc(k.label)}</button>`).join('')}</div>` : '';
+  const adjust = (d.adjust || []).map(a => `<div class="adj"><span>${esc(a)}</span>${owner ? '<button class="btn" data-k="Left" title="←">←</button><button class="btn" data-k="Right" title="→">→</button>' : ''}</div>`).join('');
+  const foot = owner ? `${adjust}<div class="foot">${multi ? '<button class="btn primary" data-k="Right">Next →</button>' : ''}<button class="btn" data-k="Escape">Cancel (Esc)</button></div>`
     : '<div class="wait">View only · someone with chat access has to answer this.</div>';
   return `<div class="ask"><div class="ah"><span>Claude is asking</span><span class="grow"></span><button class="btn" data-term>Terminal</button></div>${tabs}
     ${d.title ? `<div class="atitle">${esc(d.title)}</div>` : ''}${d.lead ? `<div class="q">${esc(d.question)}</div>${body}` : `${body}<div class="q">${esc(d.question)}</div>`}
-    ${d.review && d.review.length ? `<div class="review">${esc(d.review.join('\n'))}</div>` : ''}<div class="opts">${opts}</div>${foot}</div>`;
+    ${d.review && d.review.length ? `<div class="review">${esc(d.review.join('\n'))}</div>` : ''}${keys}<div class="opts">${opts}</div>${foot}</div>`;
 }
 const repeat = (k, n) => Array.from({ length: n }, () => ({ key: k }));
 async function answer(steps) {
@@ -1777,17 +1825,34 @@ async function answer(steps) {
 function pick(n) { // a number key picks it; past 9, walk there with the arrows
   return n <= 9 ? [{ key: String(n) }] : [...repeat('Up', 30), ...repeat('Down', n - 1), { key: 'Enter' }];
 }
+let askMode = '', askModeQ = ''; // a letter key to press on the chosen option instead of Enter, per question
+// walk the highlight from where it is now to option i (menus may wrap around, so never overshoot)
+function walkTo(d, i) {
+  const c = d.options.findIndex(o => o.cursor);
+  if (c < 0) return [...repeat('Up', 30), ...repeat('Down', i)];
+  return i > c ? repeat('Down', i - c) : repeat('Up', c - i);
+}
 $('#live').addEventListener('click', e => {
   if (e.target.closest('[data-term]')) { termOpen = true; termAuto = false; pollScreen(); return; }
   const k = e.target.closest('[data-k]'); if (k && k.closest('.ask')) { answer([{ key: k.dataset.k }]); return; }
   const note = e.target.closest('[data-note]');
   if (note) { e.stopPropagation(); askOpen = 'n' + note.dataset.note; liveState && renderLive(); setTimeout(() => { const i = $(`#live .tin input[data-for="${askOpen}"]`); if (i) i.focus(); }, 0); return; }
   const snd = e.target.closest('[data-send]'); if (snd) { sendTyped(snd.dataset.send); return; }
-  const o = e.target.closest('[data-opt]'); if (!o) return;
-  const n = +o.dataset.opt;
+  const am = e.target.closest('[data-amode]'); if (am) { askMode = am.dataset.amode; askModeQ = liveState && liveState.dialog ? liveState.dialog.question : ''; renderLive(); return; }
+  const o = e.target.closest('[data-oi]'); if (!o) return;
+  const d = liveState && liveState.dialog, oi = +o.dataset.oi, op = d && d.options[oi];
+  if (!op) return;
+  if (op.expand) { answer([...walkTo(d, oi), { key: 'Enter' }]); return; }
+  const n = op.n;
   if (o.dataset.type) { askOpen = 't' + n; renderLive(); setTimeout(() => { const i = $(`#live .tin input[data-for="${askOpen}"]`); if (i) i.focus(); }, 0); return; }
-  answer(pick(n));
+  if (askMode && d.keys && d.keys.some(k => k.key === askMode)) { answer([...walkTo(d, oi), { key: askMode }]); askMode = ''; return; }
+  answer(n <= 9 ? pick(n) : [...walkTo(d, oi), { key: 'Enter' }]);
 });
+function panelType() {
+  const i = $('#live [data-ptype]'); const t = i && i.value; if (!t || !current) return;
+  api('/api/answer', { acct: current.acct, id: current.id, steps: [{ text: t }] }).then(() => { i.value = ''; setTimeout(pollScreen, 250); }).catch(e => toast(e.message));
+}
+$('#live').addEventListener('keydown', e => { if (e.target.matches('[data-ptype]')) { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); panelType(); } } });
 function sendTyped(key) {
   const i = $(`#live .tin input[data-for="${key}"]`); const text = i ? i.value.trim() : '';
   if (!text) { if (i) i.focus(); return; }
@@ -2043,6 +2108,61 @@ $('#movego').onclick = async () => {
   } catch (e) { toast(e.message); btn.disabled = false; renderMove(); }
 };
 
+// ---------------- subagents ----------------
+// An Agent step becomes a card. Open it to watch what that agent is doing: its messages and every tool it runs, read
+// from the agent's own transcript and kept up to date while it works. Agents it starts open the same way.
+let agents = [];
+const agentState = new Map(); // agent id -> { items, size, busy }
+const agentOf = tool => agents.find(a => a.tool === tool);
+const shortModel = m => (String(m || '').match(/(opus|sonnet|haiku|fable)/i) || [])[1] || '';
+function agentCardHTML(it) {
+  const i = it.input || {};
+  return `<details class="agentc" data-agtool="${esc(it.id)}"><summary><span class="agi">✳</span><span class="agn">${esc(i.subagent_type || 'Agent')}</span><span class="what">${esc(i.description || summary(it.name, i) || '')}</span><span class="agb"></span><span class="st wait">…</span></summary>
+    <div class="agbody">${i.prompt ? `<details class="agtask"><summary>The task it was given</summary><pre>${esc(i.prompt)}</pre></details>` : ''}<div class="agwork"></div><div class="out"></div></div></details>`;
+}
+function updateAgents() {
+  for (const el of document.querySelectorAll('[data-agtool]')) {
+    const a = agentOf(el.dataset.agtool), b = el.querySelector(':scope > summary > .agb');
+    if (!b) continue;
+    const txt = a ? [a.finished ? 'done' : 'working…', a.bg ? 'background' : '', shortModel(a.model)].filter(Boolean).join(' · ') : '';
+    if (b.textContent !== txt) { b.textContent = txt; b.classList.toggle('run', !!a && !a.finished); }
+    if (el.open) refreshAgent(el, a);
+  }
+}
+async function refreshAgent(el, a) {
+  const box = el.querySelector(':scope > .agbody > .agwork'); if (!box) return;
+  if (!a) { if (!box.innerHTML) box.innerHTML = '<div class="none">This agent\'s own log isn\'t on this computer (it may have run before Claude Code kept one).</div>'; return; }
+  let st = agentState.get(a.agent); if (!st) { st = { items: [], size: -1, busy: false }; agentState.set(a.agent, st); }
+  if (st.busy || (st.size === a.size && box.dataset.agent === a.agent)) return;
+  st.busy = true; const c = current;
+  try {
+    const r = await fetch(`/api/agent?acct=${c.acct}&id=${c.id}&agent=${encodeURIComponent(a.agent)}&from=${st.items.length}`);
+    const j = await r.json(); if (current !== c) return;
+    if (!r.ok) { box.innerHTML = `<div class="none">${esc(j.error || 'Could not load it')}</div>`; return; }
+    st.items.push(...j.items); st.size = a.size;
+    const open = new Set([...box.querySelectorAll('details[open][data-sk], details[open][data-agtool]')].map(x => x.dataset.sk || x.dataset.agtool));
+    box.innerHTML = agentItemsHTML(st.items); box.dataset.agent = a.agent;
+    box.querySelectorAll('details[data-sk], details[data-agtool]').forEach(x => { if (open.has(x.dataset.sk || x.dataset.agtool)) x.open = true; });
+    enhance(box); updateAgents();
+  } catch {} finally { st.busy = false; }
+}
+function agentItemsHTML(items) {
+  const res = {}; for (const it of items) if (it.k === 'result') res[it.id] = it;
+  let html = '', first = true;
+  for (const it of items) {
+    if (it.k === 'user') { if (first) { first = false; continue; } html += `<div class="agmsg">${userHTML(it)}</div>`; continue; } // the first one is the task, shown above
+    first = false;
+    if (it.k === 'asst') html += `<div class="agtext">${md(it.text)}</div>`;
+    else if (it.k === 'tool') {
+      const r = res[it.id];
+      if (it.name === 'Agent' || it.name === 'Task') { html += `<div class="agnest">${agentCardHTML(it).replace('<span class="st wait">…</span>', `<span class="st ${r ? (r.err ? 'err' : 'ok') : 'wait'}">${r ? (r.err ? '✗' : '✓') : '…'}</span>`).replace('<div class="out"></div>', r ? `<div class="out"><div class="lbl">Result</div><pre>${esc(r.text || '(empty)')}</pre></div>` : '<div class="out"></div>')}</div>`; continue; }
+      html += `<details class="step" data-sk="${esc(it.id)}"><summary><span class="name">${esc(prettyName(it.name))}</span><span class="what">${esc(summary(it.name, it.input))}</span><span class="st ${r ? (r.err ? 'err' : 'ok') : 'wait'}">${r ? (r.err ? '✗' : '✓') : '…'}</span></summary><div class="detail">${inputHTML(it.name, it.input)}${r ? `<div class="out"><div class="lbl">${r.err ? 'Error' : 'Result'}</div><pre class="${r.err ? 'errout' : ''}">${esc(r.text || '(empty)')}</pre></div>` : ''}</div></details>`;
+    }
+  }
+  return html || '<div class="none">Nothing yet. It will show up here as the agent works.</div>';
+}
+document.addEventListener('toggle', e => { const el = e.target; if (el.matches && el.matches('[data-agtool]') && el.open) refreshAgent(el, agentOf(el.dataset.agtool)); }, true);
+
 // ---------------- pinned messages ----------------
 // Pin a prompt or a reply and it shows in the panel on the right; click it there to jump back. Pins are kept per
 // person on the server (data/pins), so they follow you to other devices and guests have their own.
@@ -2062,12 +2182,12 @@ function pinLabel(it) {
   return t.replace(/\s+/g, ' ').trim().slice(0, 140) || 'Reply';
 }
 function pinTag(d, it) {
-  d.dataset.pk = pinKey(it); d.dataset.pl = pinLabel(it); if (pinSys(it)) d.dataset.sys = '1';
+  d.dataset.pin = pinKey(it); d.dataset.pl = pinLabel(it); if (pinSys(it)) d.dataset.sys = '1';
   const b = document.createElement('button'); b.className = 'pinb'; b.innerHTML = PIN_SVG; b.title = 'Pin this so you can jump back to it';
   d.insertBefore(b, d.firstChild);
-  if (pins.some(p => p.key === d.dataset.pk)) { d.classList.add('pinned'); b.title = 'Unpin'; }
+  if (pins.some(p => p.key === d.dataset.pin)) { d.classList.add('pinned'); b.title = 'Unpin'; }
 }
-const pinEl = key => $('#chat').querySelector(`.msg[data-pk="${CSS.escape(key)}"]`);
+const pinEl = key => $('#chat').querySelector(`.msg[data-pin="${CSS.escape(key)}"]`);
 async function loadPins() {
   const c = current; pins = []; pinsFor = c ? c.id : ''; pinsChanged();
   if (!c) return;
@@ -2087,8 +2207,8 @@ function togglePin(key) {
 }
 function pinsChanged() {
   document.body.classList.toggle('inchat', !!current);
-  for (const el of $('#chat').querySelectorAll('.msg[data-pk]')) {
-    const on = pins.some(p => p.key === el.dataset.pk); el.classList.toggle('pinned', on);
+  for (const el of $('#chat').querySelectorAll('.msg[data-pin]')) {
+    const on = pins.some(p => p.key === el.dataset.pin); el.classList.toggle('pinned', on);
     const b = el.querySelector(':scope > .pinb'); if (b) b.title = on ? 'Unpin' : 'Pin this so you can jump back to it';
   }
   const btn = $('#pinbtn'); btn.textContent = pins.length ? `📌 ${pins.length}` : '📌'; btn.classList.toggle('on', pinsOpen);
@@ -2097,21 +2217,21 @@ function pinsChanged() {
 }
 // pins in the order they appear in the chat; ones whose message is gone sink to the bottom
 function renderPinPanel() {
-  const order = new Map([...$('#chat').querySelectorAll('.msg[data-pk]')].map((el, i) => [el.dataset.pk, i]));
+  const order = new Map([...$('#chat').querySelectorAll('.msg[data-pin]')].map((el, i) => [el.dataset.pin, i]));
   const list = [...pins].sort((a, b) => (order.has(a.key) ? order.get(a.key) : 1e9) - (order.has(b.key) ? order.get(b.key) : 1e9));
   const row = (key, k, label, opts = {}) => `<div class="pi${opts.gone ? ' gone' : ''}" data-go="${esc(key)}" title="${esc(label)}${opts.gone ? ' (not in this chat any more)' : ''}"><span class="pk">${k === 'user' ? '›' : '✳'}</span><span class="pl">${esc(label)}</span>${opts.pinned != null ? `<button class="pa${opts.pinned ? ' on' : ''}" data-pt="${esc(key)}" title="${opts.pinned ? 'Unpin' : 'Pin'}">📌</button>` : `<button class="pa" data-pr="${esc(key)}" title="Rename">✎</button><button class="pa" data-pt="${esc(key)}" title="Unpin">✕</button>`}</div>`;
   $('#pinlist').innerHTML = list.length ? list.map(p => row(p.key, p.k, p.name || p.label, { gone: !order.has(p.key) })).join('')
     : '<div class="none">Nothing pinned yet. Hover a prompt or a reply and click the pin to keep it here.</div>';
-  const mine = [...$('#chat').querySelectorAll('.msg.user[data-pk]:not([data-sys])')];
+  const mine = [...$('#chat').querySelectorAll('.msg.user[data-pin]:not([data-sys])')];
   $('#pinall').querySelector('summary').textContent = `All your messages (${mine.length})`;
-  if ($('#pinall').open) $('#pinalllist').innerHTML = mine.map(el => row(el.dataset.pk, 'user', el.dataset.pl, { pinned: pins.some(p => p.key === el.dataset.pk) })).join('');
+  if ($('#pinall').open) $('#pinalllist').innerHTML = mine.map(el => row(el.dataset.pin, 'user', el.dataset.pl, { pinned: pins.some(p => p.key === el.dataset.pin) })).join('');
   markCurrentPin();
 }
 // highlight the entry for the part of the chat you're reading, like Notion's outline
 function markCurrentPin() {
   if ($('#pinpanel').hidden) return;
   const top = scroller.getBoundingClientRect().top + 60; let cur = null;
-  for (const el of $('#chat').querySelectorAll('.msg.pinned, .msg.user[data-pk]:not([data-sys])')) { if (el.getBoundingClientRect().top <= top) cur = el.dataset.pk; else break; }
+  for (const el of $('#chat').querySelectorAll('.msg.pinned, .msg.user[data-pin]:not([data-sys])')) { if (el.getBoundingClientRect().top <= top) cur = el.dataset.pin; else break; }
   for (const x of $('#pinpanel').querySelectorAll('.pi')) x.classList.toggle('cur', x.dataset.go === cur);
 }
 let pinScrollT = 0;
@@ -2122,7 +2242,7 @@ function goPin(key) {
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
   if (innerWidth <= 760) { pinsOpen = false; pinsChanged(); }
 }
-$('#chat').addEventListener('click', e => { const b = e.target.closest('.pinb'); if (b) { e.stopPropagation(); togglePin(b.closest('.msg').dataset.pk); } });
+$('#chat').addEventListener('click', e => { const b = e.target.closest('.pinb'); if (b) { e.stopPropagation(); togglePin(b.closest('.msg').dataset.pin); } });
 $('#pinpanel').addEventListener('click', e => {
   const t = e.target.closest('[data-pt]'); if (t) { e.stopPropagation(); togglePin(t.dataset.pt); return; }
   const r = e.target.closest('[data-pr]');
