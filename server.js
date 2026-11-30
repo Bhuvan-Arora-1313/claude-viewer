@@ -145,6 +145,11 @@ function ingest(c, j) {
     if (s.includes('<local-command-stdout>')) { const out = noAnsi(tag(s, 'local-command-stdout')); if (out && !/forked /.test(out)) push(c, { k: 'cmdout', text: cut(out), ts: j.timestamp }); }
     return;
   }
+  // Claude Code picking a chat back up by itself once a usage limit resets ("Usage limit reset · Continuing automatically")
+  if (j.type === 'system' && j.subtype === 'informational' && typeof j.content === 'string' && /continuing automatically|limit reset/i.test(j.content) && !j.isSidechain) {
+    if (j.uuid) { if (c.seen.has(j.uuid)) return; c.seen.add(j.uuid); }
+    return push(c, { k: 'note', text: j.content.slice(0, 200), ts: j.timestamp });
+  }
   if (j.type !== 'user' && j.type !== 'assistant') return;
   if (j.isSidechain && !c.side) return; // a subagent's own file (c.side) is all sidechain
   { const t = Date.parse(j.timestamp || ''); if (t && !(t <= (m.lastTs || 0))) m.lastTs = t; } // last real message, not housekeeping writes

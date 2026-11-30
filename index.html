@@ -243,6 +243,7 @@ body.drop #main::after { content: "Drop files to attach"; position: fixed; inset
 .ask .amode .btn { font-size: 12px; padding: 1px 9px; border-radius: 99px; } .ask .amode .btn.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .ask .adj { display: flex; gap: 6px; align-items: center; margin-top: 8px; font-size: 13px; } .ask .adj span { margin-right: auto; } .ask .adj .btn { padding: 1px 10px; font: 12px var(--mono); }
 .ask .opt.more .ol { font-weight: 500; color: var(--muted); }
+.msg.note { text-align: center; font-size: 12.5px; color: var(--accent); margin: 14px 0; } .msg.note .time { display: inline; margin-left: 8px; }
 .msg.agent { margin: 10px 0; }
 .agentc { border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--card) 70%, transparent); }
 .agentc > summary { display: flex; align-items: center; gap: 8px; padding: 7px 10px; cursor: pointer; font-size: 13px; list-style: none; }
@@ -1416,6 +1417,7 @@ function render(it) {
     case 'user': { const ps = [...$('#pending').children], p = ps.find(x => x.dataset.text && it.text && x.dataset.text.trim() === it.text.trim()) || ps.find(x => !x.classList.contains('lost')); if (p) p.remove(); }
       pinTag(addBlock(`<div><div class="bubble">${userHTML(it)}</div><div class="time">${it.midturn ? '<span title="Claude took this in while it was already working, so it may not have replied to it directly">sent while Claude was working · </span>' : ''}${clock(it.ts)}</div></div>`, 'user'), it); break;
     case 'asst': { const d = addBlock(md(it.text), 'asst'); enhance(d); pinTag(d, it); break; }
+    case 'note': addBlock(`<span>↻ ${esc(it.text)}</span><span class="time">${clock(it.ts)}</span>`, 'note'); break;
     case 'cmd': { const p = [...$('#pending').children].find(x => (x.dataset.text || '').trim().split(/\s/)[0] === it.text.split(/\s/)[0]); if (p) p.remove(); addBlock(`<span>${esc(it.text)}</span>`, 'cmd'); break; }
     case 'btw': { const d = addBlock(btwHTML(it.q, it.a, clock(it.ts)), 'btwb'); enhance(d); break; }
     case 'cmdout': addBlock(`<pre>${esc(it.text)}</pre>`, 'shell'); break;
