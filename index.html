@@ -272,6 +272,22 @@ body.drop #main::after { content: "Drop files to attach"; position: fixed; inset
 /* share dialog */
 #movedlg { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 16px; }
 #movedlg[hidden] { display: none; }
+#peopledlg { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 16px; }
+#peopledlg[hidden] { display: none; }
+#peopledlg .dlg { width: min(640px, 100%); }
+#peopledlg .frow input { flex: 1; min-width: 150px; width: auto; }
+.person { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; background: color-mix(in srgb, var(--card) 70%, transparent); }
+.person > summary { cursor: pointer; padding: 9px 12px; font-size: 14px; list-style: none; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.person > summary::before { content: '▸'; color: var(--faint); font-size: 11px; } .person[open] > summary::before { content: '▾'; }
+.person .what { color: var(--muted); font-size: 12px; } .person .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; }
+.pbody { padding: 0 12px 12px; } .pbody .frow { margin-top: 4px; }
+.pbody .frow input { font: inherit; font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; outline: none; }
+.pbody .btn { font-size: 12.5px; } .pbody .rm { color: var(--err); }
+.pbody .chk { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 10px 0 4px; cursor: pointer; }
+.pbody .psearch { width: 100%; margin: 10px 0 4px; font: inherit; font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; outline: none; }
+.pchats { max-height: 300px; overflow: auto; }
+.pchats .shr select.on { border-color: var(--accent); color: var(--accent); }
+.hh .whose { display: flex; gap: 6px; }
 .accts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 4px 0 6px; }
 .accts button { display: flex; align-items: center; gap: 8px; justify-content: center; padding: 12px; border: 1px solid var(--line); background: var(--card); border-radius: 10px; cursor: pointer; font-weight: 600; }
 .accts button.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
@@ -486,6 +502,7 @@ body.dk #hits i { mix-blend-mode: screen; }
     <div class="grow"><div class="t" id="ttl">Pick a session</div><div class="sub" id="sub">Your terminal Claude Code sessions, across all accounts</div></div>
     <button class="btn" id="termbtn" style="display:none" title="Show the live terminal screen">Terminal</button>
     <button class="btn owner-only" id="movebtn" style="display:none" title="Move this chat to another Claude account">Move</button>
+    <button class="btn owner-only" id="peoplebtn" title="People: who can sign in, their passwords, and which chats each one sees">People</button>
     <button class="btn owner-only" id="sharebtn" style="display:none" title="Share this chat with someone on Tailscale">Share</button>
     <button class="btn owner-only" id="resume" style="display:none" title="Copy the command to resume this chat in a terminal">Copy resume</button>
   </div>
@@ -591,6 +608,22 @@ body.dk #hits i { mix-blend-mode: screen; }
     <details id="shalld"><summary>All shares</summary><div id="shall"></div></details>
   </div>
 </div>
+<div id="peopledlg" hidden>
+  <div class="dlg" role="dialog" aria-label="People">
+    <div class="dh"><b>People</b><span class="dsub">who can sign in, and what each one sees</span><button class="btn" id="peopleclose" title="Close">✕</button></div>
+    <div class="frm">
+      <div class="frow" style="margin-top:0">
+        <input id="pnuser" placeholder="New username, e.g. sam" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <input id="pnpass" placeholder="Password (leave empty for a strong one)" autocomplete="new-password" autocapitalize="off" spellcheck="false">
+        <button class="btn primary" id="pnadd">Create</button>
+      </div>
+      <div class="newpw" id="pnnew" hidden></div>
+    </div>
+    <div class="lbl">People</div>
+    <div id="plist"></div>
+    <div class="hint" id="ppub"></div>
+  </div>
+</div>
 <div id="signin" hidden>
   <form class="dlg frm" id="signinf" autocomplete="on">
     <h2><span class="logo">✳</span>Claude Viewer</h2>
@@ -626,7 +659,19 @@ function showSignin() {
   document.getElementById('signin').hidden = false;
   setTimeout(() => document.getElementById('siu').focus(), 50);
 }
-const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) {
+  if (k === 'appearance' && v && !apQuiet) { v.at = Date.now(); syncAp(); } // your look follows your login to other devices
+  try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+let apQuiet = false, apSyncT = null, apReady = false;
+function syncAp() { if (!apReady) return; clearTimeout(apSyncT); apSyncT = setTimeout(() => api('/api/prefs', { appearance: ap }).catch(() => {}), 800); }
+async function loadPrefs() {
+  try {
+    const p = await (await fetch('/api/prefs')).json(), sv = p.appearance;
+    apReady = true;
+    if (sv && (sv.at || 0) > (ap.at || 0)) { ap = { ...AP_DEFAULT, ...sv }; apQuiet = true; try { saveAp(); } finally { apQuiet = false; } }
+    else if (!sv || (ap.at || 0) > (sv.at || 0)) syncAp();
+  } catch {}
+}
 
 marked.setOptions({ gfm: true, breaks: false });
 const md = s => DOMPurify.sanitize(marked.parse(s || ''));
@@ -1662,12 +1707,12 @@ function renderShare() {
     <button class="btn rm" data-pw="delete" data-u="${esc(x.username)}" title="Delete the username and everything shared with it">Delete</button></div>`).join('') : '<div class="none">No usernames yet. Type one in the box above and press Share.</div>';
   $('#shwarn').hidden = $('#shmode').value !== 'chat';
 }
-function showNewPw(c, again) {
-  const msg = `Claude Viewer\n${c.url ? c.url + (current ? `#${current.acct}/${current.id}` : '#home') : '(the public link is off)'}\nUsername: ${c.username}\nPassword: ${c.password}`;
-  const el = $('#shnew'); el.hidden = false;
-  el.innerHTML = `<b>${again ? 'New password' : 'New login'} for ${esc(c.username)}</b>. Send them this; the password isn't shown again.<pre>${esc(msg)}</pre><div class="frow"><button class="btn primary" id="shnewcopy">Copy</button><button class="btn" id="shnewx">Done</button></div>`;
-  $('#shnewcopy').onclick = () => copy(msg, 'Copied. Send it to them privately');
-  $('#shnewx').onclick = () => { el.hidden = true; el.innerHTML = ''; };
+function showNewPw(c, again, target = '#shnew', hash = current ? `#${current.acct}/${current.id}` : '') {
+  const msg = `Claude Viewer\n${c.url ? c.url + hash : '(the public link is off)'}\nUsername: ${c.username}\nPassword: ${c.password}`;
+  const el = $(target); el.hidden = false;
+  el.innerHTML = `<b>${again ? 'New password' : 'New login'} for ${esc(c.username)}</b>. Send them this; the password isn't shown again.<pre>${esc(msg)}</pre><div class="frow"><button class="btn primary" data-npcopy>Copy</button><button class="btn" data-npx>Done</button></div>`;
+  el.querySelector('[data-npcopy]').onclick = () => copy(msg, 'Copied. Send it to them privately');
+  el.querySelector('[data-npx]').onclick = () => { el.hidden = true; el.innerHTML = ''; };
 }
 $('#sharebtn').onclick = async () => { await loadShares(); $('#shnew').hidden = true; $('#shnew').innerHTML = ''; renderShare(); $('#sharedlg').hidden = false; setTimeout(() => $('#shlogin').focus(), 50); };
 $('#shareclose').onclick = () => { $('#sharedlg').hidden = true; };
@@ -1706,6 +1751,105 @@ $('#sharedlg').addEventListener('click', async e => {
 $('#sharedlg').addEventListener('click', async e => {
   const id = e.target.dataset.rm; if (!id) return;
   try { await api('/api/unshare', { shareId: id }); toast('Access removed'); await loadShares(); renderShare(); refreshList(); } catch (err) { toast(err.message); }
+});
+
+// ---------------- People (owner): usernames, passwords, and which chats each one sees ----------------
+const pOpen = new Set(), pFind = {};
+function peopleList() {
+  const m = new Map();
+  for (const x of shareData.logins || []) m.set(x.username, { login: x.username, pw: true, last: x.last, devices: x.devices });
+  for (const sh of shareData.shares) if (!m.has(sh.login)) { const p = (shareData.people || []).find(y => y.login === sh.login); m.set(sh.login, { login: sh.login, pw: false, last: p ? p.last : 0 }); }
+  return [...m.values()].sort((a, b) => (b.last || 0) - (a.last || 0) || a.login.localeCompare(b.login));
+}
+const shareOf = (login, kind, a, b) => shareData.shares.find(sh => sh.login === login && sh.kind === kind && (kind === 'home' || (kind === 'tmux' ? sh.tmux === a : sh.acct === a && sh.sid === b)));
+const modeSel = (cur, attrs) => `<select ${attrs} class="${cur ? 'on' : ''}"><option value="">No access</option><option value="view" ${cur === 'view' ? 'selected' : ''}>Can view</option><option value="chat" ${cur === 'chat' ? 'selected' : ''}>Can chat</option></select>`;
+function personChats(login) {
+  const f = (pFind[login] || '').toLowerCase();
+  const tm = shareData.shares.filter(sh => sh.login === login && sh.kind === 'tmux');
+  let rows = tm.map(sh => `<div class="shr"><span class="who">All of tmux “${esc(sh.tmux)}” <span class="what">· incl. future chats there</span></span>${modeSel(sh.mode, `data-pt="${esc(sh.tmux)}"`)}</div>`);
+  const list = sessions.map(x => ({ x, sh: shareOf(login, 'chat', x.acct, x.id) }))
+    .filter(({ x, sh }) => !f ? true : (x.title || '').toLowerCase().includes(f) || (x.tmux || '').toLowerCase().includes(f))
+    .sort((a, b) => (b.sh ? 1 : 0) - (a.sh ? 1 : 0));
+  const shown = f ? list.slice(0, 80) : list.filter(y => y.sh).concat(list.filter(y => !y.sh).slice(0, 25));
+  rows = rows.concat(shown.map(({ x, sh }) => `<div class="shr"><span class="who"><span class="acct ${x.acct}">${x.acct}</span> ${esc(x.title || 'Untitled')} <span class="what">${x.live ? '· running' : ''}${x.tmux ? ' · ' + esc(x.tmux) : ''}</span></span>${modeSel(sh && sh.mode, `data-pc="${x.acct}/${x.id}"`)}</div>`));
+  const more = !f && list.filter(y => !y.sh).length > 25 ? '<div class="hint">Showing your latest chats. Search to find older ones.</div>' : '';
+  return (rows.join('') || '<div class="none">No chats match.</div>') + more;
+}
+function renderPeople() {
+  const ppl = peopleList();
+  $('#plist').innerHTML = ppl.length ? ppl.map(p => {
+    const n = shareData.shares.filter(sh => sh.login === p.login && sh.kind !== 'home').length, dash = !!shareOf(p.login, 'home');
+    const seen = p.last ? 'last seen ' + (ago(p.last) === 'now' ? 'just now' : ago(p.last) + ' ago') : p.pw ? 'never signed in' : '';
+    return `<details class="person" data-login="${esc(p.login)}" ${pOpen.has(p.login) ? 'open' : ''}><summary><b>${esc(p.login)}</b><span class="tag">${p.pw ? 'password' : 'Tailscale'}</span><span class="what">${n} chat${n === 1 ? '' : 's'}${dash ? ' · your Home stats' : ''}${seen ? ' · ' + seen : ''}</span></summary><div class="pbody">
+      ${p.pw ? `<div class="frow"><input data-newpw placeholder="New password (8+ characters)" autocomplete="new-password" autocapitalize="off" spellcheck="false"><button class="btn" data-pa="setpw">Set password</button><button class="btn" data-pa="reset" title="Make a strong random one">Make one</button></div>
+      <div class="frow">${p.devices ? `<button class="btn" data-pa="signout">Sign out everywhere (${p.devices})</button>` : ''}<button class="btn" data-pa="home">See their Home</button><button class="btn rm" data-pa="delete">Delete</button></div>` : `<div class="frow"><button class="btn" data-pa="home">See their Home</button><button class="btn rm" data-pa="removeall">Remove all access</button></div>`}
+      <label class="chk"><input type="checkbox" data-pdash ${dash ? 'checked' : ''}> Can also see your own Home stats (read only)</label>
+      <input class="psearch" data-pfind placeholder="Find a chat to share…" value="${esc(pFind[p.login] || '')}">
+      <div class="pchats">${personChats(p.login)}</div></div></details>`;
+  }).join('') : '<div class="none">Nobody yet. Create a username above.</div>';
+  const pub = shareData.publicUrl;
+  $('#ppub').textContent = pub ? `They sign in at ${pub} and can change their own colours and fonts with Aa.` : 'The public link is off, so usernames cannot sign in yet. See "Public link" in the README.';
+}
+async function reloadPeople() { await Promise.all([loadShares(), refreshList()]); renderPeople(); }
+$('#peoplebtn').onclick = async () => { $('#pnnew').hidden = true; $('#pnnew').innerHTML = ''; await reloadPeople(); $('#peopledlg').hidden = false; setTimeout(() => $('#pnuser').focus(), 50); };
+$('#peopleclose').onclick = () => { $('#peopledlg').hidden = true; };
+$('#peopledlg').addEventListener('click', e => { if (e.target.id === 'peopledlg') $('#peopledlg').hidden = true; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#peopledlg').hidden) $('#peopledlg').hidden = true; });
+$('#plist').addEventListener('toggle', e => { const d = e.target.closest('.person'); if (d) d.open ? pOpen.add(d.dataset.login) : pOpen.delete(d.dataset.login); }, true);
+async function createPerson() {
+  const username = $('#pnuser').value.trim().toLowerCase(), password = $('#pnpass').value;
+  if (!username) { $('#pnuser').focus(); return; }
+  try {
+    const r = await api('/api/pwuser', { action: 'create', username, password });
+    $('#pnuser').value = ''; $('#pnpass').value = ''; pOpen.add(r.username);
+    showNewPw(r, false, '#pnnew', '');
+    await reloadPeople(); toast(`Created ${r.username}. Now pick the chats they can see.`);
+  } catch (err) { toast(err.message); }
+}
+$('#pnadd').onclick = createPerson;
+for (const id of ['#pnuser', '#pnpass']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); createPerson(); } });
+let pFindT = null;
+$('#plist').addEventListener('input', e => {
+  if (!e.target.matches('[data-pfind]')) return;
+  const box = e.target.closest('.person'), login = box.dataset.login; pFind[login] = e.target.value;
+  clearTimeout(pFindT); pFindT = setTimeout(() => { box.querySelector('.pchats').innerHTML = personChats(login); }, 120);
+});
+$('#plist').addEventListener('change', async e => {
+  const box = e.target.closest('.person'); if (!box) return;
+  const login = box.dataset.login, t = e.target;
+  try {
+    if (t.matches('[data-pdash]')) {
+      const sh = shareOf(login, 'home');
+      if (t.checked) await api('/api/share', { kind: 'home', login, mode: 'view', title: 'Home dashboard' }); else if (sh) await api('/api/unshare', { shareId: sh.id });
+    } else if (t.matches('[data-pc]') || t.matches('[data-pt]')) {
+      const tmux = t.dataset.pt, [acct, id] = (t.dataset.pc || '/').split('/');
+      const sh = tmux ? shareOf(login, 'tmux', tmux) : shareOf(login, 'chat', acct, id);
+      const s0 = sessions.find(x => x.acct === acct && x.id === id);
+      if (!t.value) { if (sh) await api('/api/unshare', { shareId: sh.id }); }
+      else await api('/api/share', tmux ? { kind: 'tmux', tmux, login, mode: t.value, title: sh && sh.title } : { kind: 'chat', acct, id, login, mode: t.value, title: (s0 && s0.title) || '' });
+    } else return;
+    toast('Saved'); await reloadPeople();
+  } catch (err) { toast(err.message); }
+});
+$('#plist').addEventListener('click', async e => {
+  const b = e.target.closest('[data-pa]'); if (!b) return;
+  const box = b.closest('.person'), login = box.dataset.login, act = b.dataset.pa;
+  if (act === 'home') { $('#peopledlg').hidden = true; homeAs = login; if (location.hash && location.hash !== '#home') location.hash = '#home'; else showHome(); return; }
+  if ((act === 'delete' || act === 'removeall') && b.dataset.sure !== '1') { b.dataset.sure = '1'; const t0 = b.textContent; b.textContent = 'Sure?'; setTimeout(() => { b.textContent = t0; b.dataset.sure = ''; }, 3000); return; }
+  try {
+    if (act === 'removeall') { for (const sh of shareData.shares.filter(x => x.login === login)) await api('/api/unshare', { shareId: sh.id }); toast(`Removed ${login}'s access`); }
+    else if (act === 'setpw') {
+      const pw = box.querySelector('[data-newpw]').value;
+      const r = await api('/api/pwuser', { action: 'setpw', username: login, password: pw });
+      showNewPw(r, true, '#pnnew', ''); $('#pnnew').scrollIntoView({ block: 'nearest' });
+    } else {
+      const r = await api('/api/pwuser', { action: act, username: login });
+      if (act === 'reset') { showNewPw(r, true, '#pnnew', ''); $('#pnnew').scrollIntoView({ block: 'nearest' }); }
+      else toast(act === 'delete' ? `Deleted ${login}` : `Signed ${login} out everywhere`);
+      if (act === 'delete') pOpen.delete(login);
+    }
+    await reloadPeople(); refreshList();
+  } catch (err) { toast(err.message); }
 });
 
 // ---------------- move to another account (owner) ----------------
@@ -1780,6 +1924,7 @@ function route() {
 
 // ---------------- Home: a resting page with your stats (nothing here can type into a chat) ----------------
 let homeRange = LS.get('homeRange', '30'), homeTimer = null;
+let homeAs = '', homeWho = LS.get('homeWho', 'mine'); // owner: whose Home you're looking at; guest: 'mine' or the owner's dashboard
 const fmtH = ms => { const h = ms / 36e5; return h >= 100 ? Math.round(h).toLocaleString() + ' h' : h >= 10 ? h.toFixed(0) + ' h' : h >= 1 ? h.toFixed(1) + ' h' : Math.round(ms / 6e4) + ' min'; };
 const fmtN = n => n >= 1e9 ? (n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(0) + 'k' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
 const dkey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -1788,7 +1933,7 @@ function showHome() {
   token++; current = null; total = 0;
   document.body.classList.add('athome');
   $('#composer').hidden = true; $('#term').hidden = true; $('#pending').innerHTML = ''; liveState = null; renderLive();
-  $('#ttl').textContent = 'Home'; $('#sub').textContent = 'Your Claude Code, across every account';
+  $('#ttl').textContent = 'Home'; $('#sub').textContent = me.owner ? 'Your Claude Code, across every account' : `Signed in as ${me.login}`;
   ['#termbtn', '#resume', '#sharebtn', '#movebtn'].forEach(x => $(x).style.display = 'none');
   if (me.owner) { $('#sharebtn').style.display = ''; $('#sharebtn').title = 'Let someone on Tailscale see this dashboard'; }
   document.title = 'Home · Claude Viewer';
@@ -1798,18 +1943,19 @@ function showHome() {
   clearInterval(homeTimer); homeTimer = setInterval(() => { if (!current) loadHome(true); }, 60000);
 }
 async function loadHome(quiet) {
-  if (!me.owner && !me.dash) { $('#chat').innerHTML = `<div class="empty"><b>Shared with you</b>Pick a chat on the left.</div>`; return; }
   if (!quiet && !$('#chat .tiles')) $('#chat').innerHTML = '<div class="empty">Loading your stats…</div>';
   const my = token;
+  const mine = !me.owner && !(me.dash && homeWho === 'owner'), q = me.owner ? (homeAs ? '&login=' + encodeURIComponent(homeAs) : '') : mine ? '&mine=1' : '';
+  const ctx = { mine: mine || !!homeAs, who: homeAs };
   try {
-    const [d, all, u] = await Promise.all([fetch('/api/stats?range=' + homeRange).then(r => r.json()), fetch('/api/stats?range=all').then(r => r.json()), fetch('/api/usage').then(r => r.json()).catch(() => ({}))]);
+    const [d, all, u] = await Promise.all([fetch('/api/stats?range=' + homeRange + q).then(r => r.json()), fetch('/api/stats?range=all' + q).then(r => r.json()), ctx.mine ? {} : fetch('/api/usage').then(r => r.json()).catch(() => ({}))]);
     if (my !== token || current) return;
     if (!d.ready || !all.ready) {
       const p = (d.progress || all.progress || {}), pct = p.total ? Math.round(p.done / p.total * 100) : 0;
       $('#chat').innerHTML = `<div class="empty"><b>Reading your chat history…</b>${fmtN(p.done || 0)}B of ${fmtN(p.total || 0)}B<div class="loadbar"><i style="width:${pct}%"></i></div>First time only. After this it reads just what's new.</div>`;
       setTimeout(() => { if (!current) loadHome(true); }, 1500); return;
     }
-    renderHome(d, all, u.usage || {}); computeMood();
+    renderHome(d, all, u.usage || {}, ctx); computeMood();
   } catch (e) { if (!quiet) $('#chat').innerHTML = `<div class="empty"><b>Could not load stats</b>${esc(e.message)}</div>`; }
 }
 function greeting() { const h = new Date().getHours(); return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
@@ -1819,7 +1965,7 @@ function barChart(keys, val, tip, fmt) {
   const lines = []; for (let v = nice; v < max; v += nice) lines.push(`<div class="gl" style="bottom:${v / max * 100}%"><span>${fmt(v)}</span></div>`);
   return `<div class="bars">${lines.join('')}${keys.map(k => { const v = val(k); return `<div class="b ${v ? '' : 'zero'}" data-tip="${esc(tip(k))}"><i style="height:${v / max * 100}%"></i></div>`; }).join('')}</div>`;
 }
-function renderHome(d, all, usage) {
+function renderHome(d, all, usage, ctx = {}) {
   const T = d.totals, now = new Date();
   const nDays = homeRange === 'all' ? Math.max(1, Math.round((now - new Date(d.firstEver || now)) / 864e5) + 1) : +homeRange;
   const rangeName = { 7: 'last 7 days', 30: 'last 30 days', 90: 'last 90 days', all: 'all time' }[homeRange];
@@ -1871,8 +2017,12 @@ function renderHome(d, all, usage) {
   const cmax = Math.max(1, ...d.topChats.map(c => c.screen));
   const chats = d.topChats.map(c => `<div class="hrow"><span class="nm"><span class="acct ${c.acct}">${c.acct}</span>${c.id ? `<a href="#${c.acct}/${c.id}">${esc(c.title || 'Untitled')}</a>` : esc(c.title || 'Untitled')}</span><span class="hb"><i style="width:${c.screen / cmax * 100}%"></i></span><span class="vv">${fmtH(c.screen)}</span></div>`).join('');
   const bd = d.busiest;
+  const whose = me.owner ? (ctx.who ? `<div class="whose"><button class="chip" data-homeas="">← Back to yours</button></div>` : '')
+    : me.dash ? `<div class="whose"><button class="chip ${ctx.mine ? 'on' : ''}" data-homewho="mine">Mine</button><button class="chip ${ctx.mine ? '' : 'on'}" data-homewho="owner">Everything</button></div>` : '';
+  const title = ctx.who ? `${esc(ctx.who)}'s Home` : greeting();
+  const sub = ctx.who ? `Their messages in chats you shared, and Claude's work on them · ${rangeName}` : ctx.mine ? `Your messages in chats shared with you, and Claude's work on them · ${rangeName}` : `Your Claude Code across all accounts · ${rangeName}`;
   $('#chat').innerHTML = `
-  <div class="hh"><div><h2>${greeting()}</h2><div class="sub2">Your Claude Code across all accounts · ${rangeName}</div><div class="sub2 nowline" id="nowline"></div></div><div class="ranges">${ranges}</div></div>
+  <div class="hh"><div><h2>${title}</h2><div class="sub2">${sub}</div><div class="sub2 nowline" id="nowline"></div></div>${whose}<div class="ranges">${ranges}</div></div>
   <div class="streak"><span class="fire">🔥</span><div><div class="big">${all.streak.current} day${all.streak.current === 1 ? '' : 's'}</div><div class="lab2">streak with Claude · longest ${all.streak.longest}</div></div>
     <div class="side"><div><b>${all.activeDays}</b>days you used Claude</div><div><b>${d.firstEver ? dlabel(dkey(new Date(d.firstEver)), { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}</b>first chat</div>${bd ? `<div><b>${fmtH(bd.screen)}</b>busiest day · ${dlabel(bd.day)}</div>` : ''}</div></div>
   <div class="tiles">
@@ -1896,10 +2046,14 @@ function renderHome(d, all, usage) {
     <div class="card"><h3>Tools Claude used</h3><div class="cs">Most used, ${homeRange === 'all' ? 'all time' : 'in chats active ' + rangeName}</div>${tools}</div>
     <div class="card"><h3>Models</h3><div class="cs">Share of tokens written</div>${models}</div>
   </div>
-  <div class="hnote">Worked out from the chat files of accounts A–D on this Mac, refreshed every minute. Screen time counts stretches with messages less than 10 minutes apart. Lines of code count what Claude wrote with its Write and Edit tools.</div>`;
+  <div class="hnote">${ctx.mine ? 'Counts the messages sent with this login and everything Claude did in reply, until someone else wrote next. ' : ''}Worked out from the chat files on this Mac, refreshed every minute. Screen time counts stretches with messages less than 10 minutes apart. Lines of code count what Claude wrote with its Write and Edit tools.</div>`;
 }
-$('#chat').addEventListener('click', e => { const r = e.target.closest('[data-range]'); if (r) { homeRange = r.dataset.range; LS.set('homeRange', homeRange); loadHome(); } });
-$('#homebtn').onclick = () => { location.hash = 'home'; document.body.classList.remove('nav'); };
+$('#chat').addEventListener('click', e => {
+  const r = e.target.closest('[data-range]'); if (r) { homeRange = r.dataset.range; LS.set('homeRange', homeRange); loadHome(); }
+  const w = e.target.closest('[data-homewho]'); if (w) { homeWho = w.dataset.homewho; LS.set('homeWho', homeWho); $('#chat').innerHTML = ''; loadHome(); }
+  const a = e.target.closest('[data-homeas]'); if (a) { homeAs = a.dataset.homeas; $('#chat').innerHTML = ''; loadHome(); }
+});
+$('#homebtn').onclick = () => { if (homeAs) { homeAs = ''; if (!current) showHome(); } location.hash = 'home'; document.body.classList.remove('nav'); };
 // tooltips for charts
 const tip = $('#tip');
 document.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if (!t || !t.closest('#chat.home')) { tip.hidden = true; return; } tip.textContent = t.dataset.tip; tip.style.whiteSpace = 'pre-line'; tip.hidden = false; });
@@ -1945,7 +2099,7 @@ $('#signinf').addEventListener('submit', async e => {
 });
 fetch('/api/me').then(r => r.json()).then(j => {
   if (j.signin) { showSignin(); return; }
-  me = j; document.body.classList.toggle('guest', !me.owner);
+  me = j; document.body.classList.toggle('guest', !me.owner); loadPrefs();
   if (me.pw) { const b = document.createElement('button'); b.className = 'btn'; b.id = 'signout'; b.textContent = '⏻'; b.title = `Signed in as ${me.login}. Sign out`; b.setAttribute('aria-label', 'Sign out');
     b.onclick = async () => { try { await api('/api/logout', {}); } catch {} location.reload(); }; $('#appbtn').after(b); }
   if (me.home) HOME_RE = new RegExp('^' + me.home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=/|$)');

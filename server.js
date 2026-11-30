@@ -658,11 +658,11 @@ function startStats() {
   statsWorker.on('exit', () => { statsWorker = null; for (const w of statsWait.values()) w({ ready: false, error: 'restarting' }); statsWait.clear(); setTimeout(startStats, 5000); });
 }
 startStats();
-function getStats(range) {
+function getStats(range, login = '') {
   return new Promise(resolve => {
     if (!statsWorker) return resolve({ ready: false, error: 'starting' });
     const id = ++statsReq; statsWait.set(id, resolve);
-    statsWorker.postMessage({ type: 'get', reqId: id, range });
+    statsWorker.postMessage({ type: 'get', reqId: id, range, login });
     setTimeout(() => { if (statsWait.has(id)) { statsWait.delete(id); resolve({ ready: false, error: 'busy' }); } }, 15000);
   });
 }
@@ -788,8 +788,8 @@ function newPassword() { // 3 groups of 5 from 31 easy-to-read characters, about
   return out;
 }
 function endSessions(name) { for (const [k, v] of Object.entries(logins.sessions)) if (v.u === name) delete logins.sessions[k]; }
-async function setPassword(name) {
-  const pw = newPassword(), salt = crypto.randomBytes(16).toString('hex');
+async function setPassword(name, chosen) {
+  const pw = chosen || newPassword(), salt = crypto.randomBytes(16).toString('hex');
   const prev = logins.users[name] || { created: Date.now() };
   logins.users[name] = { ...prev, salt, hash: (await scrypt(pw, salt)).toString('hex') };
   endSessions(name); saveLogins(); fails.delete('u:' + name); // a fresh password also lifts a lockout
@@ -881,12 +881,14 @@ function userCommands(acct, cwd) {
   }
   return out;
 }
+const PREFS = path.join(C.DATA, 'prefs');
+const prefsFile = login => path.join(PREFS, sha(String(login || 'local')) + '.json');
 const canDash = user => user.owner || store.shares.some(sh => sh.kind === 'home' && sh.login === user.login); // the Home stats page
 
-function readBody(req) {
+function readBody(req, max = 300000) {
   return new Promise((resolve, reject) => {
     let b = ''; req.setEncoding('utf8');
-    req.on('data', d => { b += d; if (b.length > 300000) { reject(new Error('too large')); req.destroy(); } });
+    req.on('data', d => { b += d; if (b.length > max) { reject(new Error('too large')); req.destroy(); } });
     req.on('end', () => { try { resolve(JSON.parse(b || '{}')); } catch { reject(new Error('bad json')); } });
   });
 }
@@ -977,7 +979,14 @@ async function handle(req, res, via) {
       return send(res, 200, r);
     }
     if (write) {
-      const body = await readBody(req);
+      const body = await readBody(req, u.pathname === '/api/prefs' ? 4e6 : 3e5);
+      if (u.pathname === '/api/prefs') { // appearance, kept per login so it follows you to any device
+        const ap = body.appearance;
+        if (!ap || typeof ap !== 'object' || Array.isArray(ap)) return send(res, 400, { error: 'bad prefs' });
+        fs.mkdirSync(PREFS, { recursive: true });
+        const f = prefsFile(user.login), t = f + '.tmp'; fs.writeFileSync(t, JSON.stringify({ appearance: ap, at: Date.now() })); fs.renameSync(t, f);
+        return send(res, 200, { ok: true });
+      }
       // sharing (owner only)
       if (u.pathname === '/api/share' || u.pathname === '/api/unshare') {
         if (!user.owner) return send(res, 403, { error: 'Only the owner can share.' });
@@ -1012,12 +1021,27 @@ async function handle(req, res, via) {
       if (u.pathname === '/api/pwuser') { // owner: new password, or delete a password login with all its shares
         if (!user.owner) return send(res, 403, { error: 'owner only' });
         const name = String(body.username || '').toLowerCase();
+        if (body.action === 'create') {
+          if (!USERNAME.test(name)) return send(res, 400, { error: 'Usernames are 2 to 32 lowercase letters, digits, dots, dashes or underscores.' });
+          if (logins.users[name]) return send(res, 409, { error: `${name} already exists` });
+          const chosen = String(body.password || '');
+          if (chosen && (chosen.length < 8 || chosen.length > 200)) return send(res, 400, { error: 'Passwords need at least 8 characters. Leave it empty to get a strong one made for you.' });
+          console.log(new Date().toISOString().slice(11, 19), `created password login ${name}`);
+          return send(res, 200, { ok: true, username: name, password: await setPassword(name, chosen), url: publicUrl() });
+        }
         if (!logins.users[name]) return send(res, 404, { error: 'No such login' });
+        if (body.action === 'setpw') {
+          const chosen = String(body.password || '');
+          if (chosen.length < 8 || chosen.length > 200) return send(res, 400, { error: 'Passwords need at least 8 characters.' });
+          await setPassword(name, chosen);
+          return send(res, 200, { ok: true, username: name, password: chosen, url: publicUrl() });
+        }
         if (body.action === 'reset') return send(res, 200, { ok: true, username: name, password: await setPassword(name), url: publicUrl() });
         if (body.action === 'signout') { endSessions(name); saveLogins(); return send(res, 200, { ok: true }); }
         if (body.action === 'delete') {
           delete logins.users[name]; endSessions(name); saveLogins();
           store.shares = store.shares.filter(sh => sh.login !== name); delete store.people[name]; saveStore();
+          try { fs.unlinkSync(prefsFile(name)); } catch { }
           return send(res, 200, { ok: true });
         }
         return send(res, 400, { error: 'bad action' });
@@ -1099,8 +1123,16 @@ async function handle(req, res, via) {
       return send(res, 404, { error: 'not found' });
     }
     if (u.pathname === '/api/stats') {
-      if (!canDash(user)) return send(res, 403, { error: 'owner only' });
       const range = ['7', '30', '90', 'all'].includes(u.searchParams.get('range')) ? u.searchParams.get('range') : '30';
+      // ?mine=1: just your own messages and the work Claude did on them (everyone has this Home)
+      // ?login=x: the owner looking at someone's Home
+      const of = user.owner ? String(u.searchParams.get('login') || '').toLowerCase().slice(0, 200) : u.searchParams.get('mine') ? user.login : null;
+      if (of != null && of !== '') {
+        const st = await getStats(range, of);
+        if (user.owner || !st.ready) return send(res, 200, st);
+        return send(res, 200, { ...st, projects: (st.projects || []).map(p => ({ ...p, project: base(p.project) })), topChats: (st.topChats || []).filter(c => access(user, c.acct, c.id)) });
+      }
+      if (!canDash(user)) return send(res, 403, { error: 'owner only' });
       const st = await getStats(range);
       if (user.owner || !st.ready) return send(res, 200, st);
       // guests with dashboard access: folder names instead of full paths, chat titles without links
@@ -1110,6 +1142,7 @@ async function handle(req, res, via) {
       if (!canDash(user)) return send(res, 403, { error: 'owner only' });
       return send(res, 200, { usage: usageAll(), now: Date.now() });
     }
+    if (u.pathname === '/api/prefs') { const p = readJSON(prefsFile(user.login)); return send(res, 200, p || {}); }
     if (u.pathname === '/api/shares') {
       if (!user.owner) return send(res, 403, { error: 'owner only' });
       const people = Object.entries(store.people).map(([login, p]) => ({ login, name: p.name, last: p.last }));

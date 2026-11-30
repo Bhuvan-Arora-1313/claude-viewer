@@ -34,13 +34,15 @@ So I put a web page on top of it. Claude Code still runs in tmux like before. Th
 
 **Share one chat, not your whole laptop.** You decide, chat by chat, who can see it and who can type in it. People on your tailnet sign in with their Tailscale login. Everyone else gets a username and password for a public link, so they don't need to install anything. Guests see the chats you shared and nothing else. With **Can chat** they get that chat the way you have it: they can answer Claude's questions and permission prompts, switch the permission mode, run slash commands and rename it. Every message they send is labelled with their name.
 
+**Everyone gets a Home.** People you share with get a Home of their own: their streak, time, prompts, words, and the tokens and lines of code Claude spent on their messages. It counts each message they sent and everything Claude did in reply, until someone else wrote next. Tick **Can also see your own Home stats** in **People** and they can flip to yours too. You can open anyone's from **People**.
+
 **A Home page you can leave open.** It has no text box, so nothing you bump into ends up in a chat. Instead it shows your streak, screen time, hours Claude spent working, prompts, words you typed, lines of code Claude wrote, tokens in and out, and which projects, accounts, tools and models you lean on. If you leave a chat open and walk away, the page goes back to Home after 15 minutes.
 
 ![The Home page with streak, totals and daily screen time](docs/home.jpg)
 
 ![More of the Home page: a year of activity, hours of the day, projects and accounts](docs/home-charts.jpg)
 
-**Make it yours.** The **Aa** button sets the theme, accent colour, fonts, text size and background. It's saved in your browser, so everyone you share with sets up their own. The default background is a slow gradient that follows Claude: blue while it waits, orange while it works, amber when it needs an answer, and a short green wash when it finishes. It speeds up a little while you type, and Enter sends a ring across the screen. Pick a different palette, slow it down, or turn it off if that's not your thing. The screenshots here use the Live background with the glass panels turned all the way up.
+**Make it yours.** The **Aa** button sets the theme, accent colour, fonts, text size and background. It's saved with your login, so it follows you to your phone, and everyone you share with sets up their own. The default background is a slow gradient that follows Claude: blue while it waits, orange while it works, amber when it needs an answer, and a short green wash when it finishes. It speeds up a little while you type, and Enter sends a ring across the screen. Pick a different palette, slow it down, or turn it off if that's not your thing. The screenshots here use the Live background with the glass panels turned all the way up.
 
 ![The Appearance window: themes, accent colours, backgrounds, glass and Live colours](docs/appearance.jpg)
 
@@ -105,7 +107,7 @@ tailscale funnel --bg --https=443 --set-path /viewer http://127.0.0.1:4547
 
 That adds `https://<your-machine>.<your-tailnet>.ts.net/viewer/` and leaves anything else you serve on 443 alone. The viewer spots it on its own and shows the link in the **Share** window. To use another port or tunnel, set `publicPath` and `publicUrl` in `config.json`.
 
-To let someone in, open a chat, click **Share**, type a username instead of an email (say `sam`) and press **Share**. The viewer makes the login and shows you the link, username and password once, ready to copy into a message. Under **Usernames** in the same window you can make a new password, sign someone out everywhere, or delete the username along with everything shared with it.
+To let someone in, click **People** in the top bar. Type a username (say `sam`) and a password, or leave the password empty to get a strong one made for you, and press **Create**. You get the link, username and password ready to copy into a message. Then open their row and pick, chat by chat, **Can view** or **Can chat**, or give them all of a tmux session. The same row lets you set a new password, sign them out everywhere, look at their Home, or delete them along with everything shared with them. You can also type a username straight into a chat's **Share** box.
 
 ## How it works
 

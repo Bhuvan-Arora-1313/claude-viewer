@@ -10,7 +10,7 @@ const os = require('os');
 const C = require('./config');
 const ACCOUNTS = Object.fromEntries(Object.entries(C.accounts).map(([id, a]) => [id, a.dir]));
 const CACHE = path.join(C.DATA, 'stats-cache.json');
-const VERSION = 5;
+const VERSION = 7;
 const GAP = 10 * 60 * 1000;          // a pause longer than this ends a stretch of screen time
 const TURN_CAP = 3 * 3600 * 1000;    // one turn of Claude working never counts for more than this
 const CHUNK = 8 * 1024 * 1024;
@@ -45,21 +45,36 @@ function listFiles() {
 
 function fresh(acct, main) {
   return { size: 0, offset: 0, partial: '', acct, main, project: '', title: '', first: 0, last: 0,
-    days: {}, hours: Array(24).fill(0), tools: {}, models: {}, segs: [], turn: null, lastIds: [] };
+    days: {}, hours: Array(24).fill(0), tools: {}, models: {}, segs: [], turn: null, lastIds: [], actor: '', g: {} };
 }
+// People you share chats with: their messages start with "[from Name <login>, ...]" or "[from login, ...]".
+// Each turn they start (and Claude's work on it) is also counted under r.g[login], so they get a Home of their own.
+const guestOf = t => { const m = String(t || '').match(/^\s*\[from (?:[^<\]\n]*<([^>\]\n]+)>|([^,\]\n<]+))[,\]]/); return m ? (m[1] || m[2]).trim().toLowerCase() : ''; };
+const unlabel = t => String(t || '').replace(/^\s*\[from [^\]\n]*\]\n?/, '');
+const gfresh = () => ({ days: {}, hours: Array(24).fill(0), tools: {}, models: {}, segs: [], first: 0, last: 0 });
+const G = (r, who = r.actor) => who ? (r.g[who] || (r.g[who] = gfresh())) : null;
+function both(r, ts, fn) { fn(day(r, ts)); const g = G(r); if (g) { const k = dayOf(ts); fn(g.days[k] || (g.days[k] = blank())); } }
 const blank = () => ({ p: 0, w: 0, out: 0, inp: 0, work: 0, lines: 0, edits: 0, auto: 0 });
 function day(r, ts) { const k = dayOf(ts); return r.days[k] || (r.days[k] = blank()); }
 function closeTurn(r) {
-  if (r.turn && r.turn.last > r.turn.start) day(r, r.turn.start).work += Math.min(TURN_CAP, r.turn.last - r.turn.start);
+  if (r.turn && r.turn.last > r.turn.start) {
+    const w = Math.min(TURN_CAP, r.turn.last - r.turn.start);
+    day(r, r.turn.start).work += w;
+    const g = G(r, r.turn.actor); if (g) { const k = dayOf(r.turn.start); (g.days[k] || (g.days[k] = blank())).work += w; }
+  }
   r.turn = null;
+}
+function addSeg(segs, ts) {
+  const s = segs[segs.length - 1];
+  if (s && ts - s[1] <= GAP && ts >= s[0]) { if (ts > s[1]) s[1] = ts; }
+  else segs.push([ts, ts]);
 }
 function activity(r, ts, auto) {
   if (!r.main) return;
   if (r.turn) r.turn.last = ts;
   if (auto) return; // headless runs started by your apps aren't screen time
-  const s = r.segs[r.segs.length - 1];
-  if (s && ts - s[1] <= GAP && ts >= s[0]) { if (ts > s[1]) s[1] = ts; }
-  else r.segs.push([ts, ts]);
+  addSeg(r.segs, ts);
+  const g = G(r); if (g) { addSeg(g.segs, ts); if (!g.first || ts < g.first) g.first = ts; if (ts > g.last) g.last = ts; }
 }
 const isPrompt = t => t && !/^\s*</.test(t); // commands, task notifications, bash mode, caveats all start with "<"
 
@@ -69,7 +84,12 @@ function ingest(r, j) {
   if (j.type === 'attachment' && j.attachment && j.attachment.type === 'queued_command' && j.attachment.origin && j.attachment.origin.kind === 'human' && r.main && !j.isSidechain) {
     const ts = Date.parse(j.timestamp || ''), pr = j.attachment.prompt;
     const text = typeof pr === 'string' ? pr : Array.isArray(pr) ? pr.filter(b => b && b.type === 'text').map(b => b.text).join('\n') : '';
-    if (ts && text) { const d = day(r, ts); d.p++; d.w += words(text); r.hours[new Date(ts).getHours()]++; activity(r, ts, false); }
+    if (ts && text) {
+      const who = guestOf(text), d = day(r, ts), h = new Date(ts).getHours(), w = words(unlabel(text));
+      d.p++; d.w += w; r.hours[h]++;
+      const g = G(r, who); if (g) { const k = dayOf(ts), gd = g.days[k] || (g.days[k] = blank()); gd.p++; gd.w += w; g.hours[h]++; addSeg(g.segs, ts); if (!g.first || ts < g.first) g.first = ts; if (ts > g.last) g.last = ts; }
+      activity(r, ts, false);
+    }
     return;
   }
   if (j.type !== 'user' && j.type !== 'assistant') return;
@@ -86,10 +106,10 @@ function ingest(r, j) {
     }
     if (text) {
       closeTurn(r);
-      r.turn = { start: ts, last: ts };
-      const d = day(r, ts);
-      if (auto) d.auto++;
-      else { d.p++; d.w += words(text); r.hours[new Date(ts).getHours()]++; }
+      r.actor = auto ? '' : guestOf(text);
+      r.turn = { start: ts, last: ts, actor: r.actor };
+      if (auto) day(r, ts).auto++;
+      else { const w = words(unlabel(text)), h = new Date(ts).getHours(); both(r, ts, d => { d.p++; d.w += w; }); r.hours[h]++; const g = G(r); if (g) g.hours[h]++; }
     }
     activity(r, ts, auto);
     return;
@@ -98,20 +118,21 @@ function ingest(r, j) {
   const m = j.message || {};
   if (m.usage && m.id && !r.lastIds.includes(m.id)) {
     r.lastIds.push(m.id); if (r.lastIds.length > 8) r.lastIds.shift();
-    const u = m.usage, d = day(r, ts);
-    const out = u.output_tokens || 0;
-    d.out += out; d.inp += (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
-    if (m.model && m.model !== '<synthetic>') r.models[m.model] = (r.models[m.model] || 0) + out;
+    const u = m.usage;
+    const out = u.output_tokens || 0, inp = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
+    both(r, ts, d => { d.out += out; d.inp += inp; });
+    if (m.model && m.model !== '<synthetic>') { r.models[m.model] = (r.models[m.model] || 0) + out; const g = G(r); if (g) g.models[m.model] = (g.models[m.model] || 0) + out; }
   }
   if (Array.isArray(c)) for (const b of c) {
     if (!b || b.type !== 'tool_use') continue;
     r.tools[b.name] = (r.tools[b.name] || 0) + 1;
+    const g = G(r); if (g) g.tools[b.name] = (g.tools[b.name] || 0) + 1;
     const i = b.input || {}; let n = 0;
     if (b.name === 'Write') n = lines(i.content);
     else if (b.name === 'Edit') n = lines(i.new_string);
     else if (b.name === 'MultiEdit' && Array.isArray(i.edits)) n = i.edits.reduce((t, e) => t + lines(e && e.new_string), 0);
     else if (b.name === 'NotebookEdit') n = lines(i.new_source);
-    if (n || /^(Write|Edit|MultiEdit|NotebookEdit)$/.test(b.name)) { const d = day(r, ts); d.lines += n; d.edits++; }
+    if (n || /^(Write|Edit|MultiEdit|NotebookEdit)$/.test(b.name)) both(r, ts, d => { d.lines += n; d.edits++; });
   }
   activity(r, ts, auto);
 }
@@ -190,15 +211,19 @@ function streaks(activeDays) {
   return { current: cur, longest };
 }
 
-function aggregate(range) {
-  const key = range; if (agg.has(key)) return agg.get(key);
+// login: just that person's turns (see guestOf); empty: everything
+function aggregate(range, login = '') {
+  const key = range + '|' + login; if (agg.has(key)) return agg.get(key);
+  const view = r => login ? (r.g && r.g[login] ? { ...r.g[login], turn: r.turn && r.turn.actor === login ? r.turn : null } : null) : r;
   const now = new Date();
   const from = range === 'all' ? '0000-00-00' : dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (Number(range) - 1)).getTime());
   const T = { prompts: 0, words: 0, out: 0, inp: 0, work: 0, lines: 0, edits: 0, screen: 0, chats: 0, auto: 0 };
   const perDay = {}, screenDay = {}, hours = Array(24).fill(0), tools = {}, models = {}, projects = {}, accounts = {};
   const allSegs = [], chats = [];
   let firstEver = 0;
-  for (const [file, r] of Object.entries(cache.files)) {
+  for (const [file, r0] of Object.entries(cache.files)) {
+    const v = view(r0); if (!v) continue;
+    const r = { ...r0, days: v.days, segs: v.segs, tools: v.tools, models: v.models, hours: v.hours, first: v.first || r0.first, last: v.last || r0.last, turn: v.turn };
     if (r.first && (!firstEver || r.first < firstEver)) firstEver = r.first;
     const days = { ...r.days };
     if (r.turn && r.turn.last > r.turn.start) { const k = dayOf(r.turn.start); days[k] = { ...(days[k] || blank()) }; days[k].work += Math.min(TURN_CAP, r.turn.last - r.turn.start); }
@@ -231,7 +256,7 @@ function aggregate(range) {
   for (const d of Object.values(perDay)) { T.prompts += d.p; T.words += d.w; T.out += d.out; T.inp += d.inp; T.work += d.work; T.lines += d.lines; T.edits += d.edits; T.auto += d.auto || 0; T.screen += d.screen || 0; }
   const active = Object.entries(perDay).filter(([, d]) => d.p > 0).map(([k]) => k);
   // streaks always look at all history
-  const allActive = new Set(); for (const r of Object.values(cache.files)) if (r.main) for (const [k, d] of Object.entries(r.days)) if (d.p) allActive.add(k);
+  const allActive = new Set(); for (const r0 of Object.values(cache.files)) { const v = view(r0); if (v && r0.main) for (const [k, d] of Object.entries(v.days)) if (d.p) allActive.add(k); }
   const busiest = Object.entries(perDay).sort((x, y) => (y[1].screen || 0) - (x[1].screen || 0))[0];
   const res = {
     range, from, totals: T, days: perDay, hours, firstEver,
@@ -247,7 +272,7 @@ function aggregate(range) {
 parentPort.on('message', msg => {
   if (msg.type === 'get') {
     const ready = !!progress.at;
-    parentPort.postMessage({ reqId: msg.reqId, data: ready ? { ...aggregate(String(msg.range || '30')), ready: true, scannedAt: progress.at } : { ready: false, progress: { done: progress.done, total: progress.total } } });
+    parentPort.postMessage({ reqId: msg.reqId, data: ready ? { ...aggregate(String(msg.range || '30'), String(msg.login || '')), ready: true, scannedAt: progress.at } : { ready: false, progress: { done: progress.done, total: progress.total } } });
   }
 });
 setTimeout(() => { scan(); setInterval(scan, 60 * 1000); }, 200);
