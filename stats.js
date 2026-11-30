@@ -10,7 +10,7 @@ const os = require('os');
 const C = require('./config');
 const ACCOUNTS = Object.fromEntries(Object.entries(C.accounts).map(([id, a]) => [id, a.dir]));
 const CACHE = path.join(C.DATA, 'stats-cache.json');
-const VERSION = 8;
+const VERSION = 9;
 const GAP = 10 * 60 * 1000;          // a pause longer than this ends a stretch of screen time
 const TURN_CAP = 3 * 3600 * 1000;    // one turn of Claude working never counts for more than this
 const CHUNK = 8 * 1024 * 1024;
@@ -76,7 +76,7 @@ function activity(r, ts, auto) {
   addSeg(r.segs, ts);
   const g = G(r); if (g) { addSeg(g.segs, ts); if (!g.first || ts < g.first) g.first = ts; if (ts > g.last) g.last = ts; }
 }
-const isPrompt = t => t && !/^\s*</.test(t); // commands, task notifications, bash mode, caveats all start with "<"
+const isPrompt = t => t && (!/^\s*</.test(t) || /^\s*<pasted_content/.test(t)); // commands, task notifications, bash mode, caveats all start with "<"
 
 function ingest(r, j) {
   if (j.type === 'custom-title' && j.customTitle) { r.title = j.customTitle; return; }
