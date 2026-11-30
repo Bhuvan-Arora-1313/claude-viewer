@@ -22,6 +22,8 @@ So I put a web page on top of it. Claude Code still runs in tmux like before. Th
 
 ![Claude asking for permission to edit a file, shown as a card with buttons](docs/question.jpg)
 
+**Pin the answers you keep going back to.** Hover any prompt or reply and click the pin. Pinned messages get an outline and show up in a **Pinned** panel on the right of the chat, in the order they appear, a bit like the outline in Notion. Click one to jump straight to it, rename it with ✎, or open **All your messages** for a list of every prompt you sent in that chat. The panel marks where you are as you scroll. 📌 in the top bar, or the P key, shows and hides it. Pins are saved with your login, so they're on your phone too, and the people you share with keep their own.
+
 **Slash commands, like in the terminal.** Type `/` and you get the commands you used lately, Claude Code's own commands and your skills, filtered as you type. Arrows to move, Tab to pick. Once the message starts with a real command it gets a pill around it, so you know it will run as a command. Pickers and panels that commands open, like `/model`, `/usage` or `/resume`, show up as cards with the keys they need, and `/btw` side questions show their answer in the chat. The viewer won't type into a menu that's open on Claude's screen, so a message can't get swallowed by one.
 
 ![Typing / in the message box lists recent commands, built-in commands and skills](docs/slash.jpg)

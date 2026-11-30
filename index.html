@@ -440,6 +440,32 @@ body.dk #hits i { mix-blend-mode: screen; }
 #upd[hidden] { display: none; }
 #appdlg { position: fixed; inset: 0; z-index: 42; background: rgba(0,0,0,.35); display: grid; place-items: center; padding: 16px; }
 #appdlg[hidden] { display: none; }
+/* pinned messages: a pin on each prompt and reply, and an outline on the right to jump back to them */
+.msg.user, .msg.asst { position: relative; scroll-margin-top: 14px; }
+.pinb { background: none; border: 0; padding: 2px 4px; cursor: pointer; color: var(--faint); opacity: 0; transition: opacity .15s; line-height: 1; border-radius: 6px; flex: none; }
+.pinb svg { width: 14px; height: 14px; display: block; }
+.msg:hover > .pinb, .pinb:focus-visible, .msg.pinned > .pinb { opacity: 1; } .pinb:hover { color: var(--accent); background: var(--card); }
+@media (pointer: coarse) { .pinb { opacity: .45; } }
+.msg.pinned > .pinb { color: var(--accent); }
+.msg.user > .pinb { align-self: flex-start; margin: 8px 4px 0 0; }
+.msg.asst > .pinb { position: absolute; top: 0; right: -26px; }
+.msg.user.pinned .bubble { box-shadow: 0 0 0 1.5px var(--accent); }
+.msg.asst.pinned { border-left: 2px solid var(--accent); padding-left: 12px; margin-left: -14px; }
+.msg.flash { animation: pinflash 1.8s ease-out; border-radius: 10px; }
+@keyframes pinflash { 0%, 35% { background: color-mix(in srgb, var(--accent) 18%, transparent); } 100% { background: transparent; } }
+#pinbtn { display: none; } body.inchat #pinbtn { display: inline-block; } #pinbtn.on { border-color: var(--accent); color: var(--accent); }
+#pinpanel { position: absolute; top: 12px; right: 14px; width: 250px; max-height: calc(100% - 24px); overflow: auto; z-index: 6; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--line); border-radius: 12px; padding: 8px 6px 8px; font-size: 13px; box-shadow: 0 8px 30px rgba(0,0,0,.18); }
+#pinpanel[hidden], body.athome #pinpanel, body:not(.inchat) #pinpanel { display: none; }
+#pinpanel .ph { display: flex; align-items: center; gap: 6px; padding: 0 6px 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--faint); font-weight: 600; } #pinpanel .ph span { flex: 1; }
+#pinpanel .ph .btn { padding: 0 6px; font-size: 12px; text-transform: none; letter-spacing: 0; }
+.pi { display: flex; align-items: center; gap: 4px; border-radius: 7px; padding: 4px 6px; cursor: pointer; color: var(--muted); }
+.pi:hover { background: var(--card); color: var(--text); } .pi.cur { color: var(--text); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.pi .pl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pi .pk { font-size: 10px; color: var(--faint); flex: none; width: 14px; text-align: center; }
+.pi .pa { background: none; border: 0; color: var(--faint); cursor: pointer; padding: 0 3px; font-size: 12px; opacity: 0; } .pi:hover .pa, .pi .pa.on { opacity: 1; } .pi .pa:hover, .pi .pa.on { color: var(--accent); }
+.pi.gone { opacity: .5; } .pi input { flex: 1; min-width: 0; font: inherit; font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--accent); border-radius: 5px; padding: 1px 5px; outline: none; }
+#pinpanel .none { padding: 2px 6px 6px; font-size: 12.5px; line-height: 1.45; }
+#pinall { margin-top: 6px; border-top: 1px solid var(--line-soft); padding-top: 6px; } #pinall summary { cursor: pointer; padding: 2px 6px 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--faint); font-weight: 600; }
+@media (max-width: 760px) { #pinpanel { left: 10px; right: 10px; width: auto; max-height: 60%; } .msg.asst > .pinb { right: -14px; } .msg.asst.pinned { margin-left: -8px; padding-left: 6px; } }
 #bugdlg { position: fixed; inset: 0; z-index: 44; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 16px; }
 #bugdlg[hidden] { display: none; }
 #bugdlg .dlg { width: min(600px, 100%); }
@@ -523,11 +549,17 @@ body.dk #hits i { mix-blend-mode: screen; }
     <button class="btn owner-only" id="peoplebtn" title="People: who can sign in, their passwords, and which chats each one sees">People</button>
     <button class="btn owner-only" id="sharebtn" style="display:none" title="Share this chat with someone on Tailscale">Share</button>
     <button class="btn owner-only" id="resume" style="display:none" title="Copy the command to resume this chat in a terminal">Copy resume</button>
+    <button class="btn" id="pinbtn" title="Pinned messages in this chat (P)">📌</button>
     <button class="btn" id="bugbtn" title="Report a bug" aria-label="Report a bug">🐞</button>
   </div>
   <div id="mainwrap">
     <div id="scroll"><div id="chat"><div class="empty"><b>No session open</b>Choose one on the left. Live sessions update as Claude replies.</div></div><div id="pending"></div><div id="held"></div><div id="live"></div></div>
     <button class="btn" id="jump" title="Jump to the latest message (End)">↓</button>
+    <div id="pinpanel" hidden>
+      <div class="ph"><span>Pinned</span><button class="btn" id="pinclose" title="Hide (P)">✕</button></div>
+      <div id="pinlist"></div>
+      <details id="pinall"><summary>All your messages</summary><div id="pinalllist"></div></details>
+    </div>
   </div>
   <div id="composer" hidden>
     <div class="inner">
@@ -1353,8 +1385,8 @@ function userHTML(it) {
 function render(it) {
   switch (it.k) {
     case 'user': { const ps = [...$('#pending').children], p = ps.find(x => x.dataset.text && it.text && x.dataset.text.trim() === it.text.trim()) || ps.find(x => !x.classList.contains('lost')); if (p) p.remove(); }
-      addBlock(`<div><div class="bubble">${userHTML(it)}</div><div class="time">${it.midturn ? '<span title="Claude took this in while it was already working, so it may not have replied to it directly">sent while Claude was working · </span>' : ''}${clock(it.ts)}</div></div>`, 'user'); break;
-    case 'asst': { const d = addBlock(md(it.text), 'asst'); enhance(d); break; }
+      pinTag(addBlock(`<div><div class="bubble">${userHTML(it)}</div><div class="time">${it.midturn ? '<span title="Claude took this in while it was already working, so it may not have replied to it directly">sent while Claude was working · </span>' : ''}${clock(it.ts)}</div></div>`, 'user'), it); break;
+    case 'asst': { const d = addBlock(md(it.text), 'asst'); enhance(d); pinTag(d, it); break; }
     case 'cmd': addBlock(`<span>${esc(it.text)}</span>`, 'cmd'); break;
     case 'btw': { const d = addBlock(btwHTML(it.q, it.a, clock(it.ts)), 'btwb'); enhance(d); break; }
     case 'cmdout': addBlock(`<pre>${esc(it.text)}</pre>`, 'shell'); break;
@@ -1394,6 +1426,7 @@ async function poll(first) {
     if (first) { $('#chat').innerHTML = ''; current.title = data.meta.title; current.cwd = data.meta.cwd; updateTop(); }
     data.items.forEach(render);
     total = data.total;
+    pinsChanged();
     if (stick) scroller.scrollTop = scroller.scrollHeight; else { hasNew = true; updateJump(); }
   } catch {} finally { loading = false; }
 }
@@ -2010,6 +2043,110 @@ $('#movego').onclick = async () => {
   } catch (e) { toast(e.message); btn.disabled = false; renderMove(); }
 };
 
+// ---------------- pinned messages ----------------
+// Pin a prompt or a reply and it shows in the panel on the right; click it there to jump back. Pins are kept per
+// person on the server (data/pins), so they follow you to other devices and guests have their own.
+const PIN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 3h6l-1 6 4 4v2H6v-2l4-4z"/></svg>';
+let pins = [], pinsFor = '', pinsOpen = LS.get('pinsOpen', innerWidth > 1100);
+const pinHash = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+const pinKey = it => `${it.k}|${it.ts || ''}|${pinHash(String(it.text || it.img || '').slice(0, 400))}`;
+const pinSys = it => it.k === 'user' && /^\s*<(?!pasted_content)[a-z-]+>/.test(it.text || ''); // a background-task note, not something a person typed
+function pinLabel(it) {
+  if (it.k === 'user') {
+    if (it.img) return '🖼 image';
+    if (pinSys(it)) { const m = String(it.text).match(/<summary>([\s\S]*?)<\/summary>/); return '⚙ ' + (m ? m[1] : String(it.text).replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim().slice(0, 140); }
+    const t = String(it.text || '').replace(GUEST_LABEL, '').replace(/<\/?pasted_content[^>]*>/g, '').replace(UP_RE, '📎 ').replace(/\[Image #\d+\]/g, '🖼').replace(/^>.*$/gm, '');
+    return t.replace(/\s+/g, ' ').trim().slice(0, 140) || 'Message';
+  }
+  const t = String(it.text || '').replace(/```[\s\S]*?```/g, ' ').replace(/\|/g, ' ').replace(/[#*_`>]+/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+  return t.replace(/\s+/g, ' ').trim().slice(0, 140) || 'Reply';
+}
+function pinTag(d, it) {
+  d.dataset.pk = pinKey(it); d.dataset.pl = pinLabel(it); if (pinSys(it)) d.dataset.sys = '1';
+  const b = document.createElement('button'); b.className = 'pinb'; b.innerHTML = PIN_SVG; b.title = 'Pin this so you can jump back to it';
+  d.insertBefore(b, d.firstChild);
+  if (pins.some(p => p.key === d.dataset.pk)) { d.classList.add('pinned'); b.title = 'Unpin'; }
+}
+const pinEl = key => $('#chat').querySelector(`.msg[data-pk="${CSS.escape(key)}"]`);
+async function loadPins() {
+  const c = current; pins = []; pinsFor = c ? c.id : ''; pinsChanged();
+  if (!c) return;
+  try { const j = await (await fetch(`/api/pins?acct=${c.acct}&id=${c.id}`)).json(); if (current !== c) return; pins = j.pins || []; } catch {}
+  pinsChanged();
+}
+function savePins() { if (!current) return; api('/api/pins', { acct: current.acct, id: current.id, pins }).catch(e => toast('Could not save the pin: ' + e.message)); }
+function togglePin(key) {
+  const i = pins.findIndex(p => p.key === key);
+  if (i >= 0) pins.splice(i, 1);
+  else {
+    const el = pinEl(key); if (!el) return;
+    pins.push({ key, k: el.classList.contains('user') ? 'user' : 'asst', label: el.dataset.pl || '', name: '', at: Date.now() });
+    if (!pinsOpen) { pinsOpen = true; LS.set('pinsOpen', true); }
+  }
+  savePins(); pinsChanged();
+}
+function pinsChanged() {
+  document.body.classList.toggle('inchat', !!current);
+  for (const el of $('#chat').querySelectorAll('.msg[data-pk]')) {
+    const on = pins.some(p => p.key === el.dataset.pk); el.classList.toggle('pinned', on);
+    const b = el.querySelector(':scope > .pinb'); if (b) b.title = on ? 'Unpin' : 'Pin this so you can jump back to it';
+  }
+  const btn = $('#pinbtn'); btn.textContent = pins.length ? `📌 ${pins.length}` : '📌'; btn.classList.toggle('on', pinsOpen);
+  $('#pinpanel').hidden = !pinsOpen || !current;
+  if (!$('#pinpanel').hidden) renderPinPanel();
+}
+// pins in the order they appear in the chat; ones whose message is gone sink to the bottom
+function renderPinPanel() {
+  const order = new Map([...$('#chat').querySelectorAll('.msg[data-pk]')].map((el, i) => [el.dataset.pk, i]));
+  const list = [...pins].sort((a, b) => (order.has(a.key) ? order.get(a.key) : 1e9) - (order.has(b.key) ? order.get(b.key) : 1e9));
+  const row = (key, k, label, opts = {}) => `<div class="pi${opts.gone ? ' gone' : ''}" data-go="${esc(key)}" title="${esc(label)}${opts.gone ? ' (not in this chat any more)' : ''}"><span class="pk">${k === 'user' ? '›' : '✳'}</span><span class="pl">${esc(label)}</span>${opts.pinned != null ? `<button class="pa${opts.pinned ? ' on' : ''}" data-pt="${esc(key)}" title="${opts.pinned ? 'Unpin' : 'Pin'}">📌</button>` : `<button class="pa" data-pr="${esc(key)}" title="Rename">✎</button><button class="pa" data-pt="${esc(key)}" title="Unpin">✕</button>`}</div>`;
+  $('#pinlist').innerHTML = list.length ? list.map(p => row(p.key, p.k, p.name || p.label, { gone: !order.has(p.key) })).join('')
+    : '<div class="none">Nothing pinned yet. Hover a prompt or a reply and click the pin to keep it here.</div>';
+  const mine = [...$('#chat').querySelectorAll('.msg.user[data-pk]:not([data-sys])')];
+  $('#pinall').querySelector('summary').textContent = `All your messages (${mine.length})`;
+  if ($('#pinall').open) $('#pinalllist').innerHTML = mine.map(el => row(el.dataset.pk, 'user', el.dataset.pl, { pinned: pins.some(p => p.key === el.dataset.pk) })).join('');
+  markCurrentPin();
+}
+// highlight the entry for the part of the chat you're reading, like Notion's outline
+function markCurrentPin() {
+  if ($('#pinpanel').hidden) return;
+  const top = scroller.getBoundingClientRect().top + 60; let cur = null;
+  for (const el of $('#chat').querySelectorAll('.msg.pinned, .msg.user[data-pk]:not([data-sys])')) { if (el.getBoundingClientRect().top <= top) cur = el.dataset.pk; else break; }
+  for (const x of $('#pinpanel').querySelectorAll('.pi')) x.classList.toggle('cur', x.dataset.go === cur);
+}
+let pinScrollT = 0;
+scroller.addEventListener('scroll', () => { if (!pinScrollT) pinScrollT = requestAnimationFrame(() => { pinScrollT = 0; markCurrentPin(); }); });
+function goPin(key) {
+  const el = pinEl(key); if (!el) { toast('That message is not in this chat any more'); return; }
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  if (innerWidth <= 760) { pinsOpen = false; pinsChanged(); }
+}
+$('#chat').addEventListener('click', e => { const b = e.target.closest('.pinb'); if (b) { e.stopPropagation(); togglePin(b.closest('.msg').dataset.pk); } });
+$('#pinpanel').addEventListener('click', e => {
+  const t = e.target.closest('[data-pt]'); if (t) { e.stopPropagation(); togglePin(t.dataset.pt); return; }
+  const r = e.target.closest('[data-pr]');
+  if (r) {
+    e.stopPropagation(); const p = pins.find(x => x.key === r.dataset.pr); if (!p) return;
+    const pl = r.closest('.pi').querySelector('.pl'), inp = document.createElement('input');
+    inp.value = p.name || p.label; inp.maxLength = 120; pl.replaceWith(inp); inp.focus(); inp.select();
+    let done = false;
+    const finish = save => { if (done) return; done = true; if (save) { const v = inp.value.trim(); p.name = v && v !== p.label ? v : ''; savePins(); } renderPinPanel(); };
+    inp.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') finish(true); if (ev.key === 'Escape') finish(false); });
+    inp.addEventListener('blur', () => finish(true)); inp.addEventListener('click', ev => ev.stopPropagation());
+    return;
+  }
+  const g = e.target.closest('[data-go]'); if (g) goPin(g.dataset.go);
+});
+$('#pinall').addEventListener('toggle', renderPinPanel);
+const togglePinPanel = () => { pinsOpen = !pinsOpen; LS.set('pinsOpen', pinsOpen); pinsChanged(); };
+$('#pinbtn').onclick = togglePinPanel;
+$('#pinclose').onclick = togglePinPanel;
+document.addEventListener('keydown', e => {
+  if ((e.key === 'p' || e.key === 'P') && !e.metaKey && !e.ctrlKey && !e.altKey && current && !document.body.classList.contains('athome')
+    && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) { e.preventDefault(); togglePinPanel(); }
+});
+
 function openSession(acct, id) {
   token++;
   document.body.classList.remove('athome'); $('#chat').className = ''; clearInterval(homeTimer); tip.hidden = true;
@@ -2018,7 +2155,7 @@ function openSession(acct, id) {
   input.value = LS.get(`draft:${acct}/${id}`, ''); autosize();
   $('#chat').innerHTML = '<div class="empty">Loading…</div>';
   $('#resume').style.display = ''; $('#sharebtn').style.display = me.owner ? '' : 'none'; $('#sharebtn').title = 'Share this chat with someone on Tailscale'; $('#movebtn').style.display = me.owner ? '' : 'none';
-  updateTop(); renderList(); poll(true);
+  updateTop(); renderList(); poll(true); loadPins();
 }
 $('#resume').onclick = () => { if (!current) return; const acc = (me.accounts || []).find(x => x.id === current.acct); copy(`${(acc && acc.command) || 'claude'} --resume ${current.id}`, 'Resume command copied'); };
 // ↓ button: shown whenever you're not at the bottom; says "New messages" when something arrived meanwhile
@@ -2051,6 +2188,7 @@ const dlabel = (k, opts) => new Date(k + 'T12:00:00').toLocaleDateString([], opt
 function showHome() {
   token++; current = null; total = 0;
   document.body.classList.add('athome');
+  pins = []; pinsChanged();
   $('#composer').hidden = true; $('#term').hidden = true; $('#pending').innerHTML = ''; liveState = null; renderLive();
   $('#ttl').textContent = 'Home'; $('#sub').textContent = me.owner ? 'Your Claude Code, across every account' : `Signed in as ${me.login}`;
   ['#termbtn', '#resume', '#sharebtn', '#movebtn'].forEach(x => $(x).style.display = 'none');

@@ -882,6 +882,10 @@ function userCommands(acct, cwd) {
   return out;
 }
 const PREFS = path.join(C.DATA, 'prefs');
+const PINS = path.join(C.DATA, 'pins'); // each person's pinned messages, per chat: { "<chat id>": [{ key, k, label, name, at }] }
+const pinsFile = login => path.join(PINS, sha(String(login || 'local')) + '.json');
+const cleanPins = list => (Array.isArray(list) ? list : []).slice(0, 300).filter(x => x && typeof x.key === 'string' && x.key.length <= 300)
+  .map(x => ({ key: x.key, k: x.k === 'asst' ? 'asst' : 'user', label: String(x.label || '').slice(0, 200), name: String(x.name || '').slice(0, 120), at: +x.at || Date.now() }));
 const prefsFile = login => path.join(PREFS, sha(String(login || 'local')) + '.json');
 const canDash = user => user.owner || store.shares.some(sh => sh.kind === 'home' && sh.login === user.login); // the Home stats page
 
@@ -1039,6 +1043,16 @@ async function handle(req, res, via) {
         else return send(res, 400, { error: 'bad action' });
         return send(res, 200, { ok: true, bugs: listBugs() });
       }
+      if (u.pathname === '/api/pins') { // pin or unpin messages in a chat you can see
+        const acct = String(body.acct || ''), id = String(body.id || '');
+        if (!okSession(acct, id)) return send(res, 400, { error: 'bad session' });
+        if (!access(user, acct, id)) return send(res, 403, { error: 'not shared with you' });
+        const f = pinsFile(user.login), all = readJSON(f) || {}, list = cleanPins(body.pins);
+        if (list.length) all[id] = list; else delete all[id];
+        fs.mkdirSync(PINS, { recursive: true });
+        const t = f + '.tmp'; fs.writeFileSync(t, JSON.stringify(all)); fs.renameSync(t, f);
+        return send(res, 200, { ok: true, pins: list });
+      }
       // sharing (owner only)
       if (u.pathname === '/api/share' || u.pathname === '/api/unshare') {
         if (!user.owner) return send(res, 403, { error: 'Only the owner can share.' });
@@ -1094,6 +1108,7 @@ async function handle(req, res, via) {
           delete logins.users[name]; endSessions(name); saveLogins();
           store.shares = store.shares.filter(sh => sh.login !== name); delete store.people[name]; saveStore();
           try { fs.unlinkSync(prefsFile(name)); } catch { }
+          try { fs.unlinkSync(pinsFile(name)); } catch { }
           return send(res, 200, { ok: true });
         }
         return send(res, 400, { error: 'bad action' });
@@ -1195,6 +1210,12 @@ async function handle(req, res, via) {
       return send(res, 200, { usage: usageAll(), now: Date.now() });
     }
     if (u.pathname === '/api/prefs') { const p = readJSON(prefsFile(user.login)); return send(res, 200, p || {}); }
+    if (u.pathname === '/api/pins') {
+      const acct = u.searchParams.get('acct'), id = u.searchParams.get('id');
+      if (!okSession(acct, id)) return send(res, 400, { error: 'bad session' });
+      if (!access(user, acct, id)) return send(res, 403, { error: 'not shared with you' });
+      return send(res, 200, { pins: (readJSON(pinsFile(user.login)) || {})[id] || [] });
+    }
     if (u.pathname === '/api/bugs') { if (!user.owner) return send(res, 403, { error: 'owner only' }); return send(res, 200, { bugs: listBugs(), folder: BUGS }); }
     if (u.pathname === '/api/shares') {
       if (!user.owner) return send(res, 403, { error: 'owner only' });
