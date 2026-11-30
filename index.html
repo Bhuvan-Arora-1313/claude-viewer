@@ -440,6 +440,23 @@ body.dk #hits i { mix-blend-mode: screen; }
 #upd[hidden] { display: none; }
 #appdlg { position: fixed; inset: 0; z-index: 42; background: rgba(0,0,0,.35); display: grid; place-items: center; padding: 16px; }
 #appdlg[hidden] { display: none; }
+#bugdlg { position: fixed; inset: 0; z-index: 44; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 16px; }
+#bugdlg[hidden] { display: none; }
+#bugdlg .dlg { width: min(600px, 100%); }
+#bugtext { width: 100%; min-height: 110px; resize: vertical; font: inherit; font-size: 14px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; outline: none; }
+#bugtext:focus { border-color: var(--accent); }
+.bugok { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 13.5px; cursor: pointer; } .bugok input { margin-top: 3px; accent-color: var(--accent); }
+.bugok small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+#bugwhat summary { cursor: pointer; font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+#bugwhat pre { max-height: 220px; overflow: auto; font: 11.5px/1.5 var(--mono); background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; white-space: pre-wrap; word-break: break-all; margin: 6px 0 0; }
+#bugmsg { font-size: 13px; min-height: 18px; margin-top: 8px; color: var(--muted); } #bugmsg.err { color: var(--err); }
+.bugr { padding: 8px 0; border-bottom: 1px solid var(--line-soft); font-size: 13px; }
+.bugr .bh { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 12px; } .bugr .bh .grow { flex: 1; }
+.bugr .bt { white-space: pre-wrap; word-break: break-word; margin-top: 3px; } .bugr.fixed .bt { color: var(--faint); text-decoration: line-through; }
+.bugr .btn { font-size: 12px; padding: 1px 8px; }
+.tagk { font-size: 10.5px; border: 1px solid var(--line); border-radius: 99px; padding: 0 6px; }
+#bugbtn { position: relative; }
+#bugbtn.has::after { content: ''; position: absolute; top: 1px; right: 1px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 #appdlg .dlg { width: min(640px, 100%); }
 .aps .lbl { margin-top: 14px; }
 .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
@@ -506,6 +523,7 @@ body.dk #hits i { mix-blend-mode: screen; }
     <button class="btn owner-only" id="peoplebtn" title="People: who can sign in, their passwords, and which chats each one sees">People</button>
     <button class="btn owner-only" id="sharebtn" style="display:none" title="Share this chat with someone on Tailscale">Share</button>
     <button class="btn owner-only" id="resume" style="display:none" title="Copy the command to resume this chat in a terminal">Copy resume</button>
+    <button class="btn" id="bugbtn" title="Report a bug" aria-label="Report a bug">🐞</button>
   </div>
   <div id="mainwrap">
     <div id="scroll"><div id="chat"><div class="empty"><b>No session open</b>Choose one on the left. Live sessions update as Claude replies.</div></div><div id="pending"></div><div id="held"></div><div id="live"></div></div>
@@ -625,6 +643,17 @@ body.dk #hits i { mix-blend-mode: screen; }
     <div class="hint" id="ppub"></div>
   </div>
 </div>
+<div id="bugdlg" hidden>
+  <div class="dlg" role="dialog" aria-label="Report a bug">
+    <div class="dh"><b>Report a bug</b><span class="dsub">tell us what broke, and it gets fixed</span><button class="btn" id="bugclose" title="Close">✕</button></div>
+    <textarea id="bugtext" placeholder="What went wrong? What did you click or type, and what did you expect to happen?" maxlength="8000"></textarea>
+    <label class="bugok"><input type="checkbox" id="buglogs"><span>Attach logs to help fix it<small>Your browser's recent errors and failed requests, your browser and screen size, the page you're on and your appearance settings. The viewer adds its own recent log and the terminal screen of the chat you have open. Nothing is sent without this box ticked except your note.</small></span></label>
+    <details id="bugwhat"><summary>See exactly what your browser sends</summary><pre id="bugprev"></pre></details>
+    <div class="frow"><button class="btn primary" id="bugsend">Send report</button></div>
+    <div id="bugmsg"></div>
+    <div id="bugown" hidden><div class="lbl">Reports</div><div id="buglist"></div><div class="hint" id="bugfold"></div></div>
+  </div>
+</div>
 <div id="signin" hidden>
   <form class="dlg frm" id="signinf" autocomplete="on">
     <h2><span class="logo">✳</span>Claude Viewer</h2>
@@ -637,6 +666,91 @@ body.dk #hits i { mix-blend-mode: screen; }
 </div>
 <button class="btn" id="quotebtn" style="display:none" title="Quote this in your reply (Q)">❝ Quote</button>
 
+<script>
+// Bug reports. Kept apart from the main script so the button still works if the main script breaks.
+// It also keeps a short record of what went wrong in this tab (errors, failed requests); that record leaves the
+// browser only when the person ticks "Attach logs" in the report.
+(() => {
+  'use strict';
+  const BASE = (document.querySelector('meta[name="cv-base"]') || {}).content || '';
+  const t0 = Date.now(), errs = [], reqs = [], fails = [];
+  const push = (arr, x, max) => { arr.push(x); if (arr.length > max) arr.shift(); };
+  const str = x => { if (x instanceof Error) return x.stack || x.message; if (x && typeof x === 'object') { try { return JSON.stringify(x); } catch { return String(x); } } return String(x); };
+  const note = (kind, msg) => push(errs, { t: Date.now(), kind, msg: String(msg).slice(0, 1500) }, 150);
+  for (const k of ['error', 'warn']) { const o = console[k].bind(console); console[k] = (...a) => { note(k, a.map(str).join(' ')); o(...a); }; }
+  addEventListener('error', e => {
+    if (e.error || e.message) note('error', `${e.message} (${String(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno})${e.error && e.error.stack ? '\n' + e.error.stack : ''}`);
+    else if (e.target && e.target !== window) note('load', `could not load ${e.target.tagName} ${e.target.src || e.target.href || ''}`);
+  }, true);
+  addEventListener('unhandledrejection', e => note('rejection', str(e.reason)));
+  const nf = window.fetch.bind(window);
+  window.fetch = (url, o) => {
+    const t = Date.now(), m = (o && o.method) || 'GET', u = String(url).replace(/^https?:\/\/[^/]+/, '').slice(0, 300);
+    return nf(url, o).then(r => {
+      const x = { t, m, u, s: r.status, ms: Date.now() - t };
+      if (!/\/api\/(screen|sessions|session)\b/.test(u) || !r.ok) push(reqs, x, 40);
+      if (!r.ok) push(fails, x, 60);
+      return r;
+    }, err => { const x = { t, m, u, s: 'failed: ' + err.message, ms: Date.now() - t }; push(reqs, x, 40); push(fails, x, 60); throw err; });
+  };
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const call = (url, body) => nf(BASE + url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Claude-Viewer': '1' }, body: JSON.stringify(body) } : {})
+    .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status); return j; });
+  const collect = () => {
+    let appearance = null; try { appearance = JSON.parse(localStorage.getItem('appearance') || 'null'); } catch {}
+    const iso = t => new Date(t).toISOString().slice(11, 23);
+    return {
+      page: location.hash || '#', view: document.body.className, title: (document.getElementById('ttl') || {}).textContent || '',
+      when: new Date().toString(), openFor: Math.round((Date.now() - t0) / 1000) + 's',
+      browser: navigator.userAgent, language: navigator.language, online: navigator.onLine,
+      screen: `${innerWidth}x${innerHeight} @${devicePixelRatio}x`, touch: matchMedia('(pointer: coarse)').matches,
+      darkMode: matchMedia('(prefers-color-scheme: dark)').matches, appearance,
+      errors: errs.map(e => `${iso(e.t)} ${e.kind}: ${e.msg}`),
+      failedRequests: fails.map(x => `${iso(x.t)} ${x.m} ${x.u} -> ${x.s} (${x.ms}ms)`),
+      recentRequests: reqs.map(x => `${iso(x.t)} ${x.m} ${x.u} -> ${x.s} (${x.ms}ms)`),
+    };
+  };
+  let owner = false;
+  const ago = t => { const s = (Date.now() - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + 'm ago' : s < 86400 ? Math.floor(s / 3600) + 'h ago' : Math.floor(s / 86400) + 'd ago'; };
+  function renderList(bugs) {
+    const open = bugs.filter(b => b.status !== 'fixed').length;
+    $('#bugbtn').classList.toggle('has', open > 0); $('#bugbtn').title = open ? `Report a bug (${open} open report${open > 1 ? 's' : ''})` : 'Report a bug';
+    $('#buglist').innerHTML = bugs.length ? bugs.map(b => `<div class="bugr ${b.status === 'fixed' ? 'fixed' : ''}" data-id="${esc(b.id)}">
+      <div class="bh"><span class="grow">${esc(b.by || 'you')} · ${ago(b.at)}${b.page && b.page !== '#' ? ' · ' + esc(b.page.slice(0, 40)) : ''}</span>${b.logs ? '<span class="tagk">logs</span>' : ''}
+      <button class="btn" data-ba="${b.status === 'fixed' ? 'open' : 'fixed'}">${b.status === 'fixed' ? 'Reopen' : 'Fixed'}</button><button class="btn" data-ba="delete" title="Delete this report">✕</button></div>
+      <div class="bt">${esc(b.text)}</div></div>`).join('') : '<div class="none">No reports yet.</div>';
+  }
+  async function loadList() { if (!owner) return; try { const j = await call('/api/bugs'); renderList(j.bugs); $('#bugfold').textContent = `Each report is a file in ${j.folder}. Ask Claude to read them and fix what it can.`; $('#bugown').hidden = false; } catch {} }
+  window.cvBug = { me(m) { owner = !!(m && m.owner); loadList(); } };
+  const preview = () => { $('#bugprev').textContent = JSON.stringify(collect(), null, 1); };
+  const close = () => { $('#bugdlg').hidden = true; };
+  $('#bugbtn').addEventListener('click', () => { $('#bugmsg').textContent = ''; $('#bugmsg').className = ''; $('#bugdlg').hidden = false; preview(); loadList(); setTimeout(() => $('#bugtext').focus(), 50); });
+  $('#bugclose').addEventListener('click', close);
+  $('#bugdlg').addEventListener('click', e => { if (e.target.id === 'bugdlg') close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#bugdlg').hidden) close(); });
+  $('#bugwhat').addEventListener('toggle', preview);
+  $('#bugsend').addEventListener('click', async () => {
+    const text = $('#bugtext').value.trim(), msg = $('#bugmsg');
+    if (!text) { msg.className = 'err'; msg.textContent = 'Write a line about what went wrong first.'; $('#bugtext').focus(); return; }
+    const logs = $('#buglogs').checked;
+    $('#bugsend').disabled = true; msg.className = ''; msg.textContent = 'Sending…';
+    try {
+      await call('/api/bug', { text, logs, client: logs ? collect() : { page: location.hash || '#' } });
+      $('#bugtext').value = ''; $('#buglogs').checked = false;
+      msg.textContent = logs ? 'Thanks. Your report and the logs are saved.' : 'Thanks. Your report is saved.';
+      loadList();
+    } catch (e) { msg.className = 'err'; msg.textContent = e.message || 'Could not send it. Try again.'; }
+    finally { $('#bugsend').disabled = false; }
+  });
+  $('#buglist').addEventListener('click', async e => {
+    const b = e.target.closest('[data-ba]'); if (!b) return;
+    const row = b.closest('.bugr'), act = b.dataset.ba;
+    if (act === 'delete' && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Sure?'; return; }
+    try { renderList((await call('/api/bugs', { id: row.dataset.id, action: act })).bugs); } catch (err) { $('#bugmsg').className = 'err'; $('#bugmsg').textContent = err.message; }
+  });
+})();
+</script>
 <script>
 'use strict';
 const $ = s => document.querySelector(s);
@@ -2105,6 +2219,7 @@ $('#signinf').addEventListener('submit', async e => {
 fetch('/api/me').then(r => r.json()).then(j => {
   if (j.signin) { showSignin(); return; }
   me = j; document.body.classList.toggle('guest', !me.owner); loadPrefs();
+  if (window.cvBug) cvBug.me(me);
   if (me.pw) { const b = document.createElement('button'); b.className = 'btn'; b.id = 'signout'; b.textContent = '⏻'; b.title = `Signed in as ${me.login}. Sign out`; b.setAttribute('aria-label', 'Sign out');
     b.onclick = async () => { try { await api('/api/logout', {}); } catch {} location.reload(); }; $('#appbtn').after(b); }
   if (me.home) HOME_RE = new RegExp('^' + me.home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=/|$)');

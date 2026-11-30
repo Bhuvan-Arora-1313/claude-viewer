@@ -885,6 +885,26 @@ const PREFS = path.join(C.DATA, 'prefs');
 const prefsFile = login => path.join(PREFS, sha(String(login || 'local')) + '.json');
 const canDash = user => user.owner || store.shares.some(sh => sh.kind === 'home' && sh.login === user.login); // the Home stats page
 
+// ---------- bug reports ----------
+// Anyone signed in can report a bug from the page. Each report is one file in data/bugs/, so it can be read and fixed later.
+// Logs come along only when the person ticks the box: their browser's recent errors and failed requests, plus this
+// server's recent log and the screen of the chat they had open.
+const BUGS = path.join(C.DATA, 'bugs');
+const bugTimes = new Map(); // login -> recent report times
+const BUG_ID = /^[0-9TZ-]{15,30}-[a-f0-9]{6}$/;
+function tailLines(file, n) {
+  try {
+    const st = fs.statSync(file), len = Math.min(st.size, 96 * 1024), fd = fs.openSync(file, 'r'), b = Buffer.alloc(len);
+    fs.readSync(fd, b, 0, len, st.size - len); fs.closeSync(fd);
+    return b.toString('utf8').split('\n').slice(-n).join('\n').trim();
+  } catch { return ''; }
+}
+function listBugs() {
+  let names = []; try { names = fs.readdirSync(BUGS).filter(f => f.endsWith('.json')); } catch {}
+  return names.map(f => { const j = readJSON(path.join(BUGS, f)); return j && { id: f.slice(0, -5), at: j.at, by: j.owner ? 'you' : j.by, text: String(j.text || '').slice(0, 600), logs: !!j.logs, page: j.client && j.client.page || '', status: j.status || 'open' }; })
+    .filter(Boolean).sort((a, b) => b.at - a.at);
+}
+
 function readBody(req, max = 300000) {
   return new Promise((resolve, reject) => {
     let b = ''; req.setEncoding('utf8');
@@ -979,13 +999,45 @@ async function handle(req, res, via) {
       return send(res, 200, r);
     }
     if (write) {
-      const body = await readBody(req, u.pathname === '/api/prefs' ? 4e6 : 3e5);
+      const body = await readBody(req, u.pathname === '/api/prefs' ? 4e6 : u.pathname === '/api/bug' ? 1e6 : 3e5);
       if (u.pathname === '/api/prefs') { // appearance, kept per login so it follows you to any device
         const ap = body.appearance;
         if (!ap || typeof ap !== 'object' || Array.isArray(ap)) return send(res, 400, { error: 'bad prefs' });
         fs.mkdirSync(PREFS, { recursive: true });
         const f = prefsFile(user.login), t = f + '.tmp'; fs.writeFileSync(t, JSON.stringify({ appearance: ap, at: Date.now() })); fs.renameSync(t, f);
         return send(res, 200, { ok: true });
+      }
+      if (u.pathname === '/api/bug') { // a bug report from anyone signed in
+        const text = String(body.text || '').trim().slice(0, 8000);
+        if (!text) return send(res, 400, { error: 'Say what went wrong first.' });
+        const times = (bugTimes.get(user.login) || []).filter(t => t > Date.now() - 3600e3);
+        if (times.length >= 10) return send(res, 429, { error: 'That is a lot of reports in one hour. Try again a bit later.' });
+        times.push(Date.now()); bugTimes.set(user.login, times);
+        const at = Date.now(), id = new Date(at).toISOString().replace(/[:.]/g, '-') + '-' + crypto.randomBytes(3).toString('hex');
+        const rep = { at, by: user.login, name: user.name || '', via, owner: !!user.owner, text, logs: !!body.logs, status: 'open' };
+        if (rep.logs) {
+          let client = body.client && typeof body.client === 'object' ? body.client : {};
+          if (JSON.stringify(client).length > 800000) client = { note: 'browser logs were too large and were dropped' };
+          rep.client = client;
+          const m = String(client.page || '').match(/#(?:c\/)?([a-z0-9_-]+)\/([0-9a-f-]{36})/i);
+          let screen = '';
+          if (m && okSession(m[1], m[2]) && access(user, m[1], m[2])) { const p = paneFor(m[1], m[2]); if (p) screen = tmuxRun(['capture-pane', '-p', '-J', '-t', p.pane]).replace(/\s+$/, ''); }
+          rep.server = { version: pageVer(), node: process.version, platform: process.platform, uptime: Math.round(process.uptime()), screen,
+            log: tailLines(path.join(__dirname, 'logs', 'server.log'), 150), err: tailLines(path.join(__dirname, 'logs', 'server.err'), 80) };
+        } else if (body.client && body.client.page) rep.client = { page: String(body.client.page).slice(0, 300) };
+        fs.mkdirSync(BUGS, { recursive: true });
+        fs.writeFileSync(path.join(BUGS, id + '.json'), JSON.stringify(rep, null, 1), { mode: 0o600 });
+        console.log(new Date().toISOString().slice(11, 19), `${user.login || 'owner'} reported a bug (${id}${rep.logs ? ', with logs' : ''})`);
+        return send(res, 200, { ok: true, id });
+      }
+      if (u.pathname === '/api/bugs') { // owner: mark fixed, reopen, delete
+        if (!user.owner) return send(res, 403, { error: 'owner only' });
+        const id = String(body.id || ''), f = path.join(BUGS, id + '.json');
+        if (!BUG_ID.test(id) || !fs.existsSync(f)) return send(res, 404, { error: 'No such report.' });
+        if (body.action === 'delete') fs.unlinkSync(f);
+        else if (body.action === 'fixed' || body.action === 'open') { const j = readJSON(f) || {}; j.status = body.action; fs.writeFileSync(f, JSON.stringify(j, null, 1), { mode: 0o600 }); }
+        else return send(res, 400, { error: 'bad action' });
+        return send(res, 200, { ok: true, bugs: listBugs() });
       }
       // sharing (owner only)
       if (u.pathname === '/api/share' || u.pathname === '/api/unshare') {
@@ -1143,6 +1195,7 @@ async function handle(req, res, via) {
       return send(res, 200, { usage: usageAll(), now: Date.now() });
     }
     if (u.pathname === '/api/prefs') { const p = readJSON(prefsFile(user.login)); return send(res, 200, p || {}); }
+    if (u.pathname === '/api/bugs') { if (!user.owner) return send(res, 403, { error: 'owner only' }); return send(res, 200, { bugs: listBugs(), folder: BUGS }); }
     if (u.pathname === '/api/shares') {
       if (!user.owner) return send(res, 403, { error: 'owner only' });
       const people = Object.entries(store.people).map(([login, p]) => ({ login, name: p.name, last: p.last }));

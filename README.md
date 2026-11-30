@@ -46,6 +46,8 @@ So I put a web page on top of it. Claude Code still runs in tmux like before. Th
 
 ![The Appearance window: themes, accent colours, backgrounds, glass and Live colours](docs/appearance.jpg)
 
+**Report a bug from the page.** The 🐞 button at the top opens a box where anyone signed in, you or a guest, writes what went wrong. Tick **Attach logs** and the report also carries the browser's recent errors and failed requests, the browser and screen size, the page they were on, the viewer's recent server log, and the terminal screen of the chat they had open, if they can see that chat. Leave it unticked and only the note goes. **See exactly what your browser sends** shows the browser's part before they send it. Each report is saved as a file in `data/bugs/` on your machine, so you can hand the folder to Claude and ask it to fix what it finds. You see the list in the same box and can mark reports fixed or delete them. Guests can't see anyone's reports, and each person can send 10 an hour.
+
 It works on a phone too. The chat list slides in from the left.
 
 ## Setup
