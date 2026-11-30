@@ -258,6 +258,8 @@ body.drop #main::after { content: "Drop files to attach"; position: fixed; inset
 .agtext { margin: 8px 0; } .agtext > :first-child { margin-top: 0; } .agtext > :last-child { margin-bottom: 0; }
 .agmsg { margin: 8px 0; padding: 6px 10px; background: var(--user-bg); border-radius: 8px; white-space: pre-wrap; }
 .agnest { margin: 8px 0; }
+.ask .kbhint { margin-left: auto; font-size: 11.5px; color: var(--faint); align-self: center; }
+@media (pointer: coarse) { .ask .kbhint { display: none; } }
 .ask .opt .note:hover { color: var(--accent); border-color: var(--accent); }
 .ask .tin { display: flex; gap: 6px; margin-top: 6px; }
 .ask .tin input { flex: 1; min-width: 0; font: inherit; font-size: 14px; color: var(--text); background: var(--bg); border: 1px solid var(--accent); border-radius: 8px; padding: 6px 9px; outline: none; }
@@ -1689,7 +1691,9 @@ $('#pending').addEventListener('click', async e => {
 });
 input.addEventListener('input', () => { autosize(); LS.set(draftKey(), input.value); });
 $('#send').onclick = sendMsg;
-const key = k => current && api('/api/key', { acct: current.acct, id: current.id, key: k }).then(() => setTimeout(pollScreen, 250)).catch(e => toast(e.message));
+// keys go out one after another, in the order they were pressed
+let keyQ = Promise.resolve();
+const key = k => { if (!current) return; const c = current; keyQ = keyQ.then(() => api('/api/key', { acct: c.acct, id: c.id, key: k })).then(() => setTimeout(pollScreen, 200)).catch(e => toast(e.message)); return keyQ; };
 $('#stop').onclick = () => { key('Escape'); toast('Interrupt sent'); };
 $('#note').onclick = e => {
   if (e.target.id !== 'openbtn' || !current) return;
@@ -1809,7 +1813,7 @@ function askHTML(d) {
   const enterAs = ((d.hint || '').match(/Enter to ([^·]+)/i) || [])[1];
   const keys = owner && d.keys && d.keys.length ? `<div class="amode"><span>When I pick:</span><button class="btn ${!askMode ? 'on' : ''}" data-amode="">${esc((enterAs || 'choose it').trim())}</button>${d.keys.map(k => `<button class="btn ${askMode === k.key ? 'on' : ''}" data-amode="${esc(k.key)}" title="Presses ${esc(k.key)} on your choice">${esc(k.label)}</button>`).join('')}</div>` : '';
   const adjust = (d.adjust || []).map(a => `<div class="adj"><span>${esc(a)}</span>${owner ? '<button class="btn" data-k="Left" title="←">←</button><button class="btn" data-k="Right" title="→">→</button>' : ''}</div>`).join('');
-  const foot = owner ? `${adjust}<div class="foot">${multi ? '<button class="btn primary" data-k="Right">Next →</button>' : ''}<button class="btn" data-k="Escape">Cancel (Esc)</button></div>`
+  const foot = owner ? `${adjust}<div class="foot">${multi ? '<button class="btn primary" data-k="Right">Next →</button>' : ''}<button class="btn" data-k="Escape">Cancel (Esc)</button><span class="kbhint">Keyboard: ↑ ↓ to move · Enter or 1-9 to pick${d.amend ? ' · Tab to add a note' : ''}${(d.adjust || []).length ? ' · ← → to adjust' : ''} · Esc to cancel</span></div>`
     : '<div class="wait">View only · someone with chat access has to answer this.</div>';
   return `<div class="ask"><div class="ah"><span>Claude is asking</span><span class="grow"></span><button class="btn" data-term>Terminal</button></div>${tabs}
     ${d.title ? `<div class="atitle">${esc(d.title)}</div>` : ''}${d.lead ? `<div class="q">${esc(d.question)}</div>${body}` : `${body}<div class="q">${esc(d.question)}</div>`}
@@ -2107,6 +2111,49 @@ $('#movego').onclick = async () => {
     [1500, 4000, 8000].forEach(t => setTimeout(refreshList, t));
   } catch (e) { toast(e.message); btn.disabled = false; renderMove(); }
 };
+
+// ---------------- keyboard for Claude's questions, menus and panels ----------------
+// While a card is up, the keyboard works it the way it works the terminal: ↑ ↓ move, Enter picks, 1-9 pick straight away,
+// Esc cancels, ← → change a setting like effort, and letter shortcuts (like s for "this session only") do their thing.
+// Text boxes keep their keys, and so does the message box once you've typed something in it.
+const NAV = { ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Enter: 'Enter', Escape: 'Escape', ' ': 'Space', PageUp: 'PageUp', PageDown: 'PageDown', Home: 'Home', End: 'End' };
+function cardKeysFree() {
+  const a = document.activeElement;
+  if (a && a !== document.body && a !== input && a.matches('input, textarea, select, [contenteditable="true"]')) return false;
+  if (a === input && input.value.trim()) return false;
+  if (!pop.hidden || [...document.querySelectorAll('#appdlg, #movedlg, #sharedlg, #peopledlg, #bugdlg')].some(d => !d.hidden)) return false;
+  return true;
+}
+function moveCursor(d, dir) { // show the move at once; the next screen read confirms it
+  let c = d.options.findIndex(o => o.cursor); if (c < 0) return;
+  const next = c + dir; if (next < 0 || next >= d.options.length) return;
+  d.options[c].cursor = false; d.options[next].cursor = true;
+  $('#live').querySelectorAll('.ask .opt[data-oi]').forEach(b => b.classList.toggle('cursor', +b.dataset.oi === next));
+}
+document.addEventListener('keydown', e => {
+  const st = liveState, s = curSession();
+  if (!current || !st || !(st.dialog || st.panel) || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+  if (!(me.owner || (s && s.access === 'chat')) || !cardKeysFree()) return;
+  const d = st.dialog;
+  let k = NAV[e.key] || (e.key === 'Tab' ? (e.shiftKey ? 'BTab' : 'Tab') : '');
+  if (e.key === 'Backspace') k = 'BSpace';
+  if (!k && /^[0-9]$/.test(e.key)) k = e.key;
+  if (!k && /^[a-z]$/i.test(e.key)) { // only the letters the card itself offers
+    const hint = (d ? d.hint : st.panel.hint) || '';
+    if (hint.split(/\s+·\s+/).some(p => new RegExp('^' + e.key + '\\s+to\\s', 'i').test(p)) || (d && /^[yn]$/i.test(e.key) && d.options.some(o => /^(yes|no)\b/i.test(o.label)))) k = e.key.toLowerCase();
+  }
+  if (!k) return;
+  e.preventDefault(); e.stopPropagation();
+  if (d) {
+    const cur = d.options.find(o => o.cursor);
+    if (k === 'Up' || k === 'Down') moveCursor(d, k === 'Up' ? -1 : 1);
+    if (k === 'Enter' && cur && cur.type) { const n = cur.n; askOpen = 't' + n; renderLive(); setTimeout(() => { const i = $(`#live .tin input[data-for="${askOpen}"]`); if (i) i.focus(); }, 0); return; }
+    if (k === 'Tab' && d.amend && cur && cur.n && !cur.type) { askOpen = 'n' + cur.n; renderLive(); setTimeout(() => { const i = $(`#live .tin input[data-for="${askOpen}"]`); if (i) i.focus(); }, 0); return; }
+    if (k === 'Enter' && askMode && cur && !cur.expand && d.keys && d.keys.some(x => x.key === askMode)) { key(askMode); askMode = ''; return; }
+  }
+  if (k === 'Escape') askOpen = null;
+  key(k);
+}, true);
 
 // ---------------- subagents ----------------
 // An Agent step becomes a card. Open it to watch what that agent is doing: its messages and every tool it runs, read

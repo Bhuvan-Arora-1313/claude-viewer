@@ -18,7 +18,7 @@ So I put a web page on top of it. Claude Code still runs in tmux like before. Th
 
 **You see what Claude is doing right now.** The spinner line, the tool it's running, how long it's been thinking, how many tokens it's written. Markdown renders, code gets highlighted, and tool calls fold into a tidy list you can open when you want the details.
 
-**Questions and menus become buttons.** When Claude asks "Do you want to make this edit?", you get the diff and one button per option. Pick an option and add a note ("no, call it b.txt") the way Tab does in the terminal. Multiple choice questions work too, including multi-select and "type your own answer". Pickers like `/model` work the same way: choose a model, decide whether it's saved as your default or used for this session only, change the effort with ← →, or open **More models**.
+**Questions and menus become buttons.** When Claude asks "Do you want to make this edit?", you get the diff and one button per option. Pick an option and add a note ("no, call it b.txt") the way Tab does in the terminal. Multiple choice questions work too, including multi-select and "type your own answer". Pickers like `/model` work the same way: choose a model, decide whether it's saved as your default or used for this session only, change the effort with ← →, or open **More models**. The keyboard works on these cards like it does in the terminal: ↑ ↓ to move, Enter or a number to pick, ← → to adjust, Tab to add a note, letter shortcuts like `s`, and Esc to cancel.
 
 ![Claude asking for permission to edit a file, shown as a card with buttons](docs/question.jpg)
 
