@@ -577,6 +577,26 @@ async function sendText(pane, text) {
   tmuxRun(['paste-buffer', '-p', '-r', '-d', '-b', 'claude-viewer', '-t', pane]);
   await sleep(Math.min(1200, 150 + text.length / 20));
   tmuxRun(['send-keys', '-t', pane, 'Enter']);
+  // Claude can still be turning pasted image paths into [Image #n] when that Enter arrives, and then it is swallowed and
+  // the message just sits in the box. Watch the box for a while and press Enter again until it empties.
+  // Only press again while the box still holds this message (its last words, or an image it became), never a greyed-out
+  // suggestion Claude shows in an empty box.
+  const flat = s => s.replace(/\s+/g, '');
+  const tail = flat(text.split('\n').filter(l => !/^\s*\/\S+\.(png|jpe?g|gif|webp)\s*$/i.test(l)).join('\n')).slice(-24);
+  const ours = s => (tail && flat(s).includes(tail)) || /\[Image #\d+\]/.test(s);
+  for (let t = 0, last = Date.now(); t < 40; t++) {
+    await sleep(300);
+    const left = boxText(pane);
+    if (!left || !ours(left)) return; // sent (or a dialog/panel took over the screen)
+    if (Date.now() - last >= 1500) { tmuxRun(['send-keys', '-t', pane, 'Enter']); last = Date.now(); }
+  }
+}
+// what is typed in Claude's message box right now: '' when empty, null when the box is not on screen
+function boxText(pane) {
+  let L; try { L = tmuxRun(['capture-pane', '-p', '-J', '-t', pane]).replace(/\s+$/, '').split('\n').map(l => l.replace(/\s+$/, '')); } catch { return null; }
+  const rules = []; L.forEach((l, i) => { if (RULE.test(l)) rules.push(i); });
+  if (parseBtw(L) || parseDialog(L, rules) || !promptVisible(L, rules)) return null;
+  return L.slice(rules[rules.length - 2] + 1, rules[rules.length - 1]).map(l => l.replace(/^[❯!#>] ?/, '')).join('\n').trim();
 }
 
 function openInTmux(acct, id, trustFrom = acct) {
