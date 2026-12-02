@@ -1414,7 +1414,7 @@ function userHTML(it) {
 
 function render(it) {
   switch (it.k) {
-    case 'user': { const ps = [...$('#pending').children], p = ps.find(x => x.dataset.text && it.text && x.dataset.text.trim() === it.text.trim()) || ps.find(x => !x.classList.contains('lost')); if (p) p.remove(); }
+    case 'user': { lastUserShown = Date.now(); const ps = [...$('#pending').children], p = ps.find(x => x.dataset.text && it.text && x.dataset.text.trim() === it.text.trim()) || ps.find(x => !x.classList.contains('lost')); if (p) p.remove(); }
       pinTag(addBlock(`<div><div class="bubble">${userHTML(it)}</div><div class="time">${it.midturn ? '<span title="Claude took this in while it was already working, so it may not have replied to it directly">sent while Claude was working · </span>' : ''}${clock(it.ts)}</div></div>`, 'user'), it); break;
     case 'asst': { const d = addBlock(md(it.text), 'asst'); enhance(d); pinTag(d, it); break; }
     case 'note': addBlock(`<span>↻ ${esc(it.text)}</span><span class="time">${clock(it.ts)}</span>`, 'note'); break;
@@ -1583,13 +1583,14 @@ async function flushHeld() {
   const list = getHeld(); if (!list.length) return;
   if (liveState.busy !== false || liveState.dialog) return; // wait for Claude to be idle at its prompt
   heldSending = true;
-  try { await api('/api/send', { acct: current.acct, id: current.id, text: list[0].text }); setHeld(getHeld().slice(1)); }
-  catch (e) { toast(e.message); }
+  const h = list[0];
+  try { await api('/api/send', { acct: current.acct, id: current.id, text: h.text, since: h.at }); setHeld(getHeld().filter(x => x.at !== h.at)); }
+  catch (e) { if (/already has/.test(e.message)) setHeld(getHeld().filter(x => x.at !== h.at)); toast(e.message); }
   finally { setTimeout(() => { heldSending = false; }, 2500); }
 }
 async function sendHeldNow(i) {
   const list = getHeld(), h = list[i]; if (!h) return;
-  try { await api('/api/send', { acct: current.acct, id: current.id, text: h.text, now: true }); list.splice(i, 1); setHeld(list); toast('Sent now. Claude takes it in at its next step.'); setTimeout(pollScreen, 300); }
+  try { await api('/api/send', { acct: current.acct, id: current.id, text: h.text, now: true, since: h.at }); setHeld(getHeld().filter(x => x.at !== h.at)); toast('Sent now. Claude takes it in at its next step.'); setTimeout(pollScreen, 300); }
   catch (e) { toast(e.message); }
 }
 document.addEventListener('click', e => {
@@ -1597,6 +1598,7 @@ document.addEventListener('click', e => {
   const x = e.target.closest('[data-heldx]'); if (x) { const list = getHeld(), h = list.splice(+x.dataset.heldx, 1)[0]; setHeld(list); if (h && !input.value.trim()) { input.value = h.text; autosize(); } toast('Cancelled. The text is back in the box.'); }
 });
 
+let lastUserShown = 0; // when a message of yours last appeared in the chat (a reply can beat the send's own answer)
 async function sendMsg() {
   if (!current || input.disabled) return;
   if (liveState && liveState.dialog) { toast('Claude is asking a question. Answer it above first.'); return; }
@@ -1608,18 +1610,21 @@ async function sendMsg() {
   if (!text.trim()) return;
   if (isBusy(curSession()) && !sendMsg.now && !/^\/btw\s/.test(text.trim())) { holdMsg(text); return; }
   $('#send').disabled = true;
+  const sentAt = Date.now();
   try {
     await api('/api/send', { acct: current.acct, id: current.id, text });
     input.value = ''; autosize(); LS.set(draftKey(), ''); atts = []; renderAtts(); quotes = []; renderQuotes();
     { const n = cmdOf(text.trim()); if (n) LS.set('recentCmds', [n, ...LS.get('recentCmds', []).filter(x => x !== n)].slice(0, 8)); }
     $('#inhl').innerHTML = ''; input.classList.remove('cmd');
     if (/^\/btw\s/.test(text.trim())) { setTimeout(pollScreen, 300); return; } // its question and answer show in the Side question card
+    if (lastUserShown >= sentAt) return; // it is already in the chat
     const d = document.createElement('div'); d.className = 'msg user pending';
     d.innerHTML = `<div><div class="bubble">${userHTML({ text })}</div><div class="time"></div></div>`;
     $('#pending').appendChild(d); scroller.scrollTop = scroller.scrollHeight;
-    d.dataset.text = text;
+    d.dataset.text = text; d.dataset.at = sentAt;
     setTimeout(() => { // never let a message vanish quietly: if it hasn't shown up, say so
       if (!d.isConnected || (liveState && liveState.queued && liveState.queued.length)) return;
+      if (lastUserShown >= sentAt) { d.remove(); return; }
       d.classList.add('lost');
       d.querySelector('.time').innerHTML = `Not in the chat yet · Claude may not have received it <button class="btn" data-resend>Resend</button><button class="btn" data-dismiss>Dismiss</button>`;
     }, 30000);
@@ -1689,7 +1694,8 @@ $('#pending').addEventListener('click', async e => {
   const m = e.target.closest('.pending'); if (!m) return;
   if (e.target.closest('[data-dismiss]')) { m.remove(); return; }
   if (!e.target.closest('[data-resend]') || !current) return;
-  try { await api('/api/send', { acct: current.acct, id: current.id, text: m.dataset.text }); m.remove(); toast('Sent again'); } catch (err) { toast(err.message); }
+  try { await api('/api/send', { acct: current.acct, id: current.id, text: m.dataset.text, since: +m.dataset.at || 0 }); m.remove(); toast('Sent again'); }
+  catch (err) { if (/already has/.test(err.message)) m.remove(); toast(err.message); }
 });
 input.addEventListener('input', () => { autosize(); LS.set(draftKey(), input.value); });
 $('#send').onclick = sendMsg;

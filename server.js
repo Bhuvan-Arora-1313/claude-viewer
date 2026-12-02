@@ -1242,6 +1242,13 @@ async function handle(req, res, via) {
         if (!text) return send(res, 400, { error: 'empty message' });
         // A guest's message is labelled, which also stops it starting with / (commands), ! (shell) or # (memory).
         // label guests' messages with their name; slash commands go in as typed so they still work, and are logged instead
+        // A resend (or a held message another tab already sent) must not go in twice: if the chat got this text after
+        // it was first sent, say so instead.
+        if (+body.since > 0) {
+          const c = load(findTranscript(acct, id)), core = text.split('\n').filter(l => !/^\s*\/\S+\.\w{2,5}\s*$/.test(l)).join(' ').replace(/\s+/g, ' ').trim().slice(0, 300);
+          if (c && core && c.items.some(it => it.k === 'user' && Date.parse(it.ts) >= +body.since - 3000 && String(it.text || '').replace(/\s+/g, ' ').includes(core)))
+            return send(res, 409, { error: 'Claude already has this message, so it was not sent again.' });
+        }
         if (!user.owner) { text = guestText(user, text, acct, id); console.log(new Date().toISOString().slice(11, 19), `${user.login} sent a message in ${acct}/${id}`); }
         await closeBtw(p.pane, id);
         let scr = null;
