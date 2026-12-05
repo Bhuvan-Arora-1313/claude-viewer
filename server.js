@@ -311,6 +311,10 @@ function listSessions() {
     const [acct, id] = k.split('/'); const file = findTranscript(acct, id);
     if (file) byKey.set(k, { acct, id, file, live: true, status: 'starting', tmux: L.name, canSend: true, where: 'tmux' });
   }
+  for (const a of Object.keys(C.agy)) for (const sid of AGY.openChats(a)) {
+    const k = a + '/' + sid; if (byKey.has(k)) continue;
+    const file = findTranscript(a, sid); if (file) byKey.set(k, { acct: a, id: sid, file, live: false });
+  }
   for (const k of [...org.pins, ...org.groups.flatMap(g => g.items)]) {
     if (byKey.has(k)) continue;
     const [acct, id] = k.split('/'); const file = findTranscript(acct, id);
@@ -320,8 +324,9 @@ function listSessions() {
   for (const s of byKey.values()) {
     const c = load(s.file); if (!c) continue;
     if (!c.meta.prompts && !s.live) continue; // empty chats
+    const agyOpen = AGY.has(s.acct) && AGY.isOpen(s.acct, s.id);
     out.push({
-      acct: s.acct, id: s.id, live: s.live, status: s.status, tmux: s.tmux || null, where: s.where || null, canSend: !!s.canSend || AGY.has(s.acct),
+      acct: s.acct, id: s.id, live: s.live || agyOpen, status: s.status || (agyOpen ? 'idle' : undefined), tmux: s.tmux || null, where: s.where || null, canSend: !!s.canSend || AGY.has(s.acct),
       ...(AGY.has(s.acct) ? { kind: 'agy', conv: AGY.conv(s.acct, s.id), where: 'Antigravity' } : {}),
       title: c.meta.custom || c.meta.ai || s.name || c.meta.first || 'Untitled',
       first: c.meta.first || '', last: c.meta.last || '', cwd: c.meta.cwd || '', updated: c.meta.lastTs || c.mtime, count: c.items.length,
@@ -745,6 +750,7 @@ async function handoff(from, to, id) {
       if (alive(p.pid)) throw new Error('Claude did not close. Nothing was moved.');
     }
   }
+  if (AGY.has(from)) AGY.setOpen(from, id, false); // the copy left behind goes to Past chats, like a closed Claude window
   let tmux;
   if (AGY.has(to)) {
     AGY.adopt(to, id, file, cwd, AGY.has(from) ? `Antigravity, account “${C.agy[from].label}”` : `Claude Code, account ${from.toUpperCase()}`);
@@ -1309,6 +1315,7 @@ async function handle(req, res, via) {
           if (!text) return send(res, 400, { error: 'empty message' });
           return send(res, 200, { ok: true, ...AGY.send(acct, id, text) });
         }
+        if (u.pathname === '/api/close') { AGY.close(acct, id); return send(res, 200, { ok: true }); }
         if (u.pathname === '/api/key') {
           if (body.key === 'Escape') return send(res, 200, { ok: AGY.stop(acct, id) });
           return send(res, 400, { error: 'Antigravity chats have no terminal keys.' });

@@ -121,6 +121,8 @@ module.exports = function makeAgy({ C, load, findTranscript, fileIndex }) {
     child.on('error', e => { run.err += e.message; });
     child.on('close', code => {
       try { fs.unlinkSync(pidFile); } catch { }
+      if (run.ctx && chats(acct)[sid]) { chats(acct)[sid].ctx = run.ctx; saveChats(acct); }
+      modelAt[acct] = 0;
       if (!run.done) {
         const why = run.stopped ? 'Stopped.' : `Antigravity stopped without answering${code ? ` (exit ${code})` : ''}.${run.err.trim() ? '\n\n' + run.err.trim().split('\n').slice(-6).join('\n') : ''}`;
         write(acct, sid, cwd, asstLine([{ type: 'text', text: '⚠ ' + why }]));
@@ -138,6 +140,7 @@ module.exports = function makeAgy({ C, load, findTranscript, fileIndex }) {
     }
     const s = j.step_update;
     if (s) {
+      if (s.usage && (s.usage.input_tokens || s.usage.cache_read_tokens)) run.ctx = (s.usage.input_tokens || 0) + (s.usage.cache_read_tokens || 0) + (s.usage.output_tokens || 0);
       if (s.step_type === 'agent_response') {
         if (s.text_delta) run.texts[s.step_index] = (run.texts[s.step_index] || '') + s.text_delta;
         if (s.state === 'DONE') {
@@ -174,7 +177,14 @@ module.exports = function makeAgy({ C, load, findTranscript, fileIndex }) {
   }
 
   // send a message: written to the chat at once, then run (or queued while the last one is still running)
+  // A Gemini chat stays under "Running now" from when it starts (or moves here) until you close it, like a Claude window.
+  const isOpen = (acct, sid) => busy(acct, sid) || !!(chats(acct)[sid] || {}).open;
+  const openChats = acct => Object.keys(chats(acct)).filter(sid => isOpen(acct, sid));
+  function setOpen(acct, sid, open) { const m = chats(acct)[sid] || (chats(acct)[sid] = {}); if (!!m.open === open) return; m.open = open; saveChats(acct); }
+  function close(acct, sid) { stop(acct, sid); setOpen(acct, sid, false); }
+
   function send(acct, sid, text) {
+    setOpen(acct, sid, true);
     const meta = chats(acct)[sid];
     const file = findTranscript(acct, sid), c = file && load(file);
     const cwd = (meta && meta.cwd) || (c && c.meta.cwd) || HOME;
@@ -191,13 +201,40 @@ module.exports = function makeAgy({ C, load, findTranscript, fileIndex }) {
     setTimeout(() => { try { run.child.kill('SIGTERM'); } catch { } }, 3000);
     return true;
   }
-  const state = (acct, sid) => { const r = runs.get(acct + '/' + sid); return r ? { ...r.state, queued: r.queue.length ? r.queue.slice() : null } : { busy: false }; };
+  // the line under the message box: model, weekly limit, how much of the chat Gemini is holding, account
+  const modelAt = {}, modelName = {};
+  function model(acct) { // the model Antigravity last told its log it was using
+    if (Date.now() - (modelAt[acct] || 0) > 60000) {
+      modelAt[acct] = Date.now();
+      const log = path.join(accounts[acct].home || HOME, '.gemini', 'antigravity-cli', 'cli.log');
+      try {
+        const st = fs.statSync(log), fd = fs.openSync(log, 'r'), n = Math.min(st.size, 256 * 1024), b = Buffer.alloc(n);
+        fs.readSync(fd, b, 0, n, st.size - n); fs.closeSync(fd);
+        const all = [...b.toString('utf8').matchAll(/model override to backend: label="([^"]+)"/g)];
+        if (all.length) modelName[acct] = all[all.length - 1][1];
+      } catch { }
+    }
+    return modelName[acct] || 'Gemini';
+  }
+  function statusLine(acct, sid) {
+    const out = [model(acct)];
+    const u = usage(acct);
+    if (u && u.week) {
+      const left = (u.week.resets_at || 0) - Date.now() / 1000, d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600), m = Math.floor(left % 3600 / 60);
+      out.push(`wk ${u.week.pct}%${left > 0 ? ` (↻ ${d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`})` : ''}`);
+    } else if (u && u.signedOut) out.push('not signed in');
+    const ctx = (runs.get(acct + '/' + sid) || {}).ctx || (chats(acct)[sid] || {}).ctx;
+    if (ctx) out.push(`context ${ctx >= 1000 ? Math.round(ctx / 1000) + 'k' : ctx} tokens`);
+    out.push(accounts[acct].label);
+    return out;
+  }
+  const state = (acct, sid) => { const r = runs.get(acct + '/' + sid); return { ...(r ? { ...r.state, queued: r.queue.length ? r.queue.slice() : null } : { busy: false }), status: statusLine(acct, sid) }; };
 
   // a new chat in a folder
   function newChat(acct, cwd, prompt) {
     const sid = uuid();
     cwd = cwd && fs.existsSync(cwd) ? path.resolve(cwd) : HOME;
-    chats(acct)[sid] = { cwd, created: Date.now() }; saveChats(acct);
+    chats(acct)[sid] = { cwd, created: Date.now(), open: true }; saveChats(acct);
     write(acct, sid, cwd, userLine(prompt));
     start(acct, sid, prompt, cwd);
     return sid;
@@ -231,7 +268,7 @@ module.exports = function makeAgy({ C, load, findTranscript, fileIndex }) {
     const old = findTranscript(acct, sid); if (old && old !== dst) { try { fs.unlinkSync(old); } catch { } }
     fs.copyFileSync(srcFile, dst);
     fileIndex.set(acct + '/' + sid, dst); chain.delete(dst);
-    chats(acct)[sid] = { cwd, conv: null, from: fromName, adopted: Date.now() }; saveChats(acct);
+    chats(acct)[sid] = { cwd, conv: null, from: fromName, adopted: Date.now(), open: true }; saveChats(acct);
   }
 
   // ---------- weekly limit, from `agy usage` (checked at most every 5 minutes, in the background) ----------
@@ -252,5 +289,5 @@ module.exports = function makeAgy({ C, load, findTranscript, fileIndex }) {
     return u.data;
   }
 
-  return { BIN, accounts, has, env, command, conv, send, stop, state, busy, newChat, adopt, usage };
+  return { BIN, accounts, has, env, command, conv, send, stop, close, isOpen, openChats, setOpen, state, busy, newChat, adopt, usage };
 };

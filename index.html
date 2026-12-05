@@ -1178,7 +1178,7 @@ function renderList() {
   const rest = shown.filter(s => !pinned.has(skey(s)) && !grouped.has(skey(s)));
   const live = rest.filter(s => s.live), past = rest.filter(s => !s.live);
   const ungroupDrop = own && (org.groups.length || org.pins.length) ? 'drop' : '';
-  if (live.length) html += `<div class="group ${ungroupDrop}" data-drop="none" title="Claude is open on these chats right now">Running now · ${live.length}</div>` + live.map(row).join('');
+  if (live.length) html += `<div class="group ${ungroupDrop}" data-drop="none" title="Claude or Gemini is open on these chats right now">Running now · ${live.length}</div>` + live.map(row).join('');
   if (past.length) html += `<div class="group ${ungroupDrop}" data-drop="none" title="Earlier chats that are not open anywhere">Past chats</div>` + past.map(row).join('');
   if (!shown.length) html += `<div class="group">${!me.owner && !sessions.length ? 'Nothing has been shared with you yet' : 'No sessions match'}</div>`;
   if (own && !q) html += `<button class="newgroup" data-newgroup>＋ New group</button>`;
@@ -1916,10 +1916,16 @@ function renderStatus() {
       return `<span class="plain">${esc(x)}</span>`;
     }).join('');
     if (st.mode) html += `<span class="mode">⏵⏵ ${esc(st.mode)}</span>`;
+    if (s.kind === 'agy' && me.owner) html += `<button class="btn" id="agyclosechat" title="Close this Gemini chat: it moves to Past chats, and opens again when you write in it">Close</button>`;
   }
   const el = $('#statusbar');
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
 }
+
+$('#statusbar').addEventListener('click', e => {
+  if (e.target.id !== 'agyclosechat' || !current) return;
+  api('/api/close', { acct: current.acct, id: current.id }).then(() => { toast('Closed · it is under Past chats'); refreshList(); }).catch(err => toast(err.message));
+});
 
 // ---------------- sharing (owner) ----------------
 let shareData = { shares: [], people: [] };
