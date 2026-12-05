@@ -141,6 +141,8 @@ How it reads Antigravity: every conversation has a readable log at `~/.gemini/an
 - **Gemini → Claude** is the same as a move between Claude accounts. Antigravity closes (`/exit`), the chat is written as a Claude chat file with Gemini's turns and tools in it, and `claude --resume` opens it in the same window.
 - **Claude → Gemini** (or between Gemini accounts): Antigravity can't open another app's chat, so the conversation as Claude has it now is saved to a file. That's the summary from Claude's last compaction plus everything since, with tool output. `agy` then starts in tmux with one short message asking it to read that file.
 
+**From a terminal**, `node cli.js move <from> <to> [-l] [-n]` does the same moves for the current folder's latest chat (`-l` to pick one, `-n` to copy without opening), and `node cli.js agy <account> [agy options]` starts Antigravity on an account. Wrap them in shell functions, for example `agy-h() { node ~/claude-viewer/cli.js agy h "$@"; }`. The dashboard and `cli.js` share the conversion code (`agy.js`, `handoff.js`).
+
 Only you can write in Gemini chats. If you share one, the guest gets view only, because `guard.js` can't watch Antigravity.
 
 ## How it works

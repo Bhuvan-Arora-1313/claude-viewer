@@ -72,10 +72,15 @@ module.exports = function makeAgy({ C }) {
     let m = metaCache[acct]; let mt = 0; try { mt = fs.statSync(f).mtimeMs; } catch { }
     if (!m || m.mt !== mt) { const j = C.readJSON(f) || {}; m = metaCache[acct] = { mt, c: j.conversations || {} }; }
     const s = (m.c[id] || {}).summary || {};
-    const uri = (s.WorkspaceURIs || [])[0] || '';
-    let cwd = ''; try { cwd = uri.startsWith('file://') ? decodeURIComponent(new URL(uri).pathname) : ''; } catch { }
-    if (!cwd) cwd = cwdOf[acct + '/' + id] || '';
+    // the folder agy runs in: seen running, or its "last chat in this folder" list. WorkspaceURIs is a fallback only,
+    // since with --add-dir it lists the added folder (a moved chat's handoff folder) and not the one agy started in
+    let cwd = cwdOf[acct + '/' + id] || '';
     if (!cwd) { const last = C.readJSON(path.join(root(acct), 'cache', 'last_conversations.json')) || {}; cwd = Object.keys(last).find(k => last[k] === id) || ''; }
+    const handoff = path.join(C.DATA, 'handoff');
+    for (const uri of cwd ? [] : s.WorkspaceURIs || []) {
+      let d = ''; try { d = uri.startsWith('file://') ? decodeURIComponent(new URL(uri).pathname) : ''; } catch { }
+      if (d && path.resolve(d) !== handoff) { cwd = d; break; }
+    }
     return { cwd, title: s.Title || '' };
   }
   const cwdOf = {}; // folders of chats seen running

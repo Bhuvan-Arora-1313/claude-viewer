@@ -812,37 +812,8 @@ async function moveChat(from, to, id) {
 // Into Claude: the chat is written as a Claude chat file (Gemini's turns and tools included) and reopened with
 // `claude --resume`, like a move between Claude accounts. Into Antigravity: it can't open another app's chat, so the
 // conversation as the other side has it now goes in a file, and agy starts in tmux with a short note to read it.
-const MAX_CTX = 1200000; // characters of conversation handed to Antigravity (about 300k tokens); the oldest part goes first
-function contextText(from, file, c) {
-  const parts = [], clip = (t, n = 20000) => { t = String(t || ''); return t.length > n ? t.slice(0, n) + `\n… (${t.length - n} more characters)` : t; };
-  if (AGY.has(from)) {
-    for (const it of c.items) {
-      if (it.k === 'user') parts.push(`### User\n${it.text}`);
-      else if (it.k === 'asst') parts.push(`### Assistant\n${it.text}`);
-      else if (it.k === 'tool') parts.push(`Tool call: ${it.name}\n${clip(JSON.stringify(it.input, null, 1))}`);
-      else if (it.k === 'result') parts.push(`Result:\n${clip(it.text)}`);
-    }
-  } else {
-    // what Claude itself has in mind now: after its last compaction, the summary it made and everything since
-    const lines = fs.readFileSync(file, 'utf8').split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
-    let from0 = 0; lines.forEach((j, i) => { if (j.type === 'system' && j.subtype === 'compact_boundary') from0 = i; });
-    for (const j of lines.slice(from0)) {
-      if (j.isSidechain || (j.type !== 'user' && j.type !== 'assistant')) continue;
-      const content = j.message && j.message.content;
-      if (j.type === 'user' && typeof content === 'string') {
-        if (j.isMeta || /^<(local-command|command-name|bash-)/.test(content)) continue;
-        parts.push(j.isCompactSummary ? `### Summary of the earlier conversation\n${stripReminders(content)}` : `### User\n${stripReminders(content)}`);
-      } else if (Array.isArray(content)) for (const b of content) {
-        if (b.type === 'text' && b.text && !j.isMeta) parts.push(`### ${j.type === 'user' ? 'User' : 'Assistant'}\n${j.type === 'user' ? stripReminders(b.text) : b.text}`);
-        else if (b.type === 'tool_use') parts.push(`Tool call: ${b.name}\n${clip(JSON.stringify(b.input, null, 1))}`);
-        else if (b.type === 'tool_result') parts.push(`Result${b.is_error ? ' (error)' : ''}:\n${clip(resultText(b.content))}`);
-      }
-    }
-  }
-  let t = parts.join('\n\n');
-  if (t.length > MAX_CTX) t = '[… the oldest part of the conversation is left out …]\n\n' + t.slice(-MAX_CTX);
-  return t;
-}
+const H = require('./handoff');
+const contextText = (from, file, c) => AGY.has(from) ? H.itemsText(c.items) : H.claudeText(file);
 async function closeIn(p, agy) { // type /exit into the window and wait for the process to end
   tmuxRun(['send-keys', '-t', p.tmux.pane, 'C-u']);
   tmuxRun(['send-keys', '-t', p.tmux.pane, '-l', '/exit']); await sleep(400);
@@ -889,11 +860,9 @@ async function handoff(from, to, id) {
     return { acct: to, id, tmux };
   }
   // into Antigravity
-  const dir = path.join(C.DATA, 'handoff'); fs.mkdirSync(dir, { recursive: true });
-  const f = path.join(dir, `${id}.md`);
+  const dir = path.join(C.DATA, 'handoff');
   const fromName = AGY.has(from) ? `Antigravity (${C.agy[from].label})` : `Claude Code (account ${from.toUpperCase()})`;
-  fs.writeFileSync(f, `# ${title}\n\nMoved from ${fromName} on ${new Date().toISOString().slice(0, 16).replace('T', ' ')}. Folder: ${cwd}\n\n${contextText(from, file, c)}\n`);
-  const note = `This chat was moved here from ${fromName}. The conversation so far is in ${f} - read all of it, then reply in one line that you're ready, and wait for my next message.`;
+  const { note } = H.writeHandoff(dir, id, { title, fromName, cwd, text: contextText(from, file, c) });
   const pane = p ? p.tmux.pane : newTmux(freeName(title), cwd), name = p ? p.tmux.name : tmuxRun(['display-message', '-p', '-t', pane, '#{session_name}']).trim();
   if (!p) await sleep(600);
   typeCmd(pane, `${AGY.command(to)} --add-dir ${shq(dir)} -i ${ansiq(note)}`);
