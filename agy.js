@@ -1,0 +1,218 @@
+'use strict';
+// Antigravity (Google's Gemini agent, the `agy` command) chats in the viewer.
+// Each message runs `agy -p <text> --conversation <id> --output-format stream-json` in the chat's folder, and what
+// Antigravity does is written to a transcript in Claude Code's own format (data/agy/<account>/projects/…/<chat>.jsonl),
+// so the page shows it like any other chat. While a message runs, sessions/<pid>.json marks the chat as working.
+// Extra accounts each get their own home folder (~/.agy-homes/<id>) whose entries link back to your real home, except
+// .gemini, and keep their sign-in in a file there instead of the Keychain, so they never touch each other's login.
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { spawn, execFile } = require('child_process');
+
+module.exports = function makeAgy({ C, load, findTranscript, fileIndex }) {
+  const HOME = C.HOME;
+  const BIN = [path.join(HOME, '.local/bin/agy'), '/opt/homebrew/bin/agy', '/usr/local/bin/agy'].find(p => fs.existsSync(p)) || 'agy';
+  const accounts = C.agy; // id -> { dir, home, label }
+  const has = acct => !!accounts[acct];
+  const now = () => new Date().toISOString();
+  const uuid = () => crypto.randomUUID();
+
+  // ---------- account environment ----------
+  function syncHome(home) {
+    fs.mkdirSync(home, { recursive: true });
+    let names = []; try { names = fs.readdirSync(HOME); } catch { }
+    for (const n of names) {
+      if (n === '.gemini' || n === '.agy-homes' || n === '.Trash') continue;
+      const dst = path.join(home, n);
+      try { fs.lstatSync(dst); } catch { try { fs.symlinkSync(path.join(HOME, n), dst); } catch { } }
+    }
+  }
+  function env(acct) {
+    const a = accounts[acct];
+    const e = { ...process.env, PATH: `${path.dirname(BIN)}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin` };
+    delete e.CLAUDE_CONFIG_DIR; delete e.CLAUDECODE; delete e.CLAUDE_CODE_ENTRYPOINT;
+    if (a.home) { syncHome(a.home); e.HOME = a.home; e.AGY_CLI_FORCE_FILE_TOKEN_STORAGE = '1'; }
+    return e;
+  }
+  // the command that opens this account's Antigravity in a terminal
+  const command = acct => accounts[acct].home ? `HOME=${JSON.stringify(accounts[acct].home)} AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 ${BIN}` : BIN;
+
+  // ---------- chats: viewer chat id <-> Antigravity conversation id ----------
+  const indexFile = acct => path.join(accounts[acct].dir, 'chats.json');
+  const idx = {};
+  const chats = acct => idx[acct] || (idx[acct] = C.readJSON(indexFile(acct)) || {});
+  function saveChats(acct) { const f = indexFile(acct); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify(chats(acct), null, 1)); fs.renameSync(f + '.tmp', f); }
+  const conv = (acct, sid) => (chats(acct)[sid] || {}).conv || null;
+  function fileFor(acct, sid, cwd) {
+    const hit = findTranscript(acct, sid); if (hit) return hit;
+    const dir = path.join(accounts[acct].dir, 'projects', path.resolve(cwd).replace(/[^a-zA-Z0-9]/g, '-'));
+    fs.mkdirSync(dir, { recursive: true });
+    const f = path.join(dir, sid + '.jsonl'); fileIndex.set(acct + '/' + sid, f); return f;
+  }
+  function write(acct, sid, cwd, rec) {
+    fs.appendFileSync(fileFor(acct, sid, cwd), JSON.stringify({ uuid: uuid(), timestamp: now(), sessionId: sid, cwd, ...rec }) + '\n');
+  }
+  const userLine = (text, extra = {}) => ({ type: 'user', message: { role: 'user', content: text }, ...extra });
+  const asstLine = content => ({ type: 'assistant', message: { role: 'assistant', content } });
+
+  // ---------- running a message ----------
+  const runs = new Map();   // "acct/sid" -> { child, state, queue }
+  const sessDir = acct => path.join(accounts[acct].dir, 'sessions');
+  const busy = (acct, sid) => runs.has(acct + '/' + sid);
+
+  // Antigravity's tools, shown with the names the page already knows how to draw
+  function tool(name, p = {}) {
+    if (name === 'run_command') return { name: 'Bash', input: { command: p.CommandLine || p.command || '', ...(p.Cwd ? { description: 'in ' + p.Cwd } : {}) } };
+    const file = p.AbsolutePath || p.Path || p.TargetFile || p.FilePath || p.File;
+    if (/^(view_file|read_file)$/.test(name) && file) return { name: 'Read', input: { file_path: file } };
+    if (/^(write_file|write_to_file)$/.test(name) && file) return { name: 'Write', input: { file_path: file, content: p.CodeContent || p.Content || '' } };
+    if (/replace_file_content|sed_file/.test(name) && file) return { name: 'Edit', input: { file_path: file, ...(p.TargetContent ? { old_string: p.TargetContent, new_string: p.ReplacementContent || '' } : {}) } };
+    if (name === 'grep_search') return { name: 'Grep', input: { pattern: p.Query || p.Pattern || '', path: p.SearchPath || p.SearchDirectory || '' } };
+    if (name === 'find_by_name') return { name: 'Glob', input: { pattern: p.Pattern || '', path: p.SearchDirectory || '' } };
+    if (name === 'search_web') return { name: 'WebSearch', input: { query: p.query || p.Query || '' } };
+    if (name === 'read_url_content') return { name: 'WebFetch', input: { url: p.Url || p.url || '' } };
+    return { name, input: p };
+  }
+  const VERB = { run_command: 'Running a command', view_file: 'Reading', write_file: 'Writing', write_to_file: 'Writing', replace_file_content: 'Editing', multi_replace_file_content: 'Editing', grep_search: 'Searching', find_by_name: 'Searching', list_dir: 'Looking around', search_web: 'Searching the web', read_url_content: 'Reading a page' };
+
+  function start(acct, sid, prompt, cwd) {
+    const key = acct + '/' + sid;
+    const c = conv(acct, sid);
+    const args = ['-p', prompt, '--output-format', 'stream-json', ...(c ? ['--conversation', c] : [])];
+    if (!fs.existsSync(cwd)) cwd = HOME;
+    const child = spawn(BIN, args, { cwd, env: env(acct), stdio: ['ignore', 'pipe', 'pipe'] });
+    const run = { child, queue: (runs.get(key) || {}).queue || [], state: { busy: true, spinner: { verb: 'Thinking…', detail: '' }, activity: [] }, texts: {}, err: '', stopped: false };
+    runs.set(key, run);
+    const pidFile = path.join(sessDir(acct), `${child.pid}.json`);
+    try { fs.mkdirSync(sessDir(acct), { recursive: true }); fs.writeFileSync(pidFile, JSON.stringify({ pid: child.pid, sessionId: sid, status: 'busy', entrypoint: 'agy', cwd, updatedAt: Date.now() })); } catch { }
+    let buf = '';
+    child.stdout.on('data', d => {
+      buf += d; const lines = buf.split('\n'); buf = lines.pop();
+      for (const l of lines) { let j; try { j = JSON.parse(l); } catch { continue; } try { onEvent(acct, sid, cwd, run, j); } catch (e) { console.error('agy event:', e.message); } }
+    });
+    child.stderr.on('data', d => { run.err = (run.err + d).slice(-4000); });
+    child.on('error', e => { run.err += e.message; });
+    child.on('close', code => {
+      try { fs.unlinkSync(pidFile); } catch { }
+      if (!run.done) {
+        const why = run.stopped ? 'Stopped.' : `Antigravity stopped without answering${code ? ` (exit ${code})` : ''}.${run.err.trim() ? '\n\n' + run.err.trim().split('\n').slice(-6).join('\n') : ''}`;
+        write(acct, sid, cwd, asstLine([{ type: 'text', text: '⚠ ' + why }]));
+      }
+      runs.delete(key);
+      const next = run.queue.shift();
+      if (next) { const r = start(acct, sid, next, cwd); r.queue = run.queue; }
+    });
+    console.log(new Date().toISOString().slice(11, 19), `antigravity ${acct}/${sid} started (pid ${child.pid})`);
+    return run;
+  }
+  function onEvent(acct, sid, cwd, run, j) {
+    if (j.event === 'init' && j.conversation_id && conv(acct, sid) !== j.conversation_id) {
+      chats(acct)[sid] = { ...(chats(acct)[sid] || {}), conv: j.conversation_id, cwd }; saveChats(acct);
+    }
+    const s = j.step_update;
+    if (s) {
+      if (s.step_type === 'agent_response') {
+        if (s.text_delta) run.texts[s.step_index] = (run.texts[s.step_index] || '') + s.text_delta;
+        if (s.state === 'DONE') {
+          const t = (run.texts[s.step_index] || '').trim(); delete run.texts[s.step_index];
+          if (t) write(acct, sid, cwd, asstLine([{ type: 'text', text: t }]));
+          run.state.spinner = { verb: 'Thinking…', detail: '' }; run.state.activity = [];
+        } else {
+          const t = run.texts[s.step_index] || '';
+          run.state.spinner = { verb: t ? 'Writing…' : 'Thinking…', detail: '' };
+          run.state.activity = t ? t.split('\n').slice(-8) : [];
+        }
+      } else if (s.step_type === 'tool') {
+        const ti = s.tool_info || {}, name = s.tool_name || ti.name || 'tool';
+        if (s.state === 'DONE' || s.state === 'ERROR' || s.state === 'CANCELED') {
+          const id = `agy_${sid.slice(0, 8)}_${s.step_index}_${Date.now().toString(36)}`, t = tool(name, ti.parameters || {});
+          write(acct, sid, cwd, asstLine([{ type: 'tool_use', id, name: t.name, input: t.input }]));
+          const out = ti.output != null ? String(ti.output) : ti.error ? String(ti.error) : s.state === 'DONE' ? '(done)' : `(${s.state.toLowerCase()})`;
+          write(acct, sid, cwd, { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: out, is_error: s.state !== 'DONE' }] } });
+          run.state.spinner = { verb: 'Thinking…', detail: '' }; run.state.activity = [];
+        } else {
+          const p = ti.parameters || {};
+          run.state.spinner = { verb: VERB[name] || `Using ${name}`, detail: String(p.CommandLine || p.AbsolutePath || p.Path || p.Query || p.Url || '').slice(0, 120) };
+        }
+      }
+    }
+    if (j.event === 'result') {
+      run.done = true;
+      const r = j.result || {};
+      for (const k of Object.keys(run.texts)) { const t = run.texts[k].trim(); if (t) write(acct, sid, cwd, asstLine([{ type: 'text', text: t }])); }
+      run.texts = {};
+      if (r.status && r.status !== 'SUCCESS') write(acct, sid, cwd, asstLine([{ type: 'text', text: `⚠ Antigravity: ${r.error || r.status}${r.response ? '\n\n' + r.response : ''}` }]));
+    }
+  }
+
+  // send a message: written to the chat at once, then run (or queued while the last one is still running)
+  function send(acct, sid, text) {
+    const meta = chats(acct)[sid];
+    const file = findTranscript(acct, sid), c = file && load(file);
+    const cwd = (meta && meta.cwd) || (c && c.meta.cwd) || HOME;
+    write(acct, sid, cwd, userLine(text));
+    const key = acct + '/' + sid, run = runs.get(key);
+    if (run) { run.queue.push(text); return { queued: true }; }
+    start(acct, sid, text, cwd);
+    return { queued: false };
+  }
+  function stop(acct, sid) {
+    const run = runs.get(acct + '/' + sid); if (!run) return false;
+    run.queue.length = 0; run.stopped = true;
+    try { run.child.kill('SIGINT'); } catch { }
+    setTimeout(() => { try { run.child.kill('SIGTERM'); } catch { } }, 3000);
+    return true;
+  }
+  const state = (acct, sid) => { const r = runs.get(acct + '/' + sid); return r ? { ...r.state, queued: r.queue.length ? r.queue.slice() : null } : { busy: false }; };
+
+  // a new chat in a folder; `shown` is what the chat displays as your first message, `prompt` what Antigravity gets
+  function newChat(acct, cwd, prompt, shown) {
+    const sid = uuid();
+    cwd = cwd && fs.existsSync(cwd) ? path.resolve(cwd) : HOME;
+    chats(acct)[sid] = { cwd, created: Date.now() }; saveChats(acct);
+    write(acct, sid, cwd, userLine(shown || prompt));
+    start(acct, sid, prompt, cwd);
+    return sid;
+  }
+
+  // ---------- handing a conversation to another assistant ----------
+  function conversationText(items, max = 150000) {
+    const short = (s, n) => { s = String(s || ''); return s.length > n ? s.slice(0, n) + ' …' : s; };
+    const parts = [];
+    for (const it of items) {
+      if (it.k === 'user' && it.text) parts.push(`### User\n${it.text}`);
+      else if (it.k === 'asst' && it.text) parts.push(`### Assistant\n${it.text}`);
+      else if (it.k === 'tool') parts.push(`(tool: ${it.name} ${short(JSON.stringify(it.input), 400)})`);
+      else if (it.k === 'result') parts.push(`(result: ${short(it.text, 500)})`);
+      else if (it.k === 'cmd') parts.push(`(command: ${it.text})`);
+      else if (it.k === 'bash') parts.push(`(shell: ${it.text})`);
+    }
+    let s = parts.join('\n\n');
+    if (s.length > max) s = s.slice(0, 20000) + '\n\n[… the middle of the conversation is left out …]\n\n' + s.slice(-(max - 20000));
+    return s;
+  }
+  const askText = (fromLabel, cwd) => `The user moved this conversation to you from ${fromLabel}. ` +
+    `Read the conversation so far, then continue from where it stopped: if the last request was not finished, carry on with it; ` +
+    `otherwise reply in one or two lines saying where things stand, and wait for the user's next message. Working folder: ${cwd}.`;
+
+  // ---------- weekly limit, from `agy usage` (checked at most every 5 minutes, in the background) ----------
+  const usageCache = {};
+  function usage(acct) {
+    const u = usageCache[acct] || (usageCache[acct] = { at: 0, data: null, running: false });
+    if (!u.running && Date.now() - u.at > 300000) {
+      u.running = true;
+      execFile(BIN, ['usage'], { cwd: HOME, env: env(acct), timeout: 30000 }, (err, out, errOut) => {
+        u.running = false; u.at = Date.now();
+        const text = String(out || '') + String(errOut || '');
+        if (/sign in/i.test(text)) { u.data = { signedOut: true }; return; }
+        const m = text.match(/Weekly Limit Remaining\s+(\d+)%\s+(\S+)/);
+        if (m) { const t = Date.parse(m[2]); u.data = { week: { pct: 100 - +m[1], resets_at: t ? Math.round(t / 1000) : null } }; }
+        else if (err) console.error(`agy usage ${acct}:`, String(err.message).slice(0, 200));
+      });
+    }
+    return u.data;
+  }
+
+  return { BIN, accounts, has, env, command, conv, send, stop, state, busy, newChat, conversationText, askText, usage };
+};

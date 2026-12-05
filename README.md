@@ -117,6 +117,27 @@ That adds `https://<your-machine>.<your-tailnet>.ts.net/viewer/` and leaves anyt
 
 To let someone in, click **People** in the top bar. Type a username (say `sam`) and a password, or leave the password empty to get a strong one made for you, and press **Create**. You get the link, username and password ready to copy into a message. Then open their row and pick, chat by chat, **Can view** or **Can chat**, or give them all of a tmux session. The same row lets you set a new password, sign them out everywhere, look at their Home, or delete them along with everything shared with them. You can also type a username straight into a chat's **Share** box.
 
+### Gemini (Antigravity)
+
+If you also pay for Gemini, the viewer can run chats with Google's [Antigravity CLI](https://antigravity.google/product/antigravity-cli) (`agy`, which replaced Gemini CLI for personal accounts) next to your Claude ones. Install it with `curl -fsSL https://antigravity.google/cli/install.sh | bash`, sign in once by running `agy`, and list your accounts in `config.json`:
+
+```json
+"antigravity": {
+  "g": { "label": "Antigravity" },
+  "h": { "label": "Antigravity 2", "home": "~/.agy-homes/h" }
+}
+```
+
+The first account uses your normal sign-in. Each extra account needs a `home`: the viewer makes that folder, links everything in your real home into it except `.gemini`, and keeps that account's sign-in in a file there, so the accounts never overwrite each other's login in the Keychain. Sign an extra account in once with `HOME=~/.agy-homes/h AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy` (the Move dialog shows this command for any account that isn't signed in).
+
+Then:
+
+- **✦ New Gemini chat** in the sidebar starts a chat in any folder.
+- **Move** works across both sides: Claude → Gemini, Gemini → Claude, or between Gemini accounts. Claude and Gemini can't share a chat's memory, so the new chat is given the conversation so far and carries on from it. The original stays where it was.
+- Each Gemini account's weekly limit shows in the Move dialog.
+
+Gemini chats have no terminal: every message runs `agy -p … --conversation <id> --output-format stream-json` in the chat's folder, and the viewer writes what Antigravity does into a transcript of its own (under `data/agy/`), so only chats started or moved here show up. In that mode Antigravity runs commands and edits files in the chat's folder without asking first. For the same reason, only you can write in Gemini chats. Share one and the guest gets view only, because `guard.js` can't watch Antigravity.
+
 ## How it works
 
 Claude Code writes every conversation to a JSONL file under `<config dir>/projects/`. The server tails those files and turns them into chat bubbles, tool steps and titles. For each running session it finds the tmux pane that owns the Claude process, sends your messages with `tmux paste-buffer`, and reads the pane with `capture-pane` to pick up the spinner, queued messages, status line and any question Claude is asking. Stats come from the same files, crunched in a worker thread and cached, so my 3.8 GB of history took 14 seconds the first time and well under a second after that.

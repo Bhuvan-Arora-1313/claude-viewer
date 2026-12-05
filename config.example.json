@@ -11,5 +11,9 @@
   "usageDir": "~/claude-viewer/data/usage",
   "inactive": [],
   "notes": {},
-  "tailscale": true
+  "tailscale": true,
+  "antigravity": {
+    "g": { "label": "Antigravity" },
+    "h": { "label": "Antigravity 2", "home": "~/.agy-homes/h" }
+  }
 }

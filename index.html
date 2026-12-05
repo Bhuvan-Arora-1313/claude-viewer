@@ -61,6 +61,10 @@ button { font: inherit; color: inherit; }
 .acct { flex: none; font: 700 10px/1 var(--mono); color: #fff; border-radius: 4px; padding: 3px 5px; text-transform: uppercase; }
 .acct { background: var(--muted); }
 .acct.a { background: var(--a); } .acct.b { background: var(--b); } .acct.c { background: var(--c); } .acct.d { background: var(--d); }
+.acct.agy { background: linear-gradient(135deg, #4285f4, #9b72cb 60%, #d96570); }
+#agynewbtn { width: 100%; margin-top: 8px; }
+#agydlg textarea { width: 100%; min-height: 90px; resize: vertical; font: inherit; }
+#agydlg .frm { display: flex; flex-direction: column; gap: 8px; }
 .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
 .dot.busy { background: var(--accent); animation: pulse 1.2s infinite; }
 @keyframes pulse { 50% { opacity: .3; } }
@@ -562,6 +566,7 @@ body.dk #hits i { mix-blend-mode: screen; }
     <h1><span class="logo">✳</span><span>Claude Viewer</span><button class="btn homebtn" id="homebtn" title="Home: your stats, nothing to type into">⌂ Home</button><button class="btn appbtn" id="appbtn" title="Appearance: fonts, text size, theme, background">Aa</button></h1>
     <input id="search" placeholder="Search sessions…" autocomplete="off">
     <div id="filters"></div>
+    <button class="btn owner-only" id="agynewbtn" style="display:none" title="Start a chat with Antigravity (Gemini)">✦ New Gemini chat</button>
   </header>
   <div id="list"></div>
 </aside>
@@ -570,7 +575,7 @@ body.dk #hits i { mix-blend-mode: screen; }
     <button class="btn" id="menu" title="Show or hide the chat list (⌘B)">☰</button>
     <div class="grow"><div class="t" id="ttl">Pick a session</div><div class="sub" id="sub">Your terminal Claude Code sessions, across all accounts</div></div>
     <button class="btn" id="termbtn" style="display:none" title="Show the live terminal screen">Terminal</button>
-    <button class="btn owner-only" id="movebtn" style="display:none" title="Move this chat to another Claude account">Move</button>
+    <button class="btn owner-only" id="movebtn" style="display:none" title="Move this chat to another Claude account, or to Gemini">Move</button>
     <button class="btn owner-only" id="peoplebtn" title="People: who can sign in, their passwords, and which chats each one sees">People</button>
     <button class="btn owner-only" id="sharebtn" style="display:none" title="Share this chat with someone on Tailscale">Share</button>
     <button class="btn owner-only" id="resume" style="display:none" title="Copy the command to resume this chat in a terminal">Copy resume</button>
@@ -661,6 +666,18 @@ body.dk #hits i { mix-blend-mode: screen; }
     <div id="moveaccts" class="accts"></div>
     <div class="hint" id="movehow"></div>
     <div class="frow" style="justify-content:flex-end"><button class="btn" id="movecancel">Cancel</button><button class="btn primary" id="movego" disabled>Move</button></div>
+  </div>
+</div>
+<div id="agydlg" class="modal" hidden>
+  <div class="dlg" role="dialog" aria-label="New Gemini chat">
+    <div class="dh"><b>New Gemini chat</b><span class="dsub">Antigravity</span><button class="btn" id="agyclose" title="Close">✕</button></div>
+    <div class="frm">
+      <select id="agyacct"></select>
+      <input id="agycwd" placeholder="Folder to work in, e.g. ~/my-project" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <textarea id="agytext" placeholder="Your first message"></textarea>
+    </div>
+    <div class="hint">Antigravity works in that folder and can run commands and edit files there without asking first.</div>
+    <div class="frow" style="justify-content:flex-end"><button class="btn" id="agycancel">Cancel</button><button class="btn primary" id="agygo">Start</button></div>
   </div>
 </div>
 <div id="sharedlg" class="modal" hidden>
@@ -1121,6 +1138,8 @@ function ownPhoto(file) {
 }
 applyAppearance();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (ap.theme === 'auto') applyAppearance(); });
+const isAgy = id => ((me.accounts || []).find(x => x.id === id) || {}).kind === 'agy';
+const agyAccts = () => (me.accounts || []).filter(x => x.kind === 'agy');
 const acctLabel = id => ((me.accounts || []).find(x => x.id === id) || {}).label || 'Account ' + String(id).toUpperCase();
 function renderFilters() {
   const accts = ['all', ...new Set(sessions.map(s => s.acct))].sort((x, y) => x === 'all' ? -1 : y === 'all' ? 1 : x.localeCompare(y));
@@ -1484,10 +1503,12 @@ function updateComposer() {
   const busy = isBusy(s), asking = !!(liveState && (liveState.dialog || liveState.panel));
   $('#stop').style.display = can && busy ? '' : 'none';
   $('#chat').classList.toggle('busy', !!busy);
-  $('#termbtn').style.display = can ? '' : 'none';
-  input.placeholder = !can ? 'View only' : s.status === 'starting' && !asking ? 'Claude is starting…' : asking ? (liveState.panel ? 'Close Claude\'s panel above first' : 'Answer Claude\'s question above first') : busy ? 'Claude is working · your message will go in when it finishes' : `Message Claude in ${s.tmux} · Enter to send · Shift+Enter for a new line`;
+  const agy = isAgy(current.acct);
+  $('#termbtn').style.display = can && !agy ? '' : 'none';
+  input.placeholder = agy && can ? (busy ? 'Gemini is working · your message goes in when it finishes' : `Message Gemini (${acctLabel(current.acct)}) · Enter to send · Shift+Enter for a new line`) : !can ? 'View only' : s.status === 'starting' && !asking ? 'Claude is starting…' : asking ? (liveState.panel ? 'Close Claude\'s panel above first' : 'Answer Claude\'s question above first') : busy ? 'Claude is working · your message will go in when it finishes' : `Message Claude in ${s.tmux} · Enter to send · Shift+Enter for a new line`;
   let note = '';
   if (!me.owner) { note = !s ? '' : s.access === 'view' ? 'Shared with you · view only' : !s.live ? "Shared with you · this chat isn't running right now" : !can ? 'Shared with you · this chat is running outside tmux, so it is view-only' : ''; }
+  else if (agy) note = '';
   else if (!s || !s.live) note = `This chat isn't running right now. <button class="btn" id="openbtn">Open in tmux</button> <span>starts it on account ${current.acct.toUpperCase()} so you can chat here.</span>`;
   else if (!can) note = `This chat is running in ${esc(s.where || 'a terminal')} outside tmux, so it's view-only here.`;
   if (!me.owner && s && s.access === 'view') input.placeholder = 'View only';
@@ -2095,14 +2116,16 @@ function renderMove() {
   $('#movewhat').textContent = (s && s.title) || current.title || '';
   $('#moveaccts').innerHTML = (me.accounts || []).map(x => x.id).map(a => {
     const u = usage && usage[a], here = a === current.acct, off = u && u.inactive;
-    const info = off ? `<span class="off">${esc(u.note || 'Not active')}</span>` : u ? `<span class="u">${ubar('5-hour', u.five)}${ubar('Week', u.week)}</span>` : '';
+    const info = off ? `<span class="off">${esc(u.note || 'Not active')}</span>` : u ? `<span class="u">${isAgy(a) ? '' : ubar('5-hour', u.five)}${ubar('Week', u.week)}</span>` : '';
     return `<button data-to="${a}" class="${a === moveTo ? 'on' : ''}" ${here || off ? 'disabled' : ''} title="${here ? 'It is on this account now' : off ? esc(u.note || '') : ''}"><span class="an"><span class="acct ${a}">${a}</span>${esc(acctLabel(a))}${here ? ' · here' : ''}</span>${info}</button>`;
   }).join('');
   const live = s && s.live, where = s && s.tmux ? `tmux “${esc(s.tmux)}”` : 'a new tmux session';
-  $('#movehow').innerHTML = !moveTo ? 'Pick the account to continue this chat on.'
+  const cross = moveTo && (isAgy(moveTo) || isAgy(current.acct)), other = moveTo && (isAgy(moveTo) ? 'Gemini' : 'Claude');
+  $('#movehow').innerHTML = !moveTo ? 'Pick the account to continue this chat on. Gemini accounts are Antigravity.'
+    : cross ? `A new ${other} chat starts on ${esc(acctLabel(moveTo))} in the same folder and is given this conversation so far, so it can carry on. Claude and Gemini can't share a chat's memory, so it reads the conversation rather than resuming it. The original stays here.`
     : `${live ? `Claude in ${where} closes (/exit), then ` : ''}the chat is copied to account ${moveTo.toUpperCase()} and reopens there in ${live ? 'the same window' : where}. The original stays on account ${current.acct.toUpperCase()} as a copy.`;
   $('#movego').disabled = !moveTo;
-  $('#movego').textContent = moveTo ? `Move to ${moveTo.toUpperCase()}` : 'Move';
+  $('#movego').textContent = moveTo ? `Move to ${isAgy(moveTo) ? acctLabel(moveTo) : moveTo.toUpperCase()}` : 'Move';
 }
 $('#movebtn').onclick = async () => { moveTo = null; renderMove(); $('#movedlg').hidden = false; try { usage = (await (await fetch('/api/usage')).json()).usage; renderMove(); } catch {} };
 $('#moveaccts').onclick = e => { const b = e.target.closest('[data-to]'); if (!b || b.disabled) return; moveTo = b.dataset.to; renderMove(); };
@@ -2114,10 +2137,29 @@ $('#movego').onclick = async () => {
   const btn = $('#movego'); btn.disabled = true; btn.textContent = 'Moving…';
   try {
     const r = await api('/api/move', { acct: current.acct, id: current.id, to: moveTo });
-    $('#movedlg').hidden = true; toast(`Moved to account ${r.acct.toUpperCase()} · ${r.tmux}`);
+    $('#movedlg').hidden = true; toast(isAgy(r.acct) ? `Moved to ${acctLabel(r.acct)} · Gemini is reading the conversation` : `Moved to account ${r.acct.toUpperCase()} · ${r.tmux}`);
     location.hash = `${r.acct}/${r.id}`;
     [1500, 4000, 8000].forEach(t => setTimeout(refreshList, t));
   } catch (e) { toast(e.message); btn.disabled = false; renderMove(); }
+};
+
+// ---------------- new Gemini (Antigravity) chat ----------------
+$('#agynewbtn').onclick = () => {
+  $('#agyacct').innerHTML = agyAccts().map(x => `<option value="${x.id}">${esc(x.label)}</option>`).join('');
+  const s = curSession(); if (!$('#agycwd').value) $('#agycwd').value = (s && me.owner && s.cwd) || me.home || '';
+  $('#agydlg').hidden = false; $('#agytext').focus();
+};
+$('#agyclose').onclick = $('#agycancel').onclick = () => { $('#agydlg').hidden = true; };
+$('#agydlg').addEventListener('click', e => { if (e.target.id === 'agydlg') $('#agydlg').hidden = true; });
+$('#agydlg').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') $('#agydlg').hidden = true; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('#agygo').click(); });
+$('#agygo').onclick = async () => {
+  const btn = $('#agygo'); btn.disabled = true; btn.textContent = 'Starting…';
+  try {
+    const r = await api('/api/agynew', { acct: $('#agyacct').value, cwd: $('#agycwd').value, text: $('#agytext').value });
+    $('#agydlg').hidden = true; $('#agytext').value = ''; toast('Started a Gemini chat');
+    await refreshList(); location.hash = `${r.acct}/${r.id}`;
+  } catch (e) { toast(e.message); }
+  btn.disabled = false; btn.textContent = 'Start';
 };
 
 // ---------------- keyboard for Claude's questions, menus and panels ----------------
@@ -2129,7 +2171,7 @@ function cardKeysFree() {
   const a = document.activeElement;
   if (a && a !== document.body && a !== input && a.matches('input, textarea, select, [contenteditable="true"]')) return false;
   if (a === input && input.value.trim()) return false;
-  if (!pop.hidden || [...document.querySelectorAll('#appdlg, #movedlg, #sharedlg, #peopledlg, #bugdlg')].some(d => !d.hidden)) return false;
+  if (!pop.hidden || [...document.querySelectorAll('#appdlg, #movedlg, #sharedlg, #peopledlg, #bugdlg, #agydlg')].some(d => !d.hidden)) return false;
   return true;
 }
 function moveCursor(d, dir) { // show the move at once; the next screen read confirms it
@@ -2332,7 +2374,8 @@ function openSession(acct, id) {
   $('#resume').style.display = ''; $('#sharebtn').style.display = me.owner ? '' : 'none'; $('#sharebtn').title = 'Share this chat with someone on Tailscale'; $('#movebtn').style.display = me.owner ? '' : 'none';
   updateTop(); renderList(); poll(true); loadPins();
 }
-$('#resume').onclick = () => { if (!current) return; const acc = (me.accounts || []).find(x => x.id === current.acct); copy(`${(acc && acc.command) || 'claude'} --resume ${current.id}`, 'Resume command copied'); };
+$('#resume').onclick = () => { if (!current) return; const acc = (me.accounts || []).find(x => x.id === current.acct);
+  if (isAgy(current.acct)) { const s = curSession(); if (!s || !s.conv) return toast('Gemini has not answered yet, so there is nothing to resume.'); return copy(`cd ${JSON.stringify(s.cwd || '~')} && ${acc.command} --conversation ${s.conv}`, 'Resume command copied'); } copy(`${(acc && acc.command) || 'claude'} --resume ${current.id}`, 'Resume command copied'); };
 // ↓ button: shown whenever you're not at the bottom; says "New messages" when something arrived meanwhile
 let hasNew = false;
 function updateJump() {
@@ -2537,6 +2580,7 @@ fetch('/api/me').then(r => r.json()).then(j => {
     b.onclick = async () => { try { await api('/api/logout', {}); } catch {} location.reload(); }; $('#appbtn').after(b); }
   if (me.home) HOME_RE = new RegExp('^' + me.home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=/|$)');
   if (me.uploads) UP_RE = new RegExp('\\S*' + me.uploads.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/(\\S+)', 'g'); document.body.classList.toggle('owner', !!me.owner);
+  if (agyAccts().length) { const st = document.createElement('style'); st.textContent = agyAccts().map(x => `.acct.${x.id}`).join(', ') + ' { background: linear-gradient(135deg, #4285f4, #9b72cb 60%, #d96570); }'; document.head.appendChild(st); if (me.owner) $('#agynewbtn').style.display = ''; }
   if (!me.owner) { $('#side h1 .logo').nextElementSibling.textContent = 'Shared with you'; $('#sub').textContent = `Signed in as ${me.login}`; }
 }).catch(() => {}).finally(() => !signedOut && refreshList().then(() => { route(); if (innerWidth < 760 && !location.hash) document.body.classList.add('nav'); }));
 setInterval(refreshList, 4000);

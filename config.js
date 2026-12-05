@@ -36,6 +36,13 @@ for (const [id, a] of Object.entries(user.accounts || detectAccounts())) {
     label: (a && a.label) || `Account ${id.toUpperCase()}`,
   };
 }
+// Antigravity (Google's `agy`) accounts: { id: { label, home } }. The first can use your normal sign-in (no home);
+// each extra one keeps its own sign-in under its home folder (see agy.js). Ids must not clash with Claude accounts.
+const agy = {};
+for (const [id, a] of Object.entries(user.antigravity || {})) {
+  if (!ID.test(id) || accounts[id]) { console.error(`config: skipping Antigravity account "${id}" (bad id or same as a Claude account)`); continue; }
+  agy[id] = { dir: path.join(DATA, 'agy', id), home: a && a.home ? expand(a.home) : '', label: (a && a.label) || `Antigravity ${id.toUpperCase()}` };
+}
 // A config dir -> account id (used by the status line helper)
 const accountForDir = dir => {
   const d = path.resolve(expand(dir || path.join(HOME, '.claude')));
@@ -43,7 +50,7 @@ const accountForDir = dir => {
 };
 
 module.exports = {
-  HOME, APP, DATA, expand, readJSON, accounts, accountForDir,
+  HOME, APP, DATA, expand, readJSON, accounts, agy, accountForDir,
   port: Number(process.env.PORT) || user.port || 4545,
   remotePort: Number(process.env.REMOTE_PORT) || user.remotePort || 4546,
   tailscalePort: Number(process.env.TS_PORT) || user.tailscalePort || 4545,
