@@ -719,50 +719,51 @@ async function moveChat(from, to, id) {
 }
 
 // ---------- move a chat between Claude and Antigravity (or between Antigravity accounts) ----------
-// They can't share a chat's memory, so the conversation so far is handed over as text: a new chat starts on the other
-// side, reads it and carries on. The original stays where it was.
+// Gemini chats are kept in Claude's own file format, so this works like a move between Claude accounts: the chat file is
+// copied across under the same id. Into Claude, it reopens with `claude --resume`. Into Antigravity, nothing is sent until
+// you write: your next message starts an Antigravity conversation that is given the chat so far.
 async function handoff(from, to, id) {
   const file = findTranscript(from, id), c = file && load(file);
   if (!c) throw new Error('chat not found');
-  if (AGY.has(from) && AGY.busy(from, id)) throw new Error('Antigravity is still working in this chat. Wait for it or press Stop, then move it.');
-  if (!AGY.has(from)) {
-    const p = liveProcs(from, id).find(x => x.tmux);
-    let busy = false; if (p) { try { busy = p.status === 'busy' || parseScreen(tmuxRun(['capture-pane', '-p', '-J', '-t', p.tmux.pane])).busy; } catch { } }
-    if (busy) throw new Error('Claude is working in this chat. Wait for it or stop it, then move it.');
-  }
+  if (AGY.has(from) && AGY.busy(from, id)) throw new Error('Gemini is still working in this chat. Wait for it or press Stop, then move it.');
   const cwd = c.meta.cwd && fs.existsSync(c.meta.cwd) ? c.meta.cwd : HOME;
-  const title = String(c.meta.custom || c.meta.ai || c.meta.first || 'chat').replace(/\s+/g, ' ').slice(0, 100);
-  const fromName = AGY.has(from) ? `${C.agy[from].label} (Gemini)` : `Claude · account ${from.toUpperCase()}`;
-  const fromLabel = AGY.has(from) ? `Antigravity (Google's Gemini agent), account "${C.agy[from].label}"` : `Claude Code, account ${from.toUpperCase()}`;
-  const convo = AGY.conversationText(c.items);
-  const n = c.items.filter(i => i.k === 'user' || i.k === 'asst').length;
-  if (AGY.has(to)) {
-    const prompt = `${AGY.askText(fromLabel, cwd)}\n\n<conversation title=${JSON.stringify(title)}>\n${convo}\n</conversation>`;
-    const sid = AGY.newChat(to, cwd, prompt, `↪ Moved here from ${fromName}: “${title}” (${n} messages handed over)`);
-    console.log(new Date().toISOString().slice(11, 19), `handed ${from}/${id} to ${to}/${sid}`);
-    return { acct: to, id: sid, tmux: C.agy[to].label };
-  }
-  // to Claude: start Claude in a new tmux window, and once its message box is up, paste the conversation in
-  const nid = crypto.randomUUID();
-  const prompt = `${AGY.askText(fromLabel, cwd)}\n\n<conversation title=${JSON.stringify(title)}>\n${AGY.conversationText(c.items, 100000)}\n</conversation>`;
-  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'chat';
-  const taken = new Set((() => { try { return tmuxRun(['list-sessions', '-F', '#{session_name}']).split('\n'); } catch { return []; } })());
-  let name = slug, i = 2; while (taken.has(name)) name = `${slug}-${i++}`;
-  tmuxRun(['new-session', '-d', '-s', name, '-c', cwd]);
-  const pane = tmuxRun(['display-message', '-p', '-t', name, '#{pane_id}']).trim();
-  setTimeout(() => { try { tmuxRun(['send-keys', '-t', pane, `${C.accounts[to].command} --session-id ${nid}`, 'Enter']); } catch { } }, 800);
-  watchLaunch(to, nid, { pane, name, cwd, trustFrom: AGY.has(from) ? Object.keys(C.accounts).find(a => trusts(a, cwd)) || to : from });
-  (async () => {
-    for (let t = 0; t < 360; t++) { // up to 3 minutes, in case you answer a start-up question yourself
-      await sleep(500);
-      const box = registered(to, nid) ? boxText(pane) : null; // the empty box can show a grey example ("Try …"), which pasting replaces
-      if (box === '' || (box != null && /^Try "/.test(box))) { await sleep(800); await sendText(pane, prompt); return; }
+  let p = null;
+  if (!AGY.has(from)) { // close Claude first, exactly as a move between Claude accounts does
+    const procs = liveProcs(from, id);
+    const outside = procs.find(x => !x.tmux);
+    if (outside) throw new Error(`This chat is open in ${outside.entrypoint === 'claude-vscode' ? 'VS Code' : 'a terminal outside tmux'}. Close it there first, then move it.`);
+    if (procs.length > 1) throw new Error('This chat is open in more than one tmux window. Close the extra ones first.');
+    p = procs[0];
+    if (p) {
+      let screen = ''; try { screen = tmuxRun(['capture-pane', '-p', '-J', '-t', p.tmux.pane]); } catch { }
+      if (p.status === 'busy' || parseScreen(screen).busy) throw new Error('Claude is working in this chat. Stop it or wait until it finishes, then move it.');
+      tmuxRun(['send-keys', '-t', p.tmux.pane, 'C-u']);
+      tmuxRun(['send-keys', '-t', p.tmux.pane, '-l', '/exit']); await sleep(300);
+      tmuxRun(['send-keys', '-t', p.tmux.pane, 'Enter']);
+      for (let i = 0; i < 40 && alive(p.pid); i++) await sleep(250);
+      if (alive(p.pid)) { try { process.kill(p.pid, 'SIGTERM'); } catch { } for (let i = 0; i < 20 && alive(p.pid); i++) await sleep(250); }
+      if (alive(p.pid)) throw new Error('Claude did not close. Nothing was moved.');
     }
-    console.error(`handoff to ${to}/${nid}: Claude's message box never came up, so the conversation was not pasted`);
-  })().catch(e => console.error('handoff:', e.message));
+  }
+  let tmux;
+  if (AGY.has(to)) {
+    AGY.adopt(to, id, file, cwd, AGY.has(from) ? `Antigravity, account “${C.agy[from].label}”` : `Claude Code, account ${from.toUpperCase()}`);
+    tmux = C.agy[to].label;
+  } else {
+    copyChat(from, to, id);
+    const trustFrom = Object.keys(C.accounts).find(a => trusts(a, cwd)) || to; // any of your Claude accounts that trusts the folder
+    if (p) { // reopen in the same window Claude was in
+      await sleep(700); tmuxRun(['send-keys', '-t', p.tmux.pane, `${C.accounts[to].command} --resume ${id}`, 'Enter']); tmux = p.tmux.name;
+      watchLaunch(to, id, { pane: p.tmux.pane, name: tmux, cwd, trustFrom });
+    } else tmux = openInTmux(to, id, trustFrom);
+  }
+  let changed = false; // shares of this exact chat follow it
+  for (const sh of store.shares) if (sh.kind === 'chat' && sh.acct === from && sh.sid === id) { sh.acct = to; changed = true; }
+  if (changed) saveStore();
+  renameKey(from + '/' + id, to + '/' + id);
   tmuxCache.at = 0;
-  console.log(new Date().toISOString().slice(11, 19), `handed ${from}/${id} to ${to}/${nid} in tmux ${name}`);
-  return { acct: to, id: nid, tmux: name };
+  console.log(new Date().toISOString().slice(11, 19), `moved ${from}/${id} to ${to}`);
+  return { acct: to, id, tmux };
 }
 
 // ---------- usage per account (saved by statusline.js) ----------

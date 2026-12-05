@@ -2120,9 +2120,10 @@ function renderMove() {
     return `<button data-to="${a}" class="${a === moveTo ? 'on' : ''}" ${here || off ? 'disabled' : ''} title="${here ? 'It is on this account now' : off ? esc(u.note || '') : ''}"><span class="an"><span class="acct ${a}">${a}</span>${esc(acctLabel(a))}${here ? ' · here' : ''}</span>${info}</button>`;
   }).join('');
   const live = s && s.live, where = s && s.tmux ? `tmux “${esc(s.tmux)}”` : 'a new tmux session';
-  const cross = moveTo && (isAgy(moveTo) || isAgy(current.acct)), other = moveTo && (isAgy(moveTo) ? 'Gemini' : 'Claude');
+  const cross = moveTo && (isAgy(moveTo) || isAgy(current.acct));
   $('#movehow').innerHTML = !moveTo ? 'Pick the account to continue this chat on. Gemini accounts are Antigravity.'
-    : cross ? `A new ${other} chat starts on ${esc(acctLabel(moveTo))} in the same folder and is given this conversation so far, so it can carry on. Claude and Gemini can't share a chat's memory, so it reads the conversation rather than resuming it. The original stays here.`
+    : cross && isAgy(moveTo) ? `The chat is copied to ${esc(acctLabel(moveTo))} with its whole history${curSession() && curSession().live && !isAgy(current.acct) ? ', after Claude closes (/exit)' : ''}. Nothing is sent now: your next message goes to Gemini together with the conversation so far, so it carries on from there. The original stays on ${esc(acctLabel(current.acct))} as a copy.`
+    : cross ? `The chat is copied to account ${moveTo.toUpperCase()} and reopens there with claude --resume in a new tmux session, history and all, like any move between accounts. The original stays on ${esc(acctLabel(current.acct))} as a copy.`
     : `${live ? `Claude in ${where} closes (/exit), then ` : ''}the chat is copied to account ${moveTo.toUpperCase()} and reopens there in ${live ? 'the same window' : where}. The original stays on account ${current.acct.toUpperCase()} as a copy.`;
   $('#movego').disabled = !moveTo;
   $('#movego').textContent = moveTo ? `Move to ${isAgy(moveTo) ? acctLabel(moveTo) : moveTo.toUpperCase()}` : 'Move';
@@ -2137,7 +2138,7 @@ $('#movego').onclick = async () => {
   const btn = $('#movego'); btn.disabled = true; btn.textContent = 'Moving…';
   try {
     const r = await api('/api/move', { acct: current.acct, id: current.id, to: moveTo });
-    $('#movedlg').hidden = true; toast(isAgy(r.acct) ? `Moved to ${acctLabel(r.acct)} · Gemini is reading the conversation` : `Moved to account ${r.acct.toUpperCase()} · ${r.tmux}`);
+    $('#movedlg').hidden = true; toast(isAgy(r.acct) ? `Moved to ${acctLabel(r.acct)} · write your next message to Gemini` : `Moved to account ${r.acct.toUpperCase()} · ${r.tmux}`);
     location.hash = `${r.acct}/${r.id}`;
     [1500, 4000, 8000].forEach(t => setTimeout(refreshList, t));
   } catch (e) { toast(e.message); btn.disabled = false; renderMove(); }

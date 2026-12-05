@@ -50,11 +50,32 @@ module.exports = function makeAgy({ C, load, findTranscript, fileIndex }) {
     fs.mkdirSync(dir, { recursive: true });
     const f = path.join(dir, sid + '.jsonl'); fileIndex.set(acct + '/' + sid, f); return f;
   }
-  function write(acct, sid, cwd, rec) {
-    fs.appendFileSync(fileFor(acct, sid, cwd), JSON.stringify({ uuid: uuid(), timestamp: now(), sessionId: sid, cwd, ...rec }) + '\n');
+  // Lines are written exactly the way Claude Code writes its own chats (each one pointing at the one before it), so a
+  // Gemini chat can be opened in Claude with `claude --resume`, the same as moving a chat between Claude accounts.
+  const chain = new Map(); // file -> { last: uuid of the last message line, version }
+  function chainOf(f) {
+    let st = chain.get(f); if (st) return st;
+    st = { last: null, version: '2.1.0' };
+    let text = ''; try { text = fs.readFileSync(f, 'utf8'); } catch { }
+    for (const l of text.split('\n')) {
+      if (!l.includes('"uuid"')) continue;
+      let j; try { j = JSON.parse(l); } catch { continue; }
+      if (j.uuid && !j.isSidechain && ['user', 'assistant', 'system', 'attachment'].includes(j.type)) st.last = j.uuid;
+      if (j.version) st.version = j.version;
+    }
+    chain.set(f, st); return st;
   }
-  const userLine = (text, extra = {}) => ({ type: 'user', message: { role: 'user', content: text }, ...extra });
-  const asstLine = content => ({ type: 'assistant', message: { role: 'assistant', content } });
+  function write(acct, sid, cwd, rec) {
+    const f = fileFor(acct, sid, cwd), st = chainOf(f);
+    const line = { parentUuid: st.last, isSidechain: false, ...rec, uuid: uuid(), timestamp: now(), userType: 'external', entrypoint: 'cli', cwd, sessionId: sid, version: st.version };
+    st.last = line.uuid;
+    fs.appendFileSync(f, JSON.stringify(line) + '\n');
+    return line.uuid;
+  }
+  const userLine = text => ({ type: 'user', message: { role: 'user', content: text } });
+  // one reply from Gemini (text, then any tools it used) shares a message id, as one Claude reply does
+  const asstLine = (content, msgId, stop) => ({ type: 'assistant', message: { model: 'gemini (antigravity)', id: msgId || 'msg_agy' + crypto.randomBytes(9).toString('hex'), type: 'message', role: 'assistant', content, stop_reason: stop || 'end_turn', stop_sequence: null, usage: { input_tokens: 0, output_tokens: 0 } } });
+  const msgOf = run => run.msgId || (run.msgId = 'msg_agy' + crypto.randomBytes(9).toString('hex'));
 
   // ---------- running a message ----------
   const runs = new Map();   // "acct/sid" -> { child, state, queue }
@@ -79,6 +100,11 @@ module.exports = function makeAgy({ C, load, findTranscript, fileIndex }) {
   function start(acct, sid, prompt, cwd) {
     const key = acct + '/' + sid;
     const c = conv(acct, sid);
+    if (!c) { // a new Antigravity conversation for a chat that already has history (moved here): give it the chat so far, unseen
+      const file = findTranscript(acct, sid), t = file && load(file);
+      const before = t ? t.items.slice(0, t.items.map(i => i.k).lastIndexOf('user')) : [];
+      if (before.some(i => i.k === 'asst' || i.k === 'tool')) prompt = `${seed(acct, sid)}\n\n<conversation>\n${conversationText(before)}\n</conversation>\n\nThe user's new message:\n${prompt}`;
+    }
     const args = ['-p', prompt, '--output-format', 'stream-json', ...(c ? ['--conversation', c] : [])];
     if (!fs.existsSync(cwd)) cwd = HOME;
     const child = spawn(BIN, args, { cwd, env: env(acct), stdio: ['ignore', 'pipe', 'pipe'] });
@@ -116,7 +142,7 @@ module.exports = function makeAgy({ C, load, findTranscript, fileIndex }) {
         if (s.text_delta) run.texts[s.step_index] = (run.texts[s.step_index] || '') + s.text_delta;
         if (s.state === 'DONE') {
           const t = (run.texts[s.step_index] || '').trim(); delete run.texts[s.step_index];
-          if (t) write(acct, sid, cwd, asstLine([{ type: 'text', text: t }]));
+          if (t) write(acct, sid, cwd, asstLine([{ type: 'text', text: t }], msgOf(run)));
           run.state.spinner = { verb: 'Thinking…', detail: '' }; run.state.activity = [];
         } else {
           const t = run.texts[s.step_index] || '';
@@ -126,10 +152,11 @@ module.exports = function makeAgy({ C, load, findTranscript, fileIndex }) {
       } else if (s.step_type === 'tool') {
         const ti = s.tool_info || {}, name = s.tool_name || ti.name || 'tool';
         if (s.state === 'DONE' || s.state === 'ERROR' || s.state === 'CANCELED') {
-          const id = `agy_${sid.slice(0, 8)}_${s.step_index}_${Date.now().toString(36)}`, t = tool(name, ti.parameters || {});
-          write(acct, sid, cwd, asstLine([{ type: 'tool_use', id, name: t.name, input: t.input }]));
+          const id = 'toolu_agy' + crypto.randomBytes(9).toString('hex'), t = tool(name, ti.parameters || {});
+          const au = write(acct, sid, cwd, asstLine([{ type: 'tool_use', id, name: t.name, input: t.input }], msgOf(run), 'tool_use'));
           const out = ti.output != null ? String(ti.output) : ti.error ? String(ti.error) : s.state === 'DONE' ? '(done)' : `(${s.state.toLowerCase()})`;
-          write(acct, sid, cwd, { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: out, is_error: s.state !== 'DONE' }] } });
+          write(acct, sid, cwd, { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: out, is_error: s.state !== 'DONE' }] }, sourceToolAssistantUUID: au });
+          run.msgId = null;
           run.state.spinner = { verb: 'Thinking…', detail: '' }; run.state.activity = [];
         } else {
           const p = ti.parameters || {};
@@ -140,7 +167,7 @@ module.exports = function makeAgy({ C, load, findTranscript, fileIndex }) {
     if (j.event === 'result') {
       run.done = true;
       const r = j.result || {};
-      for (const k of Object.keys(run.texts)) { const t = run.texts[k].trim(); if (t) write(acct, sid, cwd, asstLine([{ type: 'text', text: t }])); }
+      for (const k of Object.keys(run.texts)) { const t = run.texts[k].trim(); if (t) write(acct, sid, cwd, asstLine([{ type: 'text', text: t }], msgOf(run))); }
       run.texts = {};
       if (r.status && r.status !== 'SUCCESS') write(acct, sid, cwd, asstLine([{ type: 'text', text: `⚠ Antigravity: ${r.error || r.status}${r.response ? '\n\n' + r.response : ''}` }]));
     }
@@ -166,12 +193,12 @@ module.exports = function makeAgy({ C, load, findTranscript, fileIndex }) {
   }
   const state = (acct, sid) => { const r = runs.get(acct + '/' + sid); return r ? { ...r.state, queued: r.queue.length ? r.queue.slice() : null } : { busy: false }; };
 
-  // a new chat in a folder; `shown` is what the chat displays as your first message, `prompt` what Antigravity gets
-  function newChat(acct, cwd, prompt, shown) {
+  // a new chat in a folder
+  function newChat(acct, cwd, prompt) {
     const sid = uuid();
     cwd = cwd && fs.existsSync(cwd) ? path.resolve(cwd) : HOME;
     chats(acct)[sid] = { cwd, created: Date.now() }; saveChats(acct);
-    write(acct, sid, cwd, userLine(shown || prompt));
+    write(acct, sid, cwd, userLine(prompt));
     start(acct, sid, prompt, cwd);
     return sid;
   }
@@ -192,9 +219,20 @@ module.exports = function makeAgy({ C, load, findTranscript, fileIndex }) {
     if (s.length > max) s = s.slice(0, 20000) + '\n\n[… the middle of the conversation is left out …]\n\n' + s.slice(-(max - 20000));
     return s;
   }
-  const askText = (fromLabel, cwd) => `The user moved this conversation to you from ${fromLabel}. ` +
-    `Read the conversation so far, then continue from where it stopped: if the last request was not finished, carry on with it; ` +
-    `otherwise reply in one or two lines saying where things stand, and wait for the user's next message. Working folder: ${cwd}.`;
+  const seed = (acct, sid) => `This conversation began with another assistant (${(chats(acct)[sid] || {}).from || 'Claude Code'}) and the user has moved it to you. ` +
+    `Below is everything said so far, including the tools that were used and what they returned. Carry on as the same assistant: ` +
+    `answer the user's new message with all of that in mind, and don't talk about the move unless asked.`;
+
+  // Take over a chat from another account (Claude or Antigravity): copy its file in as it is. Nothing is sent now; the
+  // next message you write starts a new Antigravity conversation that is given the chat so far.
+  function adopt(acct, sid, srcFile, cwd, fromName) {
+    const dst = path.join(accounts[acct].dir, 'projects', path.basename(path.dirname(srcFile)), sid + '.jsonl');
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    const old = findTranscript(acct, sid); if (old && old !== dst) { try { fs.unlinkSync(old); } catch { } }
+    fs.copyFileSync(srcFile, dst);
+    fileIndex.set(acct + '/' + sid, dst); chain.delete(dst);
+    chats(acct)[sid] = { cwd, conv: null, from: fromName, adopted: Date.now() }; saveChats(acct);
+  }
 
   // ---------- weekly limit, from `agy usage` (checked at most every 5 minutes, in the background) ----------
   const usageCache = {};
@@ -214,5 +252,5 @@ module.exports = function makeAgy({ C, load, findTranscript, fileIndex }) {
     return u.data;
   }
 
-  return { BIN, accounts, has, env, command, conv, send, stop, state, busy, newChat, conversationText, askText, usage };
+  return { BIN, accounts, has, env, command, conv, send, stop, state, busy, newChat, adopt, usage };
 };

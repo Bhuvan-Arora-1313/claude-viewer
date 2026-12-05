@@ -133,7 +133,7 @@ The first account uses your normal sign-in. Each extra account needs a `home`: t
 Then:
 
 - **✦ New Gemini chat** in the sidebar starts a chat in any folder.
-- **Move** works across both sides: Claude → Gemini, Gemini → Claude, or between Gemini accounts. Claude and Gemini can't share a chat's memory, so the new chat is given the conversation so far and carries on from it. The original stays where it was.
+- **Move** works across both sides: Claude → Gemini, Gemini → Claude, or between Gemini accounts, the same way as between Claude accounts. Gemini chats are written in Claude Code's own chat format, so moving one to Claude copies the file and reopens it with `claude --resume`, history and tools included. Moving a chat to Gemini copies it over too, and sends nothing: Antigravity can't load another app's chat, so your next message starts an Antigravity conversation that is quietly given the chat so far. The original stays where it was.
 - Each Gemini account's weekly limit shows in the Move dialog.
 
 Gemini chats have no terminal: every message runs `agy -p … --conversation <id> --output-format stream-json` in the chat's folder, and the viewer writes what Antigravity does into a transcript of its own (under `data/agy/`), so only chats started or moved here show up. In that mode Antigravity runs commands and edits files in the chat's folder without asking first. For the same reason, only you can write in Gemini chats. Share one and the guest gets view only, because `guard.js` can't watch Antigravity.
