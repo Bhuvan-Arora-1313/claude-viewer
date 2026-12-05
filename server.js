@@ -61,9 +61,13 @@ function tmuxMap() {
         const stack = [pid];
         while (stack.length) { const p = stack.pop(); if (!map[p]) map[p] = { name, pane }; stack.push(...(kids[p] || [])); }
       }
-    } catch (e) { console.error("tmuxMap:", e.message.slice(0, 300)); }
+    } catch (e) {
+      console.error("tmuxMap:", e.message.slice(0, 300));
+      // a slow tmux/ps (ETIMEDOUT) must not make every window vanish for a moment: keep the last good map for up to 30 s
+      if (tmuxCache.good && Date.now() - tmuxCache.good < 30000) { tmuxCache.at = Date.now(); return tmuxCache.map; }
+    }
   }
-  tmuxCache = { at: Date.now(), map };
+  tmuxCache = { at: Date.now(), map, good: Object.keys(map).length ? Date.now() : tmuxCache.good };
   return map;
 }
 
@@ -676,7 +680,7 @@ async function newChat(kind, acct, cwd, name, text) {
   launching.set(acct + '/' + id, { pane, name, cwd, at: Date.now(), agy: true });
   AGY.forget();
   console.log(new Date().toISOString().slice(11, 19), `new Gemini chat on ${acct} in tmux ${name}`);
-  return { acct, id, tmux: name, command: cmd };
+  return { acct, id, tmux: name, command: cmd, askTrust: !AGY.trusted(acct, cwd) };
 }
 // once Claude's message box is up in a new window, paste a message in
 function pasteWhenReady(acct, id, pane, text) {
@@ -897,7 +901,7 @@ async function handoff(from, to, id) {
   launching.set(to + '/' + nid, { pane, name, cwd, at: Date.now(), agy: true });
   AGY.forget(); tmuxCache.at = 0;
   console.log(new Date().toISOString().slice(11, 19), `moved ${from}/${id} to ${to} (tmux ${name})`);
-  return { acct: to, id: nid, tmux: name };
+  return { acct: to, id: nid, tmux: name, askTrust: !AGY.trusted(to, cwd) };
 }
 
 // ---------- usage per account (saved by statusline.js) ----------

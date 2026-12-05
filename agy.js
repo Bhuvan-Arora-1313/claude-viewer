@@ -44,6 +44,12 @@ module.exports = function makeAgy({ C }) {
     return `HOME=${JSON.stringify(a.home)} AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 agy`;
   }
   const root = acct => path.join(accounts[acct].home || HOME, '.gemini', 'antigravity-cli');
+  // has this account already said yes to "Do you trust the contents of this project?" for the folder (or a parent)?
+  const trusted = (acct, dir) => {
+    let t = []; try { t = JSON.parse(fs.readFileSync(path.join(root(acct), 'settings.json'), 'utf8')).trustedWorkspaces || []; } catch {}
+    const d = path.resolve(dir);
+    return t.some(w => { const r = path.resolve(String(w).replace(/^file:\/\//, '')); return d === r || d.startsWith(r + path.sep); });
+  };
 
   // ---------- chats on disk ----------
   function transcript(acct, id) {
@@ -234,5 +240,5 @@ module.exports = function makeAgy({ C }) {
     return lines.join('\n') + '\n';
   }
 
-  return { BIN, accounts, has, env, command, root, transcript, list, isAgyFile, meta, ingest, live, forget, parseScreen, usage, statusLine, toClaude };
+  return { BIN, accounts, has, env, command, root, trusted, transcript, list, isAgyFile, meta, ingest, live, forget, parseScreen, usage, statusLine, toClaude };
 };

@@ -1145,6 +1145,7 @@ function ownPhoto(file) {
 applyAppearance();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (ap.theme === 'auto') applyAppearance(); });
 const isAgy = id => ((me.accounts || []).find(x => x.id === id) || {}).kind === 'agy';
+const who = () => current && isAgy(current.acct) ? 'Gemini' : 'Claude'; // the agent in the open chat
 const agyAccts = () => (me.accounts || []).filter(x => x.kind === 'agy');
 const acctLabel = id => ((me.accounts || []).find(x => x.id === id) || {}).label || 'Account ' + String(id).toUpperCase();
 function renderFilters() {
@@ -1595,7 +1596,7 @@ function setHeld(list) { LS.set(heldKey(), list); renderHeld(); }
 function holdMsg(text) {
   setHeld([...getHeld(), { text, at: Date.now() }]);
   input.value = ''; autosize(); LS.set(draftKey(), ''); atts = []; renderAtts(); quotes = []; renderQuotes();
-  toast('Claude is working. Your message goes in as soon as it finishes.');
+  toast(`${who()} is working. Your message goes in as soon as it finishes.`);
   scroller.scrollTop = scroller.scrollHeight;
 }
 function renderHeld() {
@@ -1628,6 +1629,7 @@ let lastUserShown = 0; // when a message of yours last appeared in the chat (a r
 async function sendMsg() {
   if (!current || input.disabled) return;
   if (liveState && liveState.dialog) { toast('Claude is asking a question. Answer it above first.'); return; }
+  if (termAsking() && input.value.trim()) { toast(`${who()} is asking something in the terminal above. Answer it there first: with the message box empty, ↑ ↓ Enter and Esc on your keyboard go to it.`); return; }
   if (atts.some(a => a.status === 'uploading')) { toast('Wait for the upload to finish'); return; }
   const paths = atts.filter(a => a.status === 'ready').map(a => a.path);
   const quoted = quotes.map(q => q.split('\n').map(l => '> ' + l).join('\n')).join('\n\n');
@@ -1657,7 +1659,17 @@ async function sendMsg() {
   } catch (e) { toast(e.message); }
   finally { $('#send').disabled = false; input.focus(); }
 }
-input.addEventListener('keydown', e => { if (slashKey(e)) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMsg(); } });
+// while the terminal card shows a question (a trust prompt, a menu…) and the message box is empty,
+// the keyboard's arrows, Enter and Esc go to that question instead of doing nothing
+const termAsking = () => !$('#term').hidden && $('#term').classList.contains('ask');
+const TERMKEYS = { Enter: 'Enter', ArrowUp: 'Up', ArrowDown: 'Down', Escape: 'Escape' };
+function termKey(e) {
+  if (!termAsking() || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || e.isComposing || !TERMKEYS[e.key]) return false;
+  if (!(me.owner || (curSession() || {}).access === 'chat')) return false;
+  e.preventDefault(); key(TERMKEYS[e.key]); return true;
+}
+input.addEventListener('keydown', e => { if (slashKey(e)) return; if (!input.value && termKey(e)) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMsg(); } });
+document.addEventListener('keydown', e => { const t = e.target; if (t && t !== document.body && t.closest && !t.closest('#term')) return; if (t && t.matches && t.matches('input, textarea')) return; termKey(e); });
 
 // ----- slash commands: suggestions as you type, and a pill around a real command -----
 let cmdList = null, cmdFor = '', slashSel = 0, slashItems = [], slashShut = '';
@@ -1771,7 +1783,7 @@ async function pollScreen() {
     if (!asking && termAuto) { termOpen = false; termAuto = false; }
     termSig = sig;
     $('#term').classList.toggle('ask', asking);
-    $('#termlab').textContent = asking ? (me.owner || (curSession() || {}).access === 'chat' ? 'Claude is asking you something in the terminal' : 'Claude is waiting for an answer to a question') : `Terminal · ${j.tmux}`;
+    $('#termlab').textContent = asking ? (me.owner || (curSession() || {}).access === 'chat' ? `${who()} is asking you something · ↑ ↓ Enter work from your keyboard` : `${who()} is waiting for an answer to a question`) : `Terminal · ${j.tmux}`;
     $('#term').hidden = !termOpen;
     if (termOpen) { const sc = $('#screen'); sc.textContent = tail; sc.scrollTop = sc.scrollHeight; }
   } catch {}
@@ -2143,7 +2155,7 @@ $('#movego').onclick = async () => {
   const btn = $('#movego'); btn.disabled = true; btn.textContent = 'Moving…';
   try {
     const r = await api('/api/move', { acct: current.acct, id: current.id, to: moveTo });
-    $('#movedlg').hidden = true; toast(isAgy(r.acct) ? `Moved to ${acctLabel(r.acct)} · tmux ${r.tmux}` : `Moved to account ${r.acct.toUpperCase()} · ${r.tmux}`);
+    $('#movedlg').hidden = true; toast(isAgy(r.acct) ? `Moved to ${acctLabel(r.acct)} · tmux ${r.tmux}${r.askTrust ? TRUSTNOTE : ''}` : `Moved to account ${r.acct.toUpperCase()} · ${r.tmux}`);
     location.hash = `${r.acct}/${r.id}`;
     [1500, 4000, 8000].forEach(t => setTimeout(refreshList, t));
   } catch (e) { toast(e.message); btn.disabled = false; renderMove(); }
@@ -2151,6 +2163,7 @@ $('#movego').onclick = async () => {
 
 // ---------------- New chat: Claude or Gemini, account, folder, tmux session name ----------------
 let newKind = 'claude', nameTouched = false;
+const TRUSTNOTE = '. Gemini will first ask whether you trust this folder: it shows in the terminal card, press Enter for Yes.';
 const kindAccts = k => (me.accounts || []).filter(x => (x.kind === 'agy') === (k === 'agy'));
 const slugName = d => (String(d || '').replace(/\/+$/, '').split('/').pop() || 'chat').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'chat';
 function newPreview() {
@@ -2184,7 +2197,7 @@ $('#newgo').onclick = async () => {
   const btn = $('#newgo'); btn.disabled = true; btn.textContent = 'Creating…';
   try {
     const r = await api('/api/newchat', { kind: newKind, acct: $('#newacct').value, cwd: $('#newcwd').value, name: $('#newname').value, text: $('#newtext').value });
-    $('#newdlg').hidden = true; $('#newtext').value = ''; toast(`Started in tmux “${r.tmux}”`);
+    $('#newdlg').hidden = true; $('#newtext').value = ''; toast(`Started in tmux “${r.tmux}”${r.askTrust ? TRUSTNOTE : ''}`);
     await refreshList(); location.hash = `${r.acct}/${r.id}`;
   } catch (e) { toast(e.message); }
   btn.disabled = false; btn.textContent = 'Create';
