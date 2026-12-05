@@ -17,7 +17,8 @@ fs.mkdirSync(C.DATA, { recursive: true });
 const PORT = C.port;
 const HOST = '127.0.0.1'; // never bind beyond loopback; remote access goes through tailscale serve
 const ACCOUNTS = Object.fromEntries(Object.entries(C.accounts).map(([id, a]) => [id, a.dir])); // id -> config dir
-for (const [id, a] of Object.entries(C.agy)) ACCOUNTS[id] = a.dir; // Antigravity chats are stored in Claude's transcript format (agy.js)
+for (const [id, a] of Object.entries(C.agy)) ACCOUNTS[id] = a.dir; // Antigravity: chats are read from its own logs (agy.js)
+const AGY = require('./agy')({ C });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RECENT_LIMIT = 60;
 const MAX_TEXT = 20000; // truncate huge tool inputs/outputs
@@ -72,7 +73,8 @@ function load(file) {
   let st; try { st = fs.statSync(file); } catch { return null; }
   let c = cache.get(file);
   if (!c || st.size < c.size) {
-    c = { size: 0, items: [], meta: { prompts: 0 }, seen: new Set(), decoder: new StringDecoder('utf8'), partial: '', sid: path.basename(file, '.jsonl'), btwDone: 0, side: file.includes(`${path.sep}subagents${path.sep}`) };
+    c = { size: 0, items: [], meta: { prompts: 0 }, seen: new Set(), decoder: new StringDecoder('utf8'), partial: '', sid: path.basename(file, '.jsonl'), btwDone: 0, side: file.includes(`${path.sep}subagents${path.sep}`), agy: AGY.isAgyFile(file) };
+    if (c.agy) c.sid = file.split(path.sep).slice(-4)[0]; // brain/<conversation id>/.system_generated/logs/transcript…
     cache.set(file, c);
   }
   if (st.size > c.size) {
@@ -86,10 +88,11 @@ function load(file) {
     for (const l of lines) {
       if (!l.trim()) continue;
       let j; try { j = JSON.parse(l); } catch { continue; }
+      if (c.agy) { AGY.ingest(c, j, push, cut); continue; }
       if (j.timestamp) flushBtw(c, j.timestamp);
       ingest(c, j);
     }
-    flushBtw(c);
+    if (!c.agy) flushBtw(c);
   }
   c.mtime = st.mtimeMs;
   return c;
@@ -227,8 +230,8 @@ const agentFile = (file, agent) => path.join(path.dirname(file), path.basename(f
 
 // ---------- session discovery ----------
 const fileIndex = new Map(); // "acct/id" -> path
-let AGY; // set up below, once findTranscript exists
 function findTranscript(acct, id) {
+  if (AGY.has(acct)) return AGY.transcript(acct, id);
   const key = acct + '/' + id;
   const hit = fileIndex.get(key);
   if (hit && fs.existsSync(hit)) return hit;
@@ -240,8 +243,6 @@ function findTranscript(acct, id) {
   }
   return null;
 }
-
-AGY = require('./agy')({ C, load, findTranscript, fileIndex });
 
 // After /clear (or /resume) the same Claude process carries on as a new chat. Anyone it was shared with keeps the
 // same access to the new one, so a guest isn't locked out of the window they were working in.
@@ -260,6 +261,7 @@ function carryShares(acct, from, to) {
 function listSessions() {
   const tm = tmuxMap();
   const byKey = new Map();
+  const starting = []; // open in tmux, but nothing written yet (a new chat before its first message)
 
   // live sessions (a running claude process)
   for (const [acct, dir] of Object.entries(ACCOUNTS)) {
@@ -272,7 +274,8 @@ function listSessions() {
       if (was && was !== s.sessionId) carryShares(acct, was, s.sessionId);
       pidSid.set(pk, s.sessionId);
       const file = findTranscript(acct, s.sessionId);
-      if (!file) continue;
+      const t0 = tm[String(s.pid)];
+      if (!file) { if (t0) starting.push({ acct, id: s.sessionId, live: true, status: 'starting', starting: true, tmux: t0.name, where: 'tmux', canSend: true, title: `New chat · ${t0.name}`, first: '', last: '', cwd: s.cwd || '', updated: s.startedAt || Date.now(), count: 0 }); continue; }
       const key = acct + '/' + s.sessionId;
       const prev = byKey.get(key);
       const t = tm[String(s.pid)];
@@ -284,8 +287,17 @@ function listSessions() {
     }
   }
 
+  // live Antigravity windows in tmux
+  for (const x of AGY.live(tmuxMap)) {
+    if (!x.acct) continue;
+    const file = AGY.transcript(x.acct, x.id); if (!file) continue;
+    let busy = false; try { busy = !!AGY.parseScreen(tmuxRun(['capture-pane', '-p', '-J', '-t', x.pane])).busy; } catch { }
+    byKey.set(x.acct + '/' + x.id, { acct: x.acct, id: x.id, file, live: true, status: busy ? 'busy' : 'idle', tmux: x.name, canSend: true, where: 'tmux' });
+  }
+
   // recent transcripts
   const recent = [];
+  for (const a of Object.keys(C.agy)) for (const r of AGY.list(a)) recent.push(r);
   for (const [acct, dir] of Object.entries(ACCOUNTS)) {
     const root = path.join(dir, 'projects');
     let dirs = []; try { dirs = fs.readdirSync(root); } catch { continue; }
@@ -306,14 +318,11 @@ function listSessions() {
   }
 
   for (const [k, L] of launching) {
-    if (Date.now() - L.at > LAUNCH_MS) continue;
+    if (Date.now() - L.at > (L.agy ? AGY_LAUNCH_MS : LAUNCH_MS) || !launchAlive(L)) { if (L.agy) launching.delete(k); continue; }
     const prev = byKey.get(k); if (prev && prev.live) continue;
-    const [acct, id] = k.split('/'); const file = findTranscript(acct, id);
+    const [acct, id] = k.split('/'); const file = L.agy ? null : findTranscript(acct, id);
     if (file) byKey.set(k, { acct, id, file, live: true, status: 'starting', tmux: L.name, canSend: true, where: 'tmux' });
-  }
-  for (const a of Object.keys(C.agy)) for (const sid of AGY.openChats(a)) {
-    const k = a + '/' + sid; if (byKey.has(k)) continue;
-    const file = findTranscript(a, sid); if (file) byKey.set(k, { acct: a, id: sid, file, live: false });
+    else starting.push({ acct, id, live: true, status: 'starting', starting: true, tmux: L.name, where: 'tmux', canSend: true, title: `New chat · ${L.name}`, first: '', last: '', cwd: L.cwd || '', updated: L.at, count: 0, ...(L.agy ? { kind: 'agy' } : {}) });
   }
   for (const k of [...org.pins, ...org.groups.flatMap(g => g.items)]) {
     if (byKey.has(k)) continue;
@@ -324,14 +333,17 @@ function listSessions() {
   for (const s of byKey.values()) {
     const c = load(s.file); if (!c) continue;
     if (!c.meta.prompts && !s.live) continue; // empty chats
-    const agyOpen = AGY.has(s.acct) && AGY.isOpen(s.acct, s.id);
+    const am = AGY.has(s.acct) ? AGY.meta(s.acct, s.id) : null;
+    if (am && !c.meta.cwd) c.meta.cwd = am.cwd;
     out.push({
-      acct: s.acct, id: s.id, live: s.live || agyOpen, status: s.status || (agyOpen ? 'idle' : undefined), tmux: s.tmux || null, where: s.where || null, canSend: !!s.canSend || AGY.has(s.acct),
-      ...(AGY.has(s.acct) ? { kind: 'agy', conv: AGY.conv(s.acct, s.id), where: 'Antigravity' } : {}),
-      title: c.meta.custom || c.meta.ai || s.name || c.meta.first || 'Untitled',
+      acct: s.acct, id: s.id, live: s.live, status: s.status, tmux: s.tmux || null, where: s.where || null, canSend: !!s.canSend,
+      ...(am ? { kind: 'agy' } : {}),
+      title: c.meta.custom || c.meta.ai || (am && am.title) || s.name || c.meta.first || 'Untitled',
       first: c.meta.first || '', last: c.meta.last || '', cwd: c.meta.cwd || '', updated: c.meta.lastTs || c.mtime, count: c.items.length,
     });
   }
+  const seenS = new Set(out.map(o => o.acct + '/' + o.id));
+  for (const x of starting) { const k = x.acct + '/' + x.id; if (!seenS.has(k)) { seenS.add(k); out.push(x); } }
   out.sort((x, y) => (y.live - x.live) || (y.updated - x.updated));
   return out;
 }
@@ -342,8 +354,11 @@ function listSessions() {
 // Claude registers a session only after its start-up prompts (like "Do you trust this folder?"), so for two minutes
 // we remember the pane we launched it in. The page can show those prompts, and folder trust is answered for you
 // when the account the chat came from already trusts that folder.
-const launching = new Map(); // "acct/id" -> { pane, name, at, cwd, trustFrom, answered }
+const launching = new Map(); // "acct/id" -> { pane, name, at, cwd, trustFrom, answered, agy }
 const LAUNCH_MS = 120000;
+// A new Antigravity window has no chat id until its first message, so it shows under a temporary id until then.
+const AGY_LAUNCH_MS = 30 * 60000;
+function launchAlive(L) { if (!L.agy) return true; try { tmuxRun(['display-message', '-p', '-t', L.pane, '#{pane_id}']); } catch { return false; } const x = AGY.live(tmuxMap).find(v => v.pane === L.pane); return !(x && x.id); }
 const claudeJson = acct => path.resolve(ACCOUNTS[acct]) === path.join(HOME, '.claude') ? path.join(HOME, '.claude.json') : path.join(ACCOUNTS[acct], '.claude.json');
 function trusts(acct, dir) {
   const p = (readJSON(claudeJson(acct)) || {}).projects || {};
@@ -376,6 +391,12 @@ function watchLaunch(acct, id, info) {
 }
 
 function paneFor(acct, id) {
+  if (AGY.has(acct)) {
+    const x = AGY.live(tmuxMap).find(v => v.acct === acct && v.id === id);
+    if (x) return { pane: x.pane, name: x.name, at: 0, agy: true };
+    const L = launching.get(acct + '/' + id);
+    return L && L.agy && launchAlive(L) ? { pane: L.pane, name: L.name, at: L.at, agy: true, starting: false } : null;
+  }
   const tm = tmuxMap();
   const sdir = path.join(ACCOUNTS[acct], 'sessions');
   let best = null;
@@ -609,19 +630,78 @@ function boxText(pane) {
   return L.slice(rules[rules.length - 2] + 1, rules[rules.length - 1]).map(l => l.replace(/^[❯!#>] ?/, '')).join('\n').trim();
 }
 
+// tmux helpers: a new named session in a folder (shows in `tmux ls`; attach to it any time)
+const tmuxNames = () => new Set((() => { try { return tmuxRun(['list-sessions', '-F', '#{session_name}']).split('\n'); } catch { return []; } })());
+function freeName(title) {
+  const slug = String(title || 'chat').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'chat';
+  const taken = tmuxNames(); let name = slug, i = 2; while (taken.has(name)) name = `${slug}-${i++}`; return name;
+}
+function newTmux(name, cwd) {
+  tmuxRun(['new-session', '-d', '-s', name, '-c', cwd]);
+  tmuxCache.at = 0;
+  return tmuxRun(['display-message', '-p', '-t', name, '#{pane_id}']).trim();
+}
+// a command typed into a tmux window, exactly as you would type it
+const typeCmd = (pane, cmd) => { tmuxRun(['send-keys', '-t', pane, '-l', cmd]); tmuxRun(['send-keys', '-t', pane, 'Enter']); };
+const shq = t => `'${String(t).replace(/'/g, `'\\''`)}'`;
+const ansiq = t => `$'${String(t).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\t/g, '\\t')}'`;
+const chatCwd = (acct, id, c) => { const d = (c && c.meta.cwd) || (AGY.has(acct) ? AGY.meta(acct, id).cwd : ''); return d && fs.existsSync(d) ? d : HOME; };
+
 function openInTmux(acct, id, trustFrom = acct) {
   const file = findTranscript(acct, id); const c = file && load(file);
   if (!c) throw new Error('chat not found');
-  let cwd = c.meta.cwd && fs.existsSync(c.meta.cwd) ? c.meta.cwd : HOME;
-  const title = c.meta.custom || c.meta.ai || 'chat';
-  const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'chat';
-  const taken = new Set((() => { try { return tmuxRun(['list-sessions', '-F', '#{session_name}']).split('\n'); } catch { return []; } })());
-  let name = slug, i = 2; while (taken.has(name)) name = `${slug}-${i++}`;
-  tmuxRun(['new-session', '-d', '-s', name, '-c', cwd]);
-  setTimeout(() => { try { tmuxRun(['send-keys', '-t', name, `${C.accounts[acct].command} --resume ${id}`, 'Enter']); } catch { } }, 800);
-  try { const pane = tmuxRun(['display-message', '-p', '-t', name, '#{pane_id}']).trim(); watchLaunch(acct, id, { pane, name, cwd, trustFrom }); } catch { }
-  tmuxCache.at = 0;
+  const cwd = chatCwd(acct, id, c);
+  const name = freeName(c.meta.custom || c.meta.ai || (AGY.has(acct) && AGY.meta(acct, id).title) || c.meta.first || 'chat');
+  const pane = newTmux(name, cwd);
+  if (AGY.has(acct)) { setTimeout(() => { try { typeCmd(pane, `${AGY.command(acct)} --conversation ${id}`); AGY.forget(); } catch { } }, 800); return name; }
+  setTimeout(() => { try { typeCmd(pane, `${C.accounts[acct].command} --resume ${id}`); } catch { } }, 800);
+  watchLaunch(acct, id, { pane, name, cwd, trustFrom });
   return name;
+}
+
+// ---------- New chat: Claude or Gemini, on the account, folder and tmux session name you pick ----------
+async function newChat(kind, acct, cwd, name, text) {
+  const pane = newTmux(name, cwd);
+  const id = crypto.randomUUID();
+  if (kind === 'claude') {
+    const cmd = `${C.accounts[acct].command} --session-id ${id}`;
+    await sleep(600); typeCmd(pane, cmd);
+    watchLaunch(acct, id, { pane, name, cwd, trustFrom: acct });
+    if (text) pasteWhenReady(acct, id, pane, text);
+    console.log(new Date().toISOString().slice(11, 19), `new Claude chat ${acct}/${id} in tmux ${name}`);
+    return { acct, id, tmux: name, command: cmd };
+  }
+  const cmd = AGY.command(acct) + (text ? ` -i ${ansiq(text)}` : '');
+  await sleep(600); typeCmd(pane, cmd);
+  launching.set(acct + '/' + id, { pane, name, cwd, at: Date.now(), agy: true });
+  AGY.forget();
+  console.log(new Date().toISOString().slice(11, 19), `new Gemini chat on ${acct} in tmux ${name}`);
+  return { acct, id, tmux: name, command: cmd };
+}
+// once Claude's message box is up in a new window, paste a message in
+function pasteWhenReady(acct, id, pane, text) {
+  (async () => {
+    for (let t = 0; t < 360; t++) { // up to 3 minutes, in case you answer a start-up question first
+      await sleep(500);
+      const box = registered(acct, id) ? boxText(pane) : null; // the empty box can show a grey example ("Try …"), which pasting replaces
+      if (box === '' || (box != null && /^Try "/.test(box))) { await sleep(800); await sendText(pane, text); return; }
+    }
+    console.error(`new chat ${acct}/${id}: Claude's message box never came up, so the first message was not sent`);
+  })().catch(e => console.error('new chat:', e.message));
+}
+// send a message to Antigravity's box: paste it, press Enter, and press again if it is still sitting there
+async function sendAgy(pane, text) {
+  tmuxRun(['load-buffer', '-b', 'claude-viewer', '-'], text);
+  tmuxRun(['paste-buffer', '-p', '-r', '-d', '-b', 'claude-viewer', '-t', pane]);
+  await sleep(Math.min(1200, 200 + text.length / 20));
+  tmuxRun(['send-keys', '-t', pane, 'Enter']);
+  const flat = s => String(s).replace(/\s+/g, ''), tail = flat(text).slice(-24);
+  for (let t = 0; t < 12; t++) {
+    await sleep(400);
+    let st; try { st = AGY.parseScreen(tmuxRun(['capture-pane', '-p', '-J', '-t', pane])); } catch { return; }
+    if (!st.prompt || !st.box || !flat(st.box).includes(tail)) return;
+    if (t % 4 === 3) tmuxRun(['send-keys', '-t', pane, 'Enter']);
+  }
 }
 
 // ---------- pins & groups (owner's sidebar layout, kept on the Mac so every device sees the same) ----------
@@ -671,6 +751,7 @@ async function renameChat(acct, id, name) {
 
 // ---------- move a chat to another account (what ~/claude-move.py does, for one exact chat) ----------
 function liveProcs(acct, id) {
+  if (AGY.has(acct)) return AGY.live(tmuxMap).filter(v => v.acct === acct && v.id === id).map(v => ({ pid: v.pid, status: '', tmux: { pane: v.pane, name: v.name }, agy: true }));
   const tm = tmuxMap(), out = [];
   const sdir = path.join(ACCOUNTS[acct], 'sessions');
   let files = []; try { files = fs.readdirSync(sdir).filter(f => /^\d+\.json$/.test(f)); } catch { return out; }
@@ -724,52 +805,99 @@ async function moveChat(from, to, id) {
 }
 
 // ---------- move a chat between Claude and Antigravity (or between Antigravity accounts) ----------
-// Gemini chats are kept in Claude's own file format, so this works like a move between Claude accounts: the chat file is
-// copied across under the same id. Into Claude, it reopens with `claude --resume`. Into Antigravity, nothing is sent until
-// you write: your next message starts an Antigravity conversation that is given the chat so far.
+// Into Claude: the chat is written as a Claude chat file (Gemini's turns and tools included) and reopened with
+// `claude --resume`, like a move between Claude accounts. Into Antigravity: it can't open another app's chat, so the
+// conversation as the other side has it now goes in a file, and agy starts in tmux with a short note to read it.
+const MAX_CTX = 1200000; // characters of conversation handed to Antigravity (about 300k tokens); the oldest part goes first
+function contextText(from, file, c) {
+  const parts = [], clip = (t, n = 20000) => { t = String(t || ''); return t.length > n ? t.slice(0, n) + `\n… (${t.length - n} more characters)` : t; };
+  if (AGY.has(from)) {
+    for (const it of c.items) {
+      if (it.k === 'user') parts.push(`### User\n${it.text}`);
+      else if (it.k === 'asst') parts.push(`### Assistant\n${it.text}`);
+      else if (it.k === 'tool') parts.push(`Tool call: ${it.name}\n${clip(JSON.stringify(it.input, null, 1))}`);
+      else if (it.k === 'result') parts.push(`Result:\n${clip(it.text)}`);
+    }
+  } else {
+    // what Claude itself has in mind now: after its last compaction, the summary it made and everything since
+    const lines = fs.readFileSync(file, 'utf8').split('\n').map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+    let from0 = 0; lines.forEach((j, i) => { if (j.type === 'system' && j.subtype === 'compact_boundary') from0 = i; });
+    for (const j of lines.slice(from0)) {
+      if (j.isSidechain || (j.type !== 'user' && j.type !== 'assistant')) continue;
+      const content = j.message && j.message.content;
+      if (j.type === 'user' && typeof content === 'string') {
+        if (j.isMeta || /^<(local-command|command-name|bash-)/.test(content)) continue;
+        parts.push(j.isCompactSummary ? `### Summary of the earlier conversation\n${stripReminders(content)}` : `### User\n${stripReminders(content)}`);
+      } else if (Array.isArray(content)) for (const b of content) {
+        if (b.type === 'text' && b.text && !j.isMeta) parts.push(`### ${j.type === 'user' ? 'User' : 'Assistant'}\n${j.type === 'user' ? stripReminders(b.text) : b.text}`);
+        else if (b.type === 'tool_use') parts.push(`Tool call: ${b.name}\n${clip(JSON.stringify(b.input, null, 1))}`);
+        else if (b.type === 'tool_result') parts.push(`Result${b.is_error ? ' (error)' : ''}:\n${clip(resultText(b.content))}`);
+      }
+    }
+  }
+  let t = parts.join('\n\n');
+  if (t.length > MAX_CTX) t = '[… the oldest part of the conversation is left out …]\n\n' + t.slice(-MAX_CTX);
+  return t;
+}
+async function closeIn(p, agy) { // type /exit into the window and wait for the process to end
+  tmuxRun(['send-keys', '-t', p.tmux.pane, 'C-u']);
+  tmuxRun(['send-keys', '-t', p.tmux.pane, '-l', '/exit']); await sleep(400);
+  tmuxRun(['send-keys', '-t', p.tmux.pane, 'Enter']);
+  for (let i = 0; i < 40 && alive(p.pid); i++) await sleep(250);
+  if (alive(p.pid)) { try { process.kill(p.pid, 'SIGTERM'); } catch { } for (let i = 0; i < 20 && alive(p.pid); i++) await sleep(250); }
+  if (alive(p.pid)) throw new Error(`${agy ? 'Antigravity' : 'Claude'} did not close. Nothing was moved.`);
+  AGY.forget();
+}
 async function handoff(from, to, id) {
   const file = findTranscript(from, id), c = file && load(file);
   if (!c) throw new Error('chat not found');
-  if (AGY.has(from) && AGY.busy(from, id)) throw new Error('Gemini is still working in this chat. Wait for it or press Stop, then move it.');
-  const cwd = c.meta.cwd && fs.existsSync(c.meta.cwd) ? c.meta.cwd : HOME;
-  let p = null;
-  if (!AGY.has(from)) { // close Claude first, exactly as a move between Claude accounts does
-    const procs = liveProcs(from, id);
-    const outside = procs.find(x => !x.tmux);
-    if (outside) throw new Error(`This chat is open in ${outside.entrypoint === 'claude-vscode' ? 'VS Code' : 'a terminal outside tmux'}. Close it there first, then move it.`);
-    if (procs.length > 1) throw new Error('This chat is open in more than one tmux window. Close the extra ones first.');
-    p = procs[0];
-    if (p) {
-      let screen = ''; try { screen = tmuxRun(['capture-pane', '-p', '-J', '-t', p.tmux.pane]); } catch { }
-      if (p.status === 'busy' || parseScreen(screen).busy) throw new Error('Claude is working in this chat. Stop it or wait until it finishes, then move it.');
-      tmuxRun(['send-keys', '-t', p.tmux.pane, 'C-u']);
-      tmuxRun(['send-keys', '-t', p.tmux.pane, '-l', '/exit']); await sleep(300);
-      tmuxRun(['send-keys', '-t', p.tmux.pane, 'Enter']);
-      for (let i = 0; i < 40 && alive(p.pid); i++) await sleep(250);
-      if (alive(p.pid)) { try { process.kill(p.pid, 'SIGTERM'); } catch { } for (let i = 0; i < 20 && alive(p.pid); i++) await sleep(250); }
-      if (alive(p.pid)) throw new Error('Claude did not close. Nothing was moved.');
-    }
+  const cwd = chatCwd(from, id, c);
+  const title = String(c.meta.custom || c.meta.ai || (AGY.has(from) && AGY.meta(from, id).title) || c.meta.first || 'chat').replace(/\s+/g, ' ').slice(0, 100);
+  const procs = liveProcs(from, id);
+  const outside = procs.find(x => !x.tmux);
+  if (outside) throw new Error(`This chat is open in ${outside.entrypoint === 'claude-vscode' ? 'VS Code' : 'a terminal outside tmux'}. Close it there first, then move it.`);
+  if (procs.length > 1) throw new Error('This chat is open in more than one tmux window. Close the extra ones first.');
+  const p = procs[0];
+  if (p) {
+    let screen = ''; try { screen = tmuxRun(['capture-pane', '-p', '-J', '-t', p.tmux.pane]); } catch { }
+    const busy = AGY.has(from) ? AGY.parseScreen(screen).busy : (p.status === 'busy' || parseScreen(screen).busy);
+    if (busy) throw new Error(`${AGY.has(from) ? 'Gemini' : 'Claude'} is working in this chat. Stop it or wait until it finishes, then move it.`);
+    await closeIn(p, AGY.has(from));
+    await sleep(700);
   }
-  if (AGY.has(from)) AGY.setOpen(from, id, false); // the copy left behind goes to Past chats, like a closed Claude window
-  let tmux;
-  if (AGY.has(to)) {
-    AGY.adopt(to, id, file, cwd, AGY.has(from) ? `Antigravity, account “${C.agy[from].label}”` : `Claude Code, account ${from.toUpperCase()}`);
-    tmux = C.agy[to].label;
-  } else {
-    copyChat(from, to, id);
+  if (!AGY.has(to)) { // into Claude
+    if (AGY.has(from)) {
+      const dir = path.join(ACCOUNTS[to], 'projects', path.resolve(cwd).replace(/[^a-zA-Z0-9]/g, '-'));
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, id + '.jsonl'), AGY.toClaude(file, id, cwd));
+      fileIndex.set(to + '/' + id, path.join(dir, id + '.jsonl'));
+    } else copyChat(from, to, id);
     const trustFrom = Object.keys(C.accounts).find(a => trusts(a, cwd)) || to; // any of your Claude accounts that trusts the folder
-    if (p) { // reopen in the same window Claude was in
-      await sleep(700); tmuxRun(['send-keys', '-t', p.tmux.pane, `${C.accounts[to].command} --resume ${id}`, 'Enter']); tmux = p.tmux.name;
-      watchLaunch(to, id, { pane: p.tmux.pane, name: tmux, cwd, trustFrom });
-    } else tmux = openInTmux(to, id, trustFrom);
+    let tmux;
+    if (p) { typeCmd(p.tmux.pane, `${C.accounts[to].command} --resume ${id}`); tmux = p.tmux.name; watchLaunch(to, id, { pane: p.tmux.pane, name: tmux, cwd, trustFrom }); }
+    else tmux = openInTmux(to, id, trustFrom);
+    let changed = false; // shares of this exact chat follow it
+    for (const sh of store.shares) if (sh.kind === 'chat' && sh.acct === from && sh.sid === id) { sh.acct = to; changed = true; }
+    if (changed) saveStore();
+    renameKey(from + '/' + id, to + '/' + id);
+    tmuxCache.at = 0;
+    console.log(new Date().toISOString().slice(11, 19), `moved ${from}/${id} to ${to} (tmux ${tmux})`);
+    return { acct: to, id, tmux };
   }
-  let changed = false; // shares of this exact chat follow it
-  for (const sh of store.shares) if (sh.kind === 'chat' && sh.acct === from && sh.sid === id) { sh.acct = to; changed = true; }
-  if (changed) saveStore();
-  renameKey(from + '/' + id, to + '/' + id);
-  tmuxCache.at = 0;
-  console.log(new Date().toISOString().slice(11, 19), `moved ${from}/${id} to ${to}`);
-  return { acct: to, id, tmux };
+  // into Antigravity
+  const dir = path.join(C.DATA, 'handoff'); fs.mkdirSync(dir, { recursive: true });
+  const f = path.join(dir, `${id}.md`);
+  const fromName = AGY.has(from) ? `Antigravity (${C.agy[from].label})` : `Claude Code (account ${from.toUpperCase()})`;
+  fs.writeFileSync(f, `# ${title}\n\nMoved from ${fromName} on ${new Date().toISOString().slice(0, 16).replace('T', ' ')}. Folder: ${cwd}\n\n${contextText(from, file, c)}\n`);
+  const note = `This chat was moved here from ${fromName}. The conversation so far is in ${f} - read all of it, then reply in one line that you're ready, and wait for my next message.`;
+  const pane = p ? p.tmux.pane : newTmux(freeName(title), cwd), name = p ? p.tmux.name : tmuxRun(['display-message', '-p', '-t', pane, '#{session_name}']).trim();
+  if (!p) await sleep(600);
+  typeCmd(pane, `${AGY.command(to)} --add-dir ${shq(dir)} -i ${ansiq(note)}`);
+  const nid = crypto.randomUUID();
+  launching.set(to + '/' + nid, { pane, name, cwd, at: Date.now(), agy: true });
+  AGY.forget(); tmuxCache.at = 0;
+  console.log(new Date().toISOString().slice(11, 19), `moved ${from}/${id} to ${to} (tmux ${name})`);
+  return { acct: to, id: nid, tmux: name };
 }
 
 // ---------- usage per account (saved by statusline.js) ----------
@@ -1260,13 +1388,17 @@ async function handle(req, res, via) {
         org = cleanOrg(body); saveOrg();
         return send(res, 200, { ok: true, org });
       }
-      if (u.pathname === '/api/agynew') { // owner: a new Antigravity chat in a folder
+      if (u.pathname === '/api/newchat') { // owner: Claude or Gemini in a new tmux session you name
         if (!user.owner) return send(res, 403, { error: 'owner only' });
-        if (!AGY.has(body.acct)) return send(res, 400, { error: 'pick an Antigravity account' });
-        const text = String(body.text || '').replace(/\r\n?/g, '\n').trim(); if (!text) return send(res, 400, { error: 'Write your first message' });
+        const kind = body.kind === 'agy' ? 'agy' : 'claude', acct = String(body.acct || '');
+        if (kind === 'agy' ? !AGY.has(acct) : !C.accounts[acct]) return send(res, 400, { error: 'Pick an account.' });
+        const name = String(body.name || '').trim();
+        if (!/^[A-Za-z0-9._-]{1,40}$/.test(name)) return send(res, 400, { error: 'Name the tmux session with letters, digits, dots, dashes or underscores (no spaces).' });
+        if (tmuxNames().has(name)) return send(res, 409, { error: `There is already a tmux session called “${name}”. Pick another name.` });
         const cwd = C.expand(String(body.cwd || '').trim()) || HOME;
         if (!path.isAbsolute(cwd) || !fs.existsSync(cwd) || !fs.statSync(cwd).isDirectory()) return send(res, 400, { error: 'That folder does not exist.' });
-        return send(res, 200, { ok: true, acct: body.acct, id: AGY.newChat(body.acct, cwd, text) });
+        const text = String(body.text || '').replace(/\r\n?/g, '\n').trim();
+        return send(res, 200, { ok: true, ...(await newChat(kind, acct, cwd, name, text)) });
       }
       const { acct, id } = body;
       if (!okSession(acct, id)) return send(res, 400, { error: 'bad session' });
@@ -1304,23 +1436,20 @@ async function handle(req, res, via) {
       }
       if (u.pathname === '/api/open') {
         if (a !== 'owner') return send(res, 403, { error: 'Only the owner can start chats.' });
-        if (AGY.has(acct)) return send(res, 400, { error: 'Antigravity chats need no window: just send a message.' });
         return send(res, 200, { ok: true, tmux: openInTmux(acct, id) });
       }
       if (a === 'view') return send(res, 403, { error: 'You can only view this chat.' });
-      if (AGY.has(acct)) { // Antigravity: no terminal; each message runs agy (owner only: guard.js can't watch it)
-        if (a !== 'owner') return send(res, 403, { error: 'Only the owner can write in Antigravity chats.' });
-        if (u.pathname === '/api/send') {
-          const text = String(body.text || '').replace(/\r\n?/g, '\n').trim();
-          if (!text) return send(res, 400, { error: 'empty message' });
-          return send(res, 200, { ok: true, ...AGY.send(acct, id, text) });
-        }
-        if (u.pathname === '/api/close') { AGY.close(acct, id); return send(res, 200, { ok: true }); }
-        if (u.pathname === '/api/key') {
-          if (body.key === 'Escape') return send(res, 200, { ok: AGY.stop(acct, id) });
-          return send(res, 400, { error: 'Antigravity chats have no terminal keys.' });
-        }
-        return send(res, 404, { error: 'not found' });
+      if (AGY.has(acct) && a !== 'owner') return send(res, 403, { error: 'Only the owner can write in Gemini chats.' }); // guard.js can't watch Antigravity
+      if (AGY.has(acct) && u.pathname === '/api/send') {
+        const p = paneFor(acct, id);
+        if (!p) return send(res, 409, { error: 'This chat is not running in tmux. Open it in tmux first.' });
+        const text = String(body.text || '').replace(/\r\n?/g, '\n').trimEnd();
+        if (!text) return send(res, 400, { error: 'empty message' });
+        const st = AGY.parseScreen(tmuxRun(['capture-pane', '-p', '-J', '-t', p.pane]));
+        if (!st.prompt) return send(res, 409, { error: 'Antigravity is asking something or showing a menu. Answer it in the terminal view, then send again.', covered: true });
+        await sendAgy(p.pane, text);
+        AGY.forget();
+        return send(res, 200, { ok: true, tmux: p.name });
       }
       const p = paneFor(acct, id);
       if (!p) return send(res, 409, { error: 'This chat is not running in tmux, so it can only be viewed.' });
@@ -1403,7 +1532,13 @@ async function handle(req, res, via) {
       const acct = u.searchParams.get('acct'), id = u.searchParams.get('id');
       if (!okSession(acct, id)) return send(res, 400, { error: 'bad session' });
       if (!access(user, acct, id)) return send(res, 403, { error: 'not shared with you' });
-      if (AGY.has(acct)) return send(res, 200, { screen: null, state: AGY.state(acct, id) });
+      if (AGY.has(acct)) {
+        const p = paneFor(acct, id), c = load(findTranscript(acct, id) || '');
+        if (!p) return send(res, 200, { screen: null });
+        const screen = tmuxRun(['capture-pane', '-p', '-J', '-t', p.pane]).replace(/\s+$/, '');
+        const st = AGY.parseScreen(screen); st.status = AGY.statusLine(acct, st, c);
+        return send(res, 200, { screen, tmux: p.name, state: st });
+      }
       const p = paneFor(acct, id);
       if (!p) return send(res, 200, { screen: null });
       const screen = tmuxRun(['capture-pane', '-p', '-J', '-t', p.pane]).replace(/\s+$/, '');
@@ -1454,6 +1589,7 @@ async function handle(req, res, via) {
       if (!access(user, acct, id)) return send(res, 403, { error: 'not shared with you' });
       const file = findTranscript(acct, id);
       const c = file && load(file);
+      if (!c && (launching.has(acct + '/' + id) || paneFor(acct, id))) return send(res, 200, { items: [], total: 0, agents: [], meta: { title: 'New chat', cwd: '' } });
       if (!c) return send(res, 404, { error: 'not found' });
       return send(res, 200, {
         items: c.items.slice(from), total: c.items.length, agents: agentsOf(file),

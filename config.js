@@ -41,7 +41,8 @@ for (const [id, a] of Object.entries(user.accounts || detectAccounts())) {
 const agy = {};
 for (const [id, a] of Object.entries(user.antigravity || {})) {
   if (!ID.test(id) || accounts[id]) { console.error(`config: skipping Antigravity account "${id}" (bad id or same as a Claude account)`); continue; }
-  agy[id] = { dir: path.join(DATA, 'agy', id), home: a && a.home ? expand(a.home) : '', label: (a && a.label) || `Antigravity ${id.toUpperCase()}` };
+  const home = a && a.home ? expand(a.home) : '';
+  agy[id] = { dir: path.join(home || HOME, '.gemini', 'antigravity-cli'), home, label: (a && a.label) || `Antigravity ${id.toUpperCase()}` };
 }
 // A config dir -> account id (used by the status line helper)
 const accountForDir = dir => {

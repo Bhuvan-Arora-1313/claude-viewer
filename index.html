@@ -62,9 +62,13 @@ button { font: inherit; color: inherit; }
 .acct { background: var(--muted); }
 .acct.a { background: var(--a); } .acct.b { background: var(--b); } .acct.c { background: var(--c); } .acct.d { background: var(--d); }
 .acct.agy { background: linear-gradient(135deg, #4285f4, #9b72cb 60%, #d96570); }
-#agynewbtn { width: 100%; margin-top: 8px; }
-#agydlg textarea { width: 100%; min-height: 90px; resize: vertical; font: inherit; }
-#agydlg .frm { display: flex; flex-direction: column; gap: 8px; }
+#newbtn { width: 100%; margin-top: 8px; }
+#newdlg .frm { display: flex; flex-direction: column; gap: 10px; }
+#newdlg label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+#newdlg textarea { width: 100%; min-height: 70px; resize: vertical; font: inherit; }
+#newdlg .seg { display: flex; gap: 6px; }
+#newdlg .seg button.on { outline: 2px solid var(--accent); }
+#newdlg .cmdprev { font: 12px/1.5 var(--mono); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; word-break: break-all; }
 .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
 .dot.busy { background: var(--accent); animation: pulse 1.2s infinite; }
 @keyframes pulse { 50% { opacity: .3; } }
@@ -566,7 +570,7 @@ body.dk #hits i { mix-blend-mode: screen; }
     <h1><span class="logo">✳</span><span>Claude Viewer</span><button class="btn homebtn" id="homebtn" title="Home: your stats, nothing to type into">⌂ Home</button><button class="btn appbtn" id="appbtn" title="Appearance: fonts, text size, theme, background">Aa</button></h1>
     <input id="search" placeholder="Search sessions…" autocomplete="off">
     <div id="filters"></div>
-    <button class="btn owner-only" id="agynewbtn" style="display:none" title="Start a chat with Antigravity (Gemini)">✦ New Gemini chat</button>
+    <button class="btn owner-only" id="newbtn" style="display:none" title="Start Claude or Gemini in a new tmux session">＋ New chat</button>
   </header>
   <div id="list"></div>
 </aside>
@@ -668,16 +672,18 @@ body.dk #hits i { mix-blend-mode: screen; }
     <div class="frow" style="justify-content:flex-end"><button class="btn" id="movecancel">Cancel</button><button class="btn primary" id="movego" disabled>Move</button></div>
   </div>
 </div>
-<div id="agydlg" class="modal" hidden>
-  <div class="dlg" role="dialog" aria-label="New Gemini chat">
-    <div class="dh"><b>New Gemini chat</b><span class="dsub">Antigravity</span><button class="btn" id="agyclose" title="Close">✕</button></div>
+<div id="newdlg" class="modal" hidden>
+  <div class="dlg" role="dialog" aria-label="New chat">
+    <div class="dh"><b>New chat</b><span class="dsub">in a new tmux session</span><button class="btn" id="newclose" title="Close">✕</button></div>
     <div class="frm">
-      <select id="agyacct"></select>
-      <input id="agycwd" placeholder="Folder to work in, e.g. ~/my-project" autocomplete="off" autocapitalize="off" spellcheck="false">
-      <textarea id="agytext" placeholder="Your first message"></textarea>
+      <div class="seg" id="newkind"><button class="btn on" data-kind="claude">Claude</button><button class="btn" data-kind="agy">Gemini (Antigravity)</button></div>
+      <label>Account<select id="newacct"></select></label>
+      <label>Folder<input id="newcwd" list="newcwds" placeholder="~/my-project" autocomplete="off" autocapitalize="off" spellcheck="false"><datalist id="newcwds"></datalist></label>
+      <label>tmux session name<input id="newname" placeholder="e.g. thesis" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>First message (optional)<textarea id="newtext" placeholder="Leave empty to just open it"></textarea></label>
+      <div><div class="hint" style="margin:0 0 4px">This will run:</div><div class="cmdprev" id="newprev"></div></div>
     </div>
-    <div class="hint">Antigravity works in that folder and can run commands and edit files there without asking first.</div>
-    <div class="frow" style="justify-content:flex-end"><button class="btn" id="agycancel">Cancel</button><button class="btn primary" id="agygo">Start</button></div>
+    <div class="frow" style="justify-content:flex-end"><button class="btn" id="newcancel">Cancel</button><button class="btn primary" id="newgo">Create</button></div>
   </div>
 </div>
 <div id="sharedlg" class="modal" hidden>
@@ -1315,10 +1321,10 @@ let following = null;
 function followWindow() {
   const cs = current && curSession(); if (!current) { following = null; return; }
   const k = current.acct + '/' + current.id;
-  if (cs && cs.live && cs.tmux) { following = { tmux: cs.tmux, k, at: Date.now() }; return; }
+  if (cs && cs.live && cs.tmux) { following = { tmux: cs.tmux, k, at: Date.now(), starting: !!cs.starting }; return; }
   if (!following || following.k !== k || Date.now() - following.at > 120000) return;
   const nx = sessions.find(x => x.live && x.tmux === following.tmux && x.acct + '/' + x.id !== k);
-  if (nx) { following = null; toast('This window moved on to a new chat, so the page followed it'); location.hash = `${nx.acct}/${nx.id}`; }
+  if (nx) { const quiet = following.starting; following = null; if (!quiet) toast('This window moved on to a new chat, so the page followed it'); location.hash = `${nx.acct}/${nx.id}`; }
 }
 async function refreshList() {
   if (signedOut) return;
@@ -1504,11 +1510,10 @@ function updateComposer() {
   $('#stop').style.display = can && busy ? '' : 'none';
   $('#chat').classList.toggle('busy', !!busy);
   const agy = isAgy(current.acct);
-  $('#termbtn').style.display = can && !agy ? '' : 'none';
-  input.placeholder = agy && can ? (busy ? 'Gemini is working · your message goes in when it finishes' : `Message Gemini (${acctLabel(current.acct)}) · Enter to send · Shift+Enter for a new line`) : !can ? 'View only' : s.status === 'starting' && !asking ? 'Claude is starting…' : asking ? (liveState.panel ? 'Close Claude\'s panel above first' : 'Answer Claude\'s question above first') : busy ? 'Claude is working · your message will go in when it finishes' : `Message Claude in ${s.tmux} · Enter to send · Shift+Enter for a new line`;
+  $('#termbtn').style.display = can ? '' : 'none';
+  input.placeholder = agy && can ? (asking ? 'Answer Gemini in the terminal view above first' : busy ? 'Gemini is working · your message goes in when it finishes' : `Message Gemini in ${s.tmux} · Enter to send · Shift+Enter for a new line`) : !can ? 'View only' : s.status === 'starting' && !asking ? 'Claude is starting…' : asking ? (liveState.panel ? 'Close Claude\'s panel above first' : 'Answer Claude\'s question above first') : busy ? 'Claude is working · your message will go in when it finishes' : `Message Claude in ${s.tmux} · Enter to send · Shift+Enter for a new line`;
   let note = '';
   if (!me.owner) { note = !s ? '' : s.access === 'view' ? 'Shared with you · view only' : !s.live ? "Shared with you · this chat isn't running right now" : !can ? 'Shared with you · this chat is running outside tmux, so it is view-only' : ''; }
-  else if (agy) note = '';
   else if (!s || !s.live) note = `This chat isn't running right now. <button class="btn" id="openbtn">Open in tmux</button> <span>starts it on account ${current.acct.toUpperCase()} so you can chat here.</span>`;
   else if (!can) note = `This chat is running in ${esc(s.where || 'a terminal')} outside tmux, so it's view-only here.`;
   if (!me.owner && s && s.access === 'view') input.placeholder = 'View only';
@@ -1744,7 +1749,7 @@ function termType() {
 }
 $('#termtypego').onclick = termType;
 $('#termtype').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); termType(); } });
-const ASK = /Do you want|❯\s*\d+\.|Esc to cancel|\(y\/n\)|\[y\/n\]|Enter to confirm|Press Enter/i;
+const ASK = /Do you want|❯\s*\d+\.|Esc to cancel|\(y\/n\)|\[y\/n\]|Enter to confirm|Press Enter|enter Confirm|enter Select|↑\/↓ Navigate/i;
 async function pollScreen() {
   const s = curSession();
   if (!current || !s || !s.canSend) { $('#term').hidden = true; liveState = null; renderLive(); return; }
@@ -1916,16 +1921,10 @@ function renderStatus() {
       return `<span class="plain">${esc(x)}</span>`;
     }).join('');
     if (st.mode) html += `<span class="mode">⏵⏵ ${esc(st.mode)}</span>`;
-    if (s.kind === 'agy' && me.owner) html += `<button class="btn" id="agyclosechat" title="Close this Gemini chat: it moves to Past chats, and opens again when you write in it">Close</button>`;
   }
   const el = $('#statusbar');
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
 }
-
-$('#statusbar').addEventListener('click', e => {
-  if (e.target.id !== 'agyclosechat' || !current) return;
-  api('/api/close', { acct: current.acct, id: current.id }).then(() => { toast('Closed · it is under Past chats'); refreshList(); }).catch(err => toast(err.message));
-});
 
 // ---------------- sharing (owner) ----------------
 let shareData = { shares: [], people: [] };
@@ -2128,8 +2127,8 @@ function renderMove() {
   const live = s && s.live, where = s && s.tmux ? `tmux “${esc(s.tmux)}”` : 'a new tmux session';
   const cross = moveTo && (isAgy(moveTo) || isAgy(current.acct));
   $('#movehow').innerHTML = !moveTo ? 'Pick the account to continue this chat on. Gemini accounts are Antigravity.'
-    : cross && isAgy(moveTo) ? `The chat is copied to ${esc(acctLabel(moveTo))} with its whole history${curSession() && curSession().live && !isAgy(current.acct) ? ', after Claude closes (/exit)' : ''}. Nothing is sent now: your next message goes to Gemini together with the conversation so far, so it carries on from there. The original stays on ${esc(acctLabel(current.acct))} as a copy.`
-    : cross ? `The chat is copied to account ${moveTo.toUpperCase()} and reopens there with claude --resume in a new tmux session, history and all, like any move between accounts. The original stays on ${esc(acctLabel(current.acct))} as a copy.`
+    : cross && isAgy(moveTo) ? `${live ? `${isAgy(current.acct) ? 'Antigravity' : 'Claude'} in ${where} closes (/exit), then ` : ''}Antigravity starts on ${esc(acctLabel(moveTo))} in ${live ? 'the same window' : where}, in the same folder. It can't open another app's chat, so the conversation as it stands now is saved to a file, and Antigravity gets one short message asking it to read that file. The original stays on ${esc(acctLabel(current.acct))}.`
+    : cross ? `${live ? `Antigravity in ${where} closes (/exit), then ` : ''}the chat is copied to account ${moveTo.toUpperCase()} as a Claude chat and reopens with claude --resume in ${live ? 'the same window' : where}, history and all, like any move between accounts. The original stays on ${esc(acctLabel(current.acct))}.`
     : `${live ? `Claude in ${where} closes (/exit), then ` : ''}the chat is copied to account ${moveTo.toUpperCase()} and reopens there in ${live ? 'the same window' : where}. The original stays on account ${current.acct.toUpperCase()} as a copy.`;
   $('#movego').disabled = !moveTo;
   $('#movego').textContent = moveTo ? `Move to ${isAgy(moveTo) ? acctLabel(moveTo) : moveTo.toUpperCase()}` : 'Move';
@@ -2144,29 +2143,51 @@ $('#movego').onclick = async () => {
   const btn = $('#movego'); btn.disabled = true; btn.textContent = 'Moving…';
   try {
     const r = await api('/api/move', { acct: current.acct, id: current.id, to: moveTo });
-    $('#movedlg').hidden = true; toast(isAgy(r.acct) ? `Moved to ${acctLabel(r.acct)} · write your next message to Gemini` : `Moved to account ${r.acct.toUpperCase()} · ${r.tmux}`);
+    $('#movedlg').hidden = true; toast(isAgy(r.acct) ? `Moved to ${acctLabel(r.acct)} · tmux ${r.tmux}` : `Moved to account ${r.acct.toUpperCase()} · ${r.tmux}`);
     location.hash = `${r.acct}/${r.id}`;
     [1500, 4000, 8000].forEach(t => setTimeout(refreshList, t));
   } catch (e) { toast(e.message); btn.disabled = false; renderMove(); }
 };
 
-// ---------------- new Gemini (Antigravity) chat ----------------
-$('#agynewbtn').onclick = () => {
-  $('#agyacct').innerHTML = agyAccts().map(x => `<option value="${x.id}">${esc(x.label)}</option>`).join('');
-  const s = curSession(); if (!$('#agycwd').value) $('#agycwd').value = (s && me.owner && s.cwd) || me.home || '';
-  $('#agydlg').hidden = false; $('#agytext').focus();
+// ---------------- New chat: Claude or Gemini, account, folder, tmux session name ----------------
+let newKind = 'claude', nameTouched = false;
+const kindAccts = k => (me.accounts || []).filter(x => (x.kind === 'agy') === (k === 'agy'));
+const slugName = d => (String(d || '').replace(/\/+$/, '').split('/').pop() || 'chat').toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'chat';
+function newPreview() {
+  const acc = (me.accounts || []).find(x => x.id === $('#newacct').value) || {};
+  const name = $('#newname').value.trim() || '…', cwd = $('#newcwd').value.trim() || '~', text = $('#newtext').value.trim();
+  const cmd = newKind === 'agy' ? `${acc.command || 'agy'}${text ? ' -i "<your first message>"' : ''}` : `${acc.command || 'claude'} --session-id <new id>`;
+  $('#newprev').textContent = `tmux new-session -d -s ${name} -c ${cwd}\n${cmd}${newKind === 'claude' && text ? '\n(then your first message is typed in once Claude is ready)' : ''}`;
+}
+function renderNew() {
+  $('#newkind').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.kind === newKind));
+  const prev = $('#newacct').value, list = kindAccts(newKind);
+  $('#newacct').innerHTML = list.map(x => `<option value="${x.id}">${esc(x.label)}${x.kind === 'agy' ? '' : ' · ' + x.id.toUpperCase()}</option>`).join('');
+  if (list.some(x => x.id === prev)) $('#newacct').value = prev;
+  if (!nameTouched) $('#newname').value = slugName($('#newcwd').value);
+  newPreview();
+}
+$('#newbtn').onclick = () => {
+  const s = curSession(); nameTouched = false;
+  if (!$('#newcwd').value) $('#newcwd').value = (s && s.cwd) || me.home || '';
+  $('#newcwds').innerHTML = [...new Set(sessions.map(x => x.cwd).filter(Boolean))].slice(0, 30).map(d => `<option value="${esc(d)}"></option>`).join('');
+  renderNew(); $('#newdlg').hidden = false; $('#newname').focus(); $('#newname').select();
 };
-$('#agyclose').onclick = $('#agycancel').onclick = () => { $('#agydlg').hidden = true; };
-$('#agydlg').addEventListener('click', e => { if (e.target.id === 'agydlg') $('#agydlg').hidden = true; });
-$('#agydlg').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') $('#agydlg').hidden = true; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('#agygo').click(); });
-$('#agygo').onclick = async () => {
-  const btn = $('#agygo'); btn.disabled = true; btn.textContent = 'Starting…';
+$('#newkind').onclick = e => { const b = e.target.closest('[data-kind]'); if (!b) return; newKind = b.dataset.kind; renderNew(); };
+$('#newcwd').addEventListener('input', () => { if (!nameTouched) $('#newname').value = slugName($('#newcwd').value); newPreview(); });
+$('#newname').addEventListener('input', () => { nameTouched = true; newPreview(); });
+$('#newacct').addEventListener('change', newPreview); $('#newtext').addEventListener('input', newPreview);
+$('#newclose').onclick = $('#newcancel').onclick = () => { $('#newdlg').hidden = true; };
+$('#newdlg').addEventListener('click', e => { if (e.target.id === 'newdlg') $('#newdlg').hidden = true; });
+$('#newdlg').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') $('#newdlg').hidden = true; if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('#newgo').click(); });
+$('#newgo').onclick = async () => {
+  const btn = $('#newgo'); btn.disabled = true; btn.textContent = 'Creating…';
   try {
-    const r = await api('/api/agynew', { acct: $('#agyacct').value, cwd: $('#agycwd').value, text: $('#agytext').value });
-    $('#agydlg').hidden = true; $('#agytext').value = ''; toast('Started a Gemini chat');
+    const r = await api('/api/newchat', { kind: newKind, acct: $('#newacct').value, cwd: $('#newcwd').value, name: $('#newname').value, text: $('#newtext').value });
+    $('#newdlg').hidden = true; $('#newtext').value = ''; toast(`Started in tmux “${r.tmux}”`);
     await refreshList(); location.hash = `${r.acct}/${r.id}`;
   } catch (e) { toast(e.message); }
-  btn.disabled = false; btn.textContent = 'Start';
+  btn.disabled = false; btn.textContent = 'Create';
 };
 
 // ---------------- keyboard for Claude's questions, menus and panels ----------------
@@ -2178,7 +2199,7 @@ function cardKeysFree() {
   const a = document.activeElement;
   if (a && a !== document.body && a !== input && a.matches('input, textarea, select, [contenteditable="true"]')) return false;
   if (a === input && input.value.trim()) return false;
-  if (!pop.hidden || [...document.querySelectorAll('#appdlg, #movedlg, #sharedlg, #peopledlg, #bugdlg, #agydlg')].some(d => !d.hidden)) return false;
+  if (!pop.hidden || [...document.querySelectorAll('#appdlg, #movedlg, #sharedlg, #peopledlg, #bugdlg, #newdlg')].some(d => !d.hidden)) return false;
   return true;
 }
 function moveCursor(d, dir) { // show the move at once; the next screen read confirms it
@@ -2382,7 +2403,7 @@ function openSession(acct, id) {
   updateTop(); renderList(); poll(true); loadPins();
 }
 $('#resume').onclick = () => { if (!current) return; const acc = (me.accounts || []).find(x => x.id === current.acct);
-  if (isAgy(current.acct)) { const s = curSession(); if (!s || !s.conv) return toast('Gemini has not answered yet, so there is nothing to resume.'); return copy(`cd ${JSON.stringify(s.cwd || '~')} && ${acc.command} --conversation ${s.conv}`, 'Resume command copied'); } copy(`${(acc && acc.command) || 'claude'} --resume ${current.id}`, 'Resume command copied'); };
+  if (isAgy(current.acct)) { const s = curSession(); return copy(`cd ${JSON.stringify((s && s.cwd) || '~')} && ${acc.command} --conversation ${current.id}`, 'Resume command copied'); } copy(`${(acc && acc.command) || 'claude'} --resume ${current.id}`, 'Resume command copied'); };
 // ↓ button: shown whenever you're not at the bottom; says "New messages" when something arrived meanwhile
 let hasNew = false;
 function updateJump() {
@@ -2587,7 +2608,8 @@ fetch('/api/me').then(r => r.json()).then(j => {
     b.onclick = async () => { try { await api('/api/logout', {}); } catch {} location.reload(); }; $('#appbtn').after(b); }
   if (me.home) HOME_RE = new RegExp('^' + me.home.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=/|$)');
   if (me.uploads) UP_RE = new RegExp('\\S*' + me.uploads.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/(\\S+)', 'g'); document.body.classList.toggle('owner', !!me.owner);
-  if (agyAccts().length) { const st = document.createElement('style'); st.textContent = agyAccts().map(x => `.acct.${x.id}`).join(', ') + ' { background: linear-gradient(135deg, #4285f4, #9b72cb 60%, #d96570); }'; document.head.appendChild(st); if (me.owner) $('#agynewbtn').style.display = ''; }
+  if (agyAccts().length) { const st = document.createElement('style'); st.textContent = agyAccts().map(x => `.acct.${x.id}`).join(', ') + ' { background: linear-gradient(135deg, #4285f4, #9b72cb 60%, #d96570); }'; document.head.appendChild(st); }
+  if (me.owner) $('#newbtn').style.display = '';
   if (!me.owner) { $('#side h1 .logo').nextElementSibling.textContent = 'Shared with you'; $('#sub').textContent = `Signed in as ${me.login}`; }
 }).catch(() => {}).finally(() => !signedOut && refreshList().then(() => { route(); if (innerWidth < 760 && !location.hash) document.body.classList.add('nav'); }));
 setInterval(refreshList, 4000);
