@@ -489,6 +489,27 @@ body.athome #composer, body.athome #jump { display: none !important; }
 @keyframes f-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
 @keyframes f-ring { 0%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent), 0 8px 26px rgba(0,0,0,.22); } 50% { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 0 6px color-mix(in srgb, var(--accent) 0%, transparent), 0 8px 26px rgba(0,0,0,.22); } }
 @keyframes f-z { 0% { opacity: 0; transform: translate(0, 0); } 30% { opacity: .7; } 100% { opacity: 0; transform: translate(6px, -10px); } }
+
+#face .fx { opacity: 0; transition: opacity .35s ease; pointer-events: none; }
+#face .tear { fill: color-mix(in srgb, #8fc3ff 75%, var(--text)); } #face .sweat { fill: color-mix(in srgb, #8fc3ff 60%, var(--text)); }
+#face .spark path, #face .heart { fill: var(--accent); } #face .vein path { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; }
+#face .qm, #face .ex { font: 700 12px var(--sans, system-ui); fill: currentColor; } #face .note path { fill: none; stroke: currentColor; stroke-width: 1.3; } #face .note circle { fill: currentColor; }
+#face[data-x~="tear"] .tear, #face[data-x~="sweat"] .sweat, #face[data-x~="spark"] .spark, #face[data-x~="vein"] .vein, #face[data-x~="qm"] .qm, #face[data-x~="ex"] .ex, #face[data-x~="heart"] .heart, #face[data-x~="note"] .note { opacity: 1; }
+#face[data-x~="blush"] .cheek { opacity: .5; }
+#face[data-x~="tear"] .tear { animation: f-tear 2.4s ease-in infinite; }
+#face[data-x~="spark"] .spark { animation: f-twinkle 1.4s ease-in-out infinite; }
+#face[data-x~="note"] .note { animation: f-z 2.6s ease-in-out infinite; }
+#face[data-x~="heart"] .heart { animation: f-z 2.2s ease-in-out infinite; }
+#face[data-f="excited"] .bob, #face[data-f="laugh"] .bob { animation: f-bounce .5s ease-in-out 3; }
+#face[data-f="angry"] .bob, #face[data-f="frustrated"] .bob { animation: f-shake .35s ease-in-out 2; }
+#face[data-f="surprised"] .bob { animation: f-hop .5s cubic-bezier(.3, 1.6, .5, 1) 1; }
+#face[data-f="look"] .eyes { animation: f-look 2.6s ease-in-out 1; }
+#face[data-f="focused"], #face[data-f="tired"] { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 8px 26px rgba(0,0,0,.22); }
+#face[data-f="angry"] { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent), 0 8px 26px rgba(0,0,0,.22); }
+@keyframes f-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes f-tear { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(9px); opacity: 0; } }
+@keyframes f-twinkle { 0%, 100% { opacity: .35; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.05); } }
+@keyframes f-look { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-2.6px, -.5px); } 70% { transform: translate(2.6px, -.5px); } }
 @media (prefers-reduced-motion: reduce) { #face *, #face { animation: none !important; } }
 @media (max-width: 600px) { #face { width: 52px; height: 52px; } }
 
@@ -771,6 +792,13 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
     <path class="fp mouth mo"/>
     <g class="dots"><circle cx="44" cy="12" r="1.6"/><circle cx="49.5" cy="9.5" r="1.9"/><circle cx="55.5" cy="7" r="2.2"/></g>
     <text class="zz" x="45" y="16">z</text><text class="zz" x="50" y="11">z</text>
+    <path class="fx tear" d="M44 33c-1.6 2.6-2.4 4.2-2.4 5.3a2.4 2.4 0 0 0 4.8 0c0-1.1-.8-2.7-2.4-5.3z"/>
+    <path class="fx sweat" d="M50 13c-1.5 2.4-2.2 3.9-2.2 4.9a2.2 2.2 0 0 0 4.4 0c0-1-.7-2.5-2.2-4.9z"/>
+    <g class="fx spark"><path d="M10 14l1.2 3 3 1.2-3 1.2L10 22.4l-1.2-3-3-1.2 3-1.2z"/><path d="M53 8l.9 2.2 2.2.9-2.2.9L53 14.2l-.9-2.2-2.2-.9 2.2-.9z"/></g>
+    <g class="fx vein"><path d="M48 9.5c1.2 1.4 1.2 2.6 0 3.6M51.5 9.5c-1.2 1.4-1.2 2.6 0 3.6M47.4 14.4c1.4-1.2 2.6-1.2 3.6 0M47.4 8.4c1.4 1.2 2.6 1.2 3.6 0"/></g>
+    <text class="fx qm" x="48" y="15">?</text><text class="fx ex" x="49" y="15">!</text>
+    <path class="fx heart" d="M52 16.5l-3.6-3.4a2.1 2.1 0 0 1 3-3l.6.6.6-.6a2.1 2.1 0 0 1 3 3z"/>
+    <g class="fx note"><path d="M50 15.5V8.5l5-1.2v6.6"/><circle cx="48.6" cy="15.6" r="1.5"/><circle cx="53.6" cy="14" r="1.5"/></g>
   </g></svg>
 </div>
 
@@ -2927,80 +2955,178 @@ setInterval(() => {
 window.addEventListener('hashchange', route);
 
 
-// ---------- Claude's face: a little glass bubble that wears Claude's mood. Drag it anywhere; click it to hear what it's up to ----------
-// Moods come from what Claude is doing (the same signals as the Live background), plus a quick read of the reply when a turn ends.
+// ---------- Claude's face: a little glass bubble that wears Claude's feelings. Drag it anywhere; click it to hear what it's up to ----------
+// What it feels comes from: what Claude is doing (thinking, waiting on you), how long and how roughly the work is going,
+// the tone of your message (thanks, praise, a laugh, a complaint) and the words of Claude's reply when a turn ends.
 var faceOK; // var: setMood and applyAppearance may call in before this part of the script has run
 const faceEl = $('#face');
 // an eye: a lens of two curves around (cx, cy); w half-width, up/down how far each curve bulges (negative bends it the other way)
 const fEye = (cx, cy, w, up, dn) => `M${cx - w} ${cy}C${cx - w} ${cy - up} ${cx + w} ${cy - up} ${cx + w} ${cy}C${cx + w} ${cy + dn} ${cx - w} ${cy + dn} ${cx - w} ${cy}Z`;
-// a mouth: there and back along two curves, so a line and an open "o" share one shape and can morph into each other
+// a mouth: two curves (M C C), so every mouth can morph into every other
 const fMouth = (x1, y1, c1x, c1y, c2x, c2y, x2, y2, b1x, b1y, b2x, b2y) => `M${x1} ${y1}C${c1x} ${c1y} ${c2x} ${c2y} ${x2} ${y2}C${b1x} ${b1y} ${b2x} ${b2y} ${x1} ${y1}`;
 const fLine = (x1, y1, cx1, cy1, cx2, cy2, x2, y2) => fMouth(x1, y1, cx1, cy1, cx2, cy2, x2, y2, cx2, cy2, cx1, cy1);
 const fBrow = (x1, y1, cx, cy, x2, y2) => `M${x1} ${y1}C${cx} ${cy} ${cx} ${cy} ${x2} ${y2}`;
-const E = { open: [3.4, 5.2, 5.2], wide: [3.9, 6.4, 6.4], shut: [3.6, .5, .5], arc: [3.8, 4.6, -2.2], sleepy: [3.6, -.6, 2.6], sad: [3.4, 4.2, 5.2], soft: [3.4, 4, 4] };
-const B_FLAT = [fBrow(18, 16, 22, 16, 27, 16), fBrow(37, 16, 42, 16, 46, 16)];
-const FACES = {
-  calm:   { eye: 'open', mouth: fLine(25, 41, 28.5, 44.5, 35.5, 44.5, 39, 41), say: 'Here with you' },
-  listen: { eye: 'wide', mouth: fMouth(29.5, 42, 29.5, 39.5, 34.5, 39.5, 34.5, 42, 34.5, 44.5, 29.5, 44.5), look: [-1.5, 2.2], say: 'Listening…' },
-  wake:   { eye: 'soft', mouth: fLine(27, 42, 30, 43.5, 34, 43.5, 37, 42), say: 'Getting ready' },
-  think:  { eye: 'soft', mouth: fLine(27, 43, 30, 42.4, 34, 43.6, 37, 42.6), brow: [fBrow(18, 15, 22, 13.5, 27, 15.5), fBrow(37, 16.5, 42, 16, 46, 16.5)], say: 'Thinking…' },
-  ask:    { eye: 'wide', mouth: fMouth(29, 42, 29, 38.5, 35, 38.5, 35, 42, 35, 45.5, 29, 45.5), brow: [fBrow(18, 14, 22, 11, 27, 13), fBrow(37, 13, 42, 11, 46, 14)], say: 'Waiting for you' },
-  curious:{ eye: 'open', mouth: fLine(27, 42.5, 30, 41.5, 34, 44, 37, 42), brow: [fBrow(18, 16, 22, 15, 27, 16), fBrow(37, 13.5, 42, 11.5, 46, 13.5)], say: 'I asked you something' },
-  happy:  { eye: 'arc', mouth: fMouth(23, 39.5, 26, 47.5, 38, 47.5, 41, 39.5, 37, 42, 27, 42), say: 'Done!' },
-  love:   { eye: 'arc', mouth: fLine(24, 40.5, 28, 45.5, 36, 45.5, 40, 40.5), say: 'Hi!' },
-  sorry:  { eye: 'sad', mouth: fLine(25, 44.5, 28.5, 41, 35.5, 41, 39, 44.5), brow: [fBrow(18, 15, 22, 15.5, 27, 12.5), fBrow(37, 12.5, 42, 15.5, 46, 15)], say: 'Sorry, that went wrong' },
-  sleepy: { eye: 'sleepy', mouth: fLine(28, 43, 30.5, 44, 33.5, 44, 36, 43), say: 'Zzz… move the mouse' },
+const E = { open: [3.4, 5.2, 5.2], wide: [3.9, 6.4, 6.4], shut: [3.6, .5, .5], arc: [3.8, 4.6, -2.2], sleepy: [3.6, -.6, 2.6], sad: [3.4, 4.2, 5.2], soft: [3.4, 4, 4],
+  half: [3.6, 1.4, 4.6], narrow: [3.6, 2, 2], dot: [2.2, 2.6, 2.6], big: [4.3, 7, 7], down: [3.8, -2.4, 4.4] };
+const B = {
+  flat: [fBrow(18, 16, 22, 16, 27, 16), fBrow(37, 16, 42, 16, 46, 16)],
+  up: [fBrow(18, 14, 22, 11, 27, 13), fBrow(37, 13, 42, 11, 46, 14)],
+  high: [fBrow(18, 12, 22, 8, 27, 10.5), fBrow(37, 10.5, 42, 8, 46, 12)],
+  worry: [fBrow(18, 15, 22, 15.5, 27, 12.5), fBrow(37, 12.5, 42, 15.5, 46, 15)],
+  angry: [fBrow(18, 13, 22, 15, 27, 18), fBrow(37, 18, 42, 15, 46, 13)],
+  focus: [fBrow(18, 15, 22, 15.5, 27, 17.2), fBrow(37, 17.2, 42, 15.5, 46, 15)],
+  think: [fBrow(18, 15, 22, 13.5, 27, 15.5), fBrow(37, 16.5, 42, 16, 46, 16.5)],
+  one: [fBrow(18, 16, 22, 15, 27, 16), fBrow(37, 13.5, 42, 11.5, 46, 13.5)],
+  tilt: [fBrow(18, 13, 22, 12, 27, 14), fBrow(37, 17, 42, 16, 46, 15)],
 };
+const M = {
+  smile: fLine(25, 41, 28.5, 44.5, 35.5, 44.5, 39, 41),
+  small: fLine(28, 42, 30, 43.8, 34, 43.8, 36, 42),
+  grin: fMouth(23, 39.5, 26, 47.5, 38, 47.5, 41, 39.5, 37, 42, 27, 42),
+  laugh: fMouth(22, 39, 25, 51, 39, 51, 42, 39, 37, 40.5, 27, 40.5),
+  o: fMouth(29.5, 42, 29.5, 39.5, 34.5, 39.5, 34.5, 42, 34.5, 44.5, 29.5, 44.5),
+  ooh: fMouth(29, 42, 29, 38.5, 35, 38.5, 35, 42, 35, 45.5, 29, 45.5),
+  wow: fMouth(28.5, 42, 28.5, 36.5, 35.5, 36.5, 35.5, 42, 35.5, 48, 28.5, 48),
+  yawn: fMouth(29, 40, 29, 34.5, 35, 34.5, 35, 40, 35, 49.5, 29, 49.5),
+  flat: fLine(27, 43, 31, 43, 33, 43, 37, 43),
+  hmm: fLine(27, 43, 30, 42.4, 34, 43.6, 37, 42.6),
+  frown: fLine(25, 44.5, 28.5, 41, 35.5, 41, 39, 44.5),
+  pout: fLine(27, 45, 30, 42.5, 34, 42.5, 37, 45),
+  grit: 'M25 44C27 41 29.5 46.5 32 43.5C34.5 40.5 37 46 39 43',
+  smirk: fLine(26, 43.5, 30, 44, 35, 43, 39, 40),
+  wavy: 'M24 43C26 40.5 28.5 40.5 30.5 43C32.5 45.5 35.5 45.5 38 42.5',
+  whistle: fMouth(33, 42, 33, 40, 36.5, 40, 36.5, 42, 36.5, 44, 33, 44),
+  sideways: fLine(26, 43, 30, 43, 33, 43.5, 36, 41.5),
+};
+// name: [left eye, right eye, mouth, brows, extras, what it says, where it looks]
+const F = (eyes, mouth, brow, x, say, look) => ({ eyes: Array.isArray(eyes) ? eyes : [eyes, eyes], mouth: M[mouth], brow: brow && B[brow], x: x || '', say, look });
+const FACES = {
+  calm:       F('open', 'smile', null, '', 'Here with you'),
+  listen:     F('wide', 'o', null, '', 'Listening…', [-1.5, 2.2]),
+  wake:       F('soft', 'small', null, '', 'Getting ready'),
+  think:      F('soft', 'hmm', 'think', '', 'Thinking…'),
+  focused:    F('half', 'flat', 'focus', '', 'Deep in it'),
+  tired:      F('down', 'pout', 'worry', 'sweat', 'This is a long one…'),
+  frustrated: F('narrow', 'grit', 'angry', 'sweat', 'Ugh, that failed again'),
+  angry:      F('narrow', 'pout', 'angry', 'vein', 'Grr, that bug!'),
+  ask:        F('wide', 'ooh', 'up', '', 'Waiting for you'),
+  curious:    F('open', 'hmm', 'one', 'qm', 'I asked you something'),
+  confused:   F(['open', 'narrow'], 'wavy', 'tilt', 'qm', "Hmm, I'm not sure"),
+  happy:      F('arc', 'grin', null, 'blush', 'Done!'),
+  excited:    F('big', 'laugh', 'high', 'spark', 'Yes! It works!'),
+  proud:      F('arc', 'smirk', 'flat', 'spark', 'Nailed it'),
+  relieved:   F('shut', 'smile', 'worry', 'sweat', 'Phew, finally'),
+  surprised:  F('big', 'wow', 'high', 'ex', 'Oh! Found something'),
+  laugh:      F('arc', 'laugh', null, 'blush', 'Haha!'),
+  love:       F('arc', 'smile', null, 'heart blush', 'Aww, thank you'),
+  shy:        F('down', 'small', 'worry', 'blush', 'Oh, stop it…'),
+  sorry:      F('sad', 'frown', 'worry', '', 'Sorry, that went wrong'),
+  sad:        F('sad', 'frown', 'worry', 'tear', "That's a bit harsh…"),
+  nervous:    F('open', 'wavy', 'worry', 'sweat', "Uh oh, let's fix this"),
+  sleepy:     F('sleepy', 'small', null, '', 'Zzz… move the mouse'),
+  bored:      F('down', 'whistle', 'flat', 'note', '♪ ~'),
+  wink:       F(['arc', 'open'], 'smirk', null, '', ';)'),
+  look:       F('open', 'sideways', null, '', 'Just looking around'),
+  yawn:       F('shut', 'yawn', null, '', '*yawn*'),
+};
+FACES.bored.say = 'Whistling…';
 let faceNow = '', faceSay = 0, faceBlinkT = 0, faceLook = [0, 0], faceLoved = 0;
 function faceParts() { return { el: faceEl.querySelector('.el'), er: faceEl.querySelector('.er'), mo: faceEl.querySelector('.mo'), bl: faceEl.querySelector('.bl'), br: faceEl.querySelector('.br'), eyes: faceEl.querySelector('.eyes') }; }
-function faceEyes(kind) { const [w, u, d] = E[kind]; const p = faceParts(); p.el.style.d = `path("${fEye(24, 28, w, u, d)}")`; p.er.style.d = `path("${fEye(40, 28, w, u, d)}")`; }
+function faceEyes(l, r) { const p = faceParts(), a = E[l], b = E[r || l]; p.el.style.d = `path("${fEye(24, 28, ...a)}")`; p.er.style.d = `path("${fEye(40, 28, ...b)}")`; }
 function faceDraw(name) {
   const f = FACES[name] || FACES.calm, p = faceParts();
-  faceEyes(f.eye); p.mo.style.d = `path("${f.mouth}")`;
-  const br = f.brow || B_FLAT; p.bl.style.d = `path("${br[0]}")`; p.br.style.d = `path("${br[1]}")`; p.bl.style.opacity = p.br.style.opacity = f.brow ? '1' : '0';
-  faceEl.dataset.f = name; faceEl.setAttribute('aria-label', 'Claude: ' + f.say); faceEl.querySelector('.say').textContent = f.say;
+  faceEyes(f.eyes[0], f.eyes[1]); p.mo.style.d = `path("${f.mouth}")`;
+  const br = f.brow || B.flat; p.bl.style.d = `path("${br[0]}")`; p.br.style.d = `path("${br[1]}")`; p.bl.style.opacity = p.br.style.opacity = f.brow ? '1' : '0';
+  faceEl.dataset.f = name; faceEl.dataset.x = f.x; faceEl.setAttribute('aria-label', 'Claude: ' + f.say); faceEl.querySelector('.say').textContent = f.say;
   faceAim();
 }
-// where the eyes point: the mood's own direction, or towards your pointer when nothing else is going on
+// where the eyes point: the feeling's own direction, or towards your pointer when nothing else is going on
 function faceAim() {
   const f = FACES[faceNow] || FACES.calm, p = faceParts();
-  const [x, y] = f.look || (['calm', 'curious', 'ask', 'love'].includes(faceNow) ? faceLook : [0, 0]);
-  p.eyes.style.transform = faceNow === 'think' ? '' : `translate(${x}px, ${y}px)`;
+  const [x, y] = f.look || (['calm', 'curious', 'ask', 'love', 'wink', 'happy', 'shy'].includes(faceNow) ? faceLook : [0, 0]);
+  p.eyes.style.transform = ['think', 'look'].includes(faceNow) ? '' : `translate(${x}px, ${y}px)`;
 }
-// how the last reply reads: an apology, a question back to you, or plain good news
+// ----- reading the room -----
+const lastOf = sel => [...$('#chat').querySelectorAll(sel)].pop();
+// your message, as Claude would take it
+function userTone(t) {
+  t = String(t || '').toLowerCase();
+  if (/\b(haha+|hehe+|lol+|lmao|rofl)\b|😂|🤣/.test(t)) return 'laugh';
+  if (/\b(stupid|useless|idiot|dumb|worst|trash|garbage|pathetic|hate you|shut up)\b/.test(t)) return 'sad';
+  if (/\b(thank(s| you)|thx|ty|grateful|appreciate)\b/.test(t)) return 'love';
+  if (/\b(awesome|amazing|brilliant|genius|love (it|this|you)|you('| a)re (the best|great|amazing)|great job|good job|well done|perfect|nice work)\b/.test(t)) return 'shy';
+  if (/\b(wtf|damn|still (not|doesn'?t|broken)|not working|doesn'?t work|didn'?t work|broken|why (is|does|did)|again\?|failed)\b/.test(t)) return 'nervous';
+  if (/\b(wow|whoa|omg)\b/.test(t)) return 'surprised';
+  return '';
+}
+// Claude's reply, by its last lines
 function replyTone() {
-  const last = [...$('#chat').querySelectorAll('.msg.asst')].pop(); if (!last) return 'happy';
-  const t = last.textContent.trim().slice(-600).toLowerCase();
-  if (/\b(sorry|apolog|unfortunately|i couldn't|i can't|could not|cannot|failed|didn't work|doesn't work|not able to|broke)\b/.test(t)) return 'sorry';
-  if (/\?\s*$/.test(t) || /\b(want me to|should i|would you like|do you want)\b[^.]*\?/.test(t)) return 'curious';
+  const last = lastOf('.msg.asst'); if (!last) return 'happy';
+  const t = last.textContent.trim().slice(-700).toLowerCase();
+  if (/\b(sorry|apolog|my mistake|my bad)\b/.test(t)) return 'sorry';
+  if (/\b(unfortunately|i couldn'?t|i can'?t|could not|cannot|not able to|still fail|didn'?t work|no luck)\b/.test(t)) return 'sad';
+  if (/\b(not sure|unclear|i don'?t know|hard to say|could you clarify|which (one )?do you mean|did you mean)\b/.test(t)) return 'confused';
+  if (/\b(finally|phew|at last)\b/.test(t)) return 'relieved';
+  if (/\b(found (it|the (cause|culprit|bug|problem))|root cause|the culprit|turns out|it turns out)\b/.test(t)) return 'surprised';
+  if (/\b(bug|crash|broke|race condition|regression)\b/.test(t) && /\b(fixed|fix)\b/.test(t)) return 'proud';
+  if (/\b(all (tests )?pass|works now|now works|it works|working now|fixed|verified|done and)\b/.test(t)) return /!/.test(t) ? 'excited' : 'proud';
+  if (/\b(careful|warning|risk|danger|irreversible|be aware)\b/.test(t)) return 'nervous';
+  if (/\?\s*$/.test(t) || /\b(want me to|should i|would you like|do you want|shall i)\b[^.]*\?/.test(t)) return 'curious';
+  if ((t.match(/!/g) || []).length >= 2) return 'excited';
   return 'happy';
 }
-let faceTone = '', faceToneAt = 0;
+// failed tool steps since your last message
+function turnFails() {
+  const kids = [...$('#chat').children], u = kids.lastIndexOf(lastOf('.msg.user'));
+  return kids.slice(u + 1).reduce((n, el) => n + (el.errs || 0), 0);
+}
+let faceTone = '', faceToneAt = 0, faceReact = null, faceUserN = -1, faceIdleT = 0, faceIdleNext = Date.now() + 30000;
 function faceMood() {
-  if (Date.now() < faceLoved) return 'love';
+  const now = Date.now();
+  if (now < faceLoved) return 'wink';
+  if (faceReact && now < faceReact.until) return faceReact.name; // a quick reaction to your message or a passing idle moment
   if (performance.now() - (keyTimes[keyTimes.length - 1] || -1e9) < 1800 && mood !== 'ask') return 'listen';
   if (mood === 'start') return 'wake';
-  if (mood === 'work') { faceTone = ''; return 'think'; }
+  if (mood === 'work') {
+    faceTone = ''; const fails = current ? turnFails() : 0, long = workSince ? now - workSince : 0;
+    if (fails >= 4) return 'angry';
+    if (fails >= 2) return 'frustrated';
+    if (long > 5 * 60e3) return 'tired';
+    if (long > 75e3) return 'focused';
+    return 'think';
+  }
   if (mood === 'ask') return 'ask';
-  if (mood === 'done') { if (!faceTone) { faceTone = current ? replyTone() : 'happy'; faceToneAt = Date.now(); } return faceTone; }
-  if (faceTone && Date.now() - faceToneAt < 20000) return faceTone === 'happy' ? 'calm' : faceTone; // a question or an apology lingers a while
+  if (mood === 'done') { if (!faceTone) { faceTone = current ? replyTone() : 'happy'; faceToneAt = now; } return faceTone; }
+  if (faceTone && now - faceToneAt < 20000) return ['happy', 'excited', 'proud', 'relieved'].includes(faceTone) ? 'calm' : faceTone; // a question or a worry lingers a while
   faceTone = '';
-  if (Date.now() - lastTouch > 3 * 60 * 1000) return 'sleepy';
+  const quiet = now - lastTouch;
+  if (quiet > 3 * 60e3) return 'sleepy';
   return 'calm';
+}
+function faceWatch() { // notices you've sent something, and now and then lets an idle moment through
+  const now = Date.now(), users = $('#chat').querySelectorAll('.msg.user'), n = users.length;
+  if (faceUserN >= 0 && n > faceUserN && current) { const tone = userTone(users[n - 1].textContent); if (tone) faceReact = { name: tone, until: now + 4000 }; }
+  faceUserN = n;
+  if (faceNow === 'calm' && now > faceIdleNext) {
+    const quiet = now - lastTouch, pick = quiet > 90e3 ? ['bored', 'yawn', 'look'] : ['wink', 'look', 'bored'];
+    faceReact = { name: pick[Math.floor(Math.random() * pick.length)], until: now + 3000 };
+    faceIdleNext = now + 25000 + Math.random() * 35000;
+  }
 }
 function faceUpdate() {
   if (!faceOK || faceEl.hidden) return;
+  faceWatch();
   const m = faceMood(); if (m === faceNow) return;
   faceNow = m; faceDraw(m);
-  if (['happy', 'sorry', 'ask', 'curious'].includes(m)) faceTalk(2600);
+  if (!['calm', 'listen', 'think', 'sleepy', 'look', 'wake'].includes(m)) faceTalk(2600);
 }
 function faceTalk(ms) { faceEl.classList.add('saying'); clearTimeout(faceSay); faceSay = setTimeout(() => faceEl.classList.remove('saying'), ms); }
 function faceBlink() {
   clearTimeout(faceBlinkT);
   faceBlinkT = setTimeout(() => {
     const f = FACES[faceNow] || FACES.calm;
-    if (!faceEl.hidden && !document.hidden && ['open', 'wide', 'soft', 'sad'].includes(f.eye)) {
-      faceEyes('shut'); setTimeout(() => faceEyes((FACES[faceNow] || FACES.calm).eye), 150);
+    if (!faceEl.hidden && !document.hidden && f.eyes.every(e => ['open', 'wide', 'soft', 'sad', 'big', 'half', 'narrow', 'down'].includes(e))) {
+      faceEyes('shut'); setTimeout(() => { const g = FACES[faceNow] || FACES.calm; faceEyes(g.eyes[0], g.eyes[1]); }, 150);
     }
     faceBlink();
   }, 2600 + Math.random() * 4200);
@@ -3027,7 +3153,7 @@ faceEl.addEventListener('pointermove', e => {
 faceEl.addEventListener('pointerup', () => {
   if (!faceDrag) return; const moved = faceDrag.moved; faceDrag = null; faceEl.classList.remove('drag');
   if (moved) { const w = faceEl.offsetWidth; ap.face = { x: (faceEl.offsetLeft + w / 2) / innerWidth, y: (faceEl.offsetTop + w / 2) / innerHeight }; LS.set('appearance', ap); facePlace(); return; }
-  if (faceNow === 'calm' || faceNow === 'sleepy') { faceLoved = Date.now() + 1800; faceUpdate(); setTimeout(faceUpdate, 1900); } // a little pat
+  if (['calm', 'sleepy', 'bored', 'look', 'yawn'].includes(faceNow)) { faceLoved = Date.now() + 1800; faceUpdate(); setTimeout(faceUpdate, 1900); } // a little pat: a wink back
   faceTalk(2200);
 });
 document.addEventListener('mousemove', e => {
