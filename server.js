@@ -936,7 +936,7 @@ function serveUpload(res, rel) {
 const VIDEOS = path.join(C.DATA, 'videos');
 function listVideos() {
   let fs_ = []; try { fs_ = fs.readdirSync(VIDEOS).filter(f => /^[a-z0-9-]+\.mp4$/.test(f)); } catch { }
-  return fs_.map(f => { const id = f.slice(0, -4), j = readJSON(path.join(VIDEOS, id + '.json')) || {}; return { id, name: String(j.name || id) }; })
+  return fs_.map(f => { const id = f.slice(0, -4), j = readJSON(path.join(VIDEOS, id + '.json')) || {}; let v = 0; try { v = Math.round(fs.statSync(path.join(VIDEOS, f)).mtimeMs); } catch { } return { id, name: String(j.name || id), v }; })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 function serveVideo(req, res, name) { // with byte ranges, which browsers need to play and loop a video

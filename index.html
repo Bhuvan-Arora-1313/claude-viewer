@@ -957,7 +957,7 @@ function applyAppearance() {
   const w = WALLS[ap.wall], bgv = vid ? `url("${BASE}/videos/${vid}.jpg")` : w && ap.wall !== 'none' ? w[1]() : '';
   document.body.classList.toggle('wall', !!bgv);
   const bg = document.getElementById('bg'), dim = document.getElementById('bgdim');
-  if (bg) { bg.style.background = bgv && ap.wall !== 'live' ? `${bgv} center / cover no-repeat` : ''; bg.style.filter = ap.blur ? `blur(${ap.blur}px)` : ''; }
+  if (bg) { bg.style.background = bgv && ap.wall !== 'live' ? `${bgv} center / cover no-repeat` : ''; bg.style.filter = ap.blur ? `blur(${ap.blur}px)` : ''; bg.style.transform = ap.blur ? '' : 'none'; }
   aura(ap.wall === 'live'); bgVideo(vid);
   if (dim) dim.style.background = `color-mix(in srgb, var(--bg) ${ap.dim}%, transparent)`;
   st.setProperty('--glass', ap.glass + '%');
@@ -972,7 +972,8 @@ function bgVideo(id) {
     v = document.createElement('video'); v.id = 'bgvid'; v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
     v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true'); bg.appendChild(v);
   }
-  if (v.dataset.id !== id) { v.dataset.id = id; v.poster = `${BASE}/videos/${id}.jpg`; v.src = `${BASE}/videos/${id}.mp4`; }
+  const ver = (VIDEOS.find(x => x.id === id) || {}).v || '', key = id + '@' + ver; // the version makes a re-made video load fresh
+  if (v.dataset.id !== key) { v.dataset.id = key; v.poster = `${BASE}/videos/${id}.jpg?v=${ver}`; v.src = `${BASE}/videos/${id}.mp4?v=${ver}`; }
   if (calm.matches || document.hidden) v.pause(); else v.play().catch(() => {});
 }
 document.addEventListener('visibilitychange', () => { // no playing in a hidden tab
@@ -2635,7 +2636,7 @@ $('#signinf').addEventListener('submit', async e => {
 fetch('/api/me').then(r => r.json()).then(j => {
   if (j.signin) { showSignin(); return; }
   me = j; document.body.classList.toggle('guest', !me.owner); loadPrefs();
-  if (me.owner) fetch('/api/videos').then(r => r.json()).then(l => { VIDEOS = Array.isArray(l) ? l : []; renderAp(); }).catch(() => {});
+  if (me.owner) fetch('/api/videos').then(r => r.json()).then(l => { VIDEOS = Array.isArray(l) ? l : []; renderAp(); applyAppearance(); }).catch(() => {});
   if (window.cvBug) cvBug.me(me);
   if (me.pw) { const b = document.createElement('button'); b.className = 'btn'; b.id = 'signout'; b.textContent = '⏻'; b.title = `Signed in as ${me.login}. Sign out`; b.setAttribute('aria-label', 'Sign out');
     b.onclick = async () => { try { await api('/api/logout', {}); } catch {} location.reload(); }; $('#appbtn').after(b); }
