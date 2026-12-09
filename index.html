@@ -450,7 +450,7 @@ body.athome #composer, body.athome #jump { display: none !important; }
 #bg, #bgdim { position: fixed; inset: 0; z-index: -2; pointer-events: none; display: none; }
 #bg { background-size: cover; background-position: center; transform: scale(1.06); }
 #bgdim { z-index: -1; }
-#bg video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#bg video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 1.5s ease; }
 body.wall { background: #000; }
 body.wall #bg, body.wall #bgdim { display: block; }
 body.wall #side { background: color-mix(in srgb, var(--panel) calc(100% - var(--glass, 0%)), transparent); backdrop-filter: blur(var(--gblur, 14px)); -webkit-backdrop-filter: blur(var(--gblur, 14px)); }
@@ -1009,7 +1009,7 @@ function applyAppearance() {
   st.setProperty('--font', f[1]); st.setProperty('--codefont', c[1]);
   st.setProperty('--fs', ap.fs + 'px'); st.setProperty('--lh', ap.lh); st.setProperty('--cw', ap.cw + 'px');
   const vid = String(ap.wall || '').startsWith('vid:') ? ap.wall.slice(4) : '';
-  const w = WALLS[ap.wall], bgv = vid ? `url("${BASE}/videos/${vid}.jpg")` : w && ap.wall !== 'none' ? w[1]() : '';
+  const w = WALLS[ap.wall], bgv = vid === '*' ? '#000' : vid ? `url("${BASE}/videos/${vid}.jpg")` : w && ap.wall !== 'none' ? w[1]() : '';
   document.body.classList.toggle('wall', !!bgv);
   document.body.classList.toggle('lg', ap.liquid !== false);
   const bg = document.getElementById('bg'), dim = document.getElementById('bgdim');
@@ -1024,21 +1024,37 @@ function applyAppearance() {
   st.setProperty('--gblur', 14 * (1 - clear) + 'px'); st.setProperty('--gsat', 185 - 85 * clear + '%'); st.setProperty('--gbri', 1.06 - .06 * clear); st.setProperty('--gsheen', 1 - clear); // and the frosting fades out, so 100 shows the background as it is
 }
 // ----- Video background (scenes added with scripts/add-video.sh; your own Mac's files, owner only) -----
-let VIDEOS = [];
-function bgVideo(id) {
-  const bg = document.getElementById('bg'); if (!bg) return;
-  let v = document.getElementById('bgvid');
-  if (!id) { if (v) { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); } return; }
-  if (!v) {
-    v = document.createElement('video'); v.id = 'bgvid'; v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
-    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true'); bg.appendChild(v);
-  }
-  const ver = (VIDEOS.find(x => x.id === id) || {}).v || '', key = id + '@' + ver; // the version makes a re-made video load fresh
-  if (v.dataset.id !== key) { v.dataset.id = key; v.poster = `${BASE}/videos/${id}.jpg?v=${ver}`; v.src = `${BASE}/videos/${id}.mp4?v=${ver}`; }
-  if (calm.matches || document.hidden) v.pause(); else v.play().catch(() => {});
+let VIDEOS = [], videosIn = false; // the list comes from the server once you're known to be the owner
+// One scene on a loop, or 'vid:*' to shuffle: each scene plays through once, then a random other one fades in
+let bgMode = '';
+const vidVer = id => (VIDEOS.find(x => x.id === id) || {}).v || '';
+const bgVids = () => [...document.querySelectorAll('#bg video')];
+const topVid = () => bgVids().pop();
+function dropVid(v) { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); }
+function nextVid(cur) { const l = VIDEOS.filter(x => x.id !== cur); return l.length ? l[Math.floor(Math.random() * l.length)].id : cur; }
+function playVid(v) { if (calm.matches || document.hidden) v.pause(); else v.play().catch(() => {}); }
+function showVid(id, shuffle) {
+  const bg = document.getElementById('bg'); if (!bg || !id) return;
+  const v = document.createElement('video'), ver = vidVer(id);
+  v.muted = true; v.loop = !shuffle; v.playsInline = true; v.preload = 'auto'; v.dataset.id = id + '@' + ver; // the version makes a re-made video load fresh
+  v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
+  v.poster = `${BASE}/videos/${id}.jpg?v=${ver}`; v.src = `${BASE}/videos/${id}.mp4?v=${ver}`;
+  const old = bgVids(); v.style.opacity = old.length ? '0' : '1';
+  v.addEventListener('playing', () => { v.style.opacity = '1'; setTimeout(() => old.forEach(o => o.isConnected && dropVid(o)), 1700); }, { once: true });
+  if (shuffle) v.addEventListener('ended', () => { if (bgMode === '*' && topVid() === v) showVid(nextVid(id), true); });
+  bg.appendChild(v); playVid(v);
+  if (calm.matches) { v.style.opacity = '1'; old.forEach(dropVid); } // nothing plays, so no fade: its still picture shows
+}
+function bgVideo(mode) {
+  if (mode && !videosIn) return; // wait for the list, so a video isn't loaded twice
+  if (!mode || (mode === '*' && !VIDEOS.length)) { bgMode = mode; bgVids().forEach(dropVid); return; }
+  const top = topVid(), cur = top && top.dataset.id.split('@')[0];
+  if (mode !== bgMode || !top) { const was = bgMode; bgMode = mode; showVid(mode === '*' ? nextVid(was === '*' ? cur : '') : mode, mode === '*'); return; }
+  if (mode !== '*' && top.dataset.id !== mode + '@' + vidVer(mode)) { showVid(mode, false); return; } // re-made since
+  playVid(top);
 }
 document.addEventListener('visibilitychange', () => { // no playing in a hidden tab
-  const v = document.getElementById('bgvid'); if (!v) return;
+  const v = topVid(); if (!v) return;
   if (document.hidden || calm.matches) v.pause(); else v.play().catch(() => {});
 });
 // ----- Live background -----
@@ -1198,7 +1214,7 @@ function renderAp() {
   $('#ap-wall').innerHTML = Object.entries(WALLS).map(([id, [name, fn]]) => {
     const v = id === 'none' || (id === 'own' && !ap.own) ? '' : fn();
     return `<button data-wall="${id}" class="${id === 'none' ? 'none' : ''} ${id === 'own' ? 'own' : ''} ${ap.wall === id ? 'on' : ''}" style="${v ? `background:${v.replace(/"/g, "'")} center/cover` : ''}"><span>${name}</span></button>`;
-  }).join('') + VIDEOS.map(v => `<button data-wall="vid:${esc(v.id)}" class="${ap.wall === 'vid:' + v.id ? 'on' : ''}" style="background:url('${BASE}/videos/${esc(v.id)}.jpg') center/cover"><span>${esc(v.name)} · video</span></button>`).join('');
+  }).join('') + (VIDEOS.length > 1 ? `<button data-wall="vid:*" class="${ap.wall === 'vid:*' ? 'on' : ''}" style="background:${VIDEOS.slice(0, 4).map((v, i) => `url('${BASE}/videos/${esc(v.id)}.jpg') ${['left top', 'right top', 'left bottom', 'right bottom'][i]} / 50% 50% no-repeat`).join(', ')}"><span>Shuffle all videos</span></button>` : '') + VIDEOS.map(v => `<button data-wall="vid:${esc(v.id)}" class="${ap.wall === 'vid:' + v.id ? 'on' : ''}" style="background:url('${BASE}/videos/${esc(v.id)}.jpg') center/cover"><span>${esc(v.name)} · video</span></button>`).join('');
   $('#ap-font').innerHTML = Object.entries(FONTS).map(([id, [name, fam, spec]]) => `<button data-font="${id}" class="${ap.font === id ? 'on' : ''}" style="font-family:${fam.replace(/"/g, "'")}">${name}</button>`).join('');
   $('#ap-code').innerHTML = Object.entries(CODEFONTS).map(([id, [name, fam]]) => `<button data-code="${id}" class="${ap.code === id ? 'on' : ''}" style="font-family:${fam.replace(/"/g, "'")}">${name}</button>`).join('');
   for (const [k, unit] of [['dim', '%'], ['blur', 'px'], ['glass', '%'], ['fs', 'px'], ['lh', ''], ['cw', 'px']]) { $('#ap-' + k).value = ap[k]; $('#ap-' + k + 'v').textContent = (k === 'lh' ? (+ap[k]).toFixed(2) : ap[k]) + unit; }
@@ -2724,7 +2740,7 @@ $('#signinf').addEventListener('submit', async e => {
 fetch('/api/me').then(r => r.json()).then(j => {
   if (j.signin) { showSignin(); return; }
   me = j; document.body.classList.toggle('guest', !me.owner); loadPrefs();
-  if (me.owner) fetch('/api/videos').then(r => r.json()).then(l => { VIDEOS = Array.isArray(l) ? l : []; renderAp(); applyAppearance(); }).catch(() => {});
+  if (me.owner) fetch('/api/videos').then(r => r.json()).then(l => { VIDEOS = Array.isArray(l) ? l : []; videosIn = true; renderAp(); applyAppearance(); }).catch(() => {});
   if (window.cvBug) cvBug.me(me);
   if (me.pw) { const b = document.createElement('button'); b.className = 'btn'; b.id = 'signout'; b.textContent = '⏻'; b.title = `Signed in as ${me.login}. Sign out`; b.setAttribute('aria-label', 'Sign out');
     b.onclick = async () => { try { await api('/api/logout', {}); } catch {} location.reload(); }; $('#appbtn').after(b); }
