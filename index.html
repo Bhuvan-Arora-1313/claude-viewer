@@ -399,7 +399,8 @@ body.guestview #term [data-key]:not([data-key="Escape"]), body.guestview #term .
 body.owner #ttl, body.canchat #ttl { cursor: text; } body.owner #ttl:hover, body.canchat #ttl:hover { text-decoration: underline dotted; text-underline-offset: 3px; }
 @media (max-width: 760px) { #input, #inhl, #pop input { font-size: 16px; } }
 /* ---------- home ---------- */
-.homebtn { margin-left: auto; font-size: 12px; padding: 2px 9px; font-weight: 500; }
+.homebtn { font-size: 12px; padding: 2px 9px; font-weight: 500; }
+#side h1 { justify-content: space-between; }
 body.athome .homebtn { border-color: var(--accent); color: var(--accent); }
 #chat.home { max-width: 1080px; padding-top: 18px; }
 .hh { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -453,6 +454,44 @@ body.athome #composer, body.athome #jump { display: none !important; }
 #bg, #bgdim { position: fixed; inset: 0; z-index: -2; pointer-events: none; display: none; }
 #bg { background-size: cover; background-position: center; transform: scale(1.06); }
 #bgdim { z-index: -1; transition: opacity 2s ease; }
+/* Claude's face: a small glass bubble that shows what Claude is up to. Drag it anywhere; the shapes morph between moods */
+#face { position: fixed; z-index: 40; width: 66px; height: 66px; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; color: var(--text);
+  background: color-mix(in srgb, var(--card) 55%, transparent); backdrop-filter: blur(14px) saturate(160%); -webkit-backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -1px 0 rgba(0,0,0,.08), 0 8px 26px rgba(0,0,0,.22); border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+  transition: opacity .6s ease, box-shadow .6s ease; }
+#face[hidden], body.scenic #face { display: block; opacity: 0; pointer-events: none; }
+#face[hidden] { display: none; }
+#face.drag { cursor: grabbing; }
+#face svg { width: 100%; height: 100%; overflow: visible; }
+#face .fp { transition: d .35s cubic-bezier(.4, 0, .2, 1), opacity .35s ease; }
+#face .eye { fill: currentColor; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+#face .mouth, #face .brow { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#face .eyes { transition: transform .5s cubic-bezier(.4, 0, .2, 1); }
+#face .cheek { fill: var(--accent); opacity: 0; transition: opacity .5s ease; }
+#face .dots circle { fill: currentColor; opacity: 0; }
+#face .zz { font: 600 9px var(--mono); fill: currentColor; opacity: 0; }
+#face .bob { transform-origin: 32px 40px; }
+#face[data-f="think"] { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 8px 26px rgba(0,0,0,.22); }
+#face[data-f="think"] .eyes { animation: f-scan 3.2s ease-in-out infinite; }
+#face[data-f="think"] .dots circle { animation: f-dot 1.2s ease-in-out infinite; } #face[data-f="think"] .dots circle:nth-child(2) { animation-delay: .2s; } #face[data-f="think"] .dots circle:nth-child(3) { animation-delay: .4s; }
+#face[data-f="ask"] { animation: f-ring 1.8s ease-in-out infinite; } #face[data-f="ask"] .bob { animation: f-bob 1.8s ease-in-out infinite; }
+#face[data-f="happy"] .bob { animation: f-hop .9s cubic-bezier(.3, 1.6, .5, 1) 1; } #face[data-f="happy"] .cheek, #face[data-f="love"] .cheek { opacity: .45; }
+#face[data-f="sleepy"] .zz { animation: f-z 3s ease-in-out infinite; } #face[data-f="sleepy"] .zz + .zz { animation-delay: 1.5s; }
+#face[data-f="sorry"] .bob { animation: f-shake .6s ease-in-out 1; }
+#face .say { position: absolute; right: 74px; top: 50%; transform: translateY(-50%); white-space: nowrap; font-size: 12.5px; padding: 6px 10px; border-radius: 10px; pointer-events: none;
+  background: color-mix(in srgb, var(--card) 80%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid color-mix(in srgb, var(--text) 12%, transparent); opacity: 0; transition: opacity .25s ease; }
+#face.left .say { right: auto; left: 74px; }
+#face.saying .say { opacity: 1; }
+@keyframes f-scan { 0%, 100% { transform: translate(-2.2px, -2px); } 50% { transform: translate(2.2px, -2px); } }
+@keyframes f-dot { 0%, 100% { opacity: .15; } 50% { opacity: .9; } }
+@keyframes f-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes f-hop { 0% { transform: translateY(0) scale(1); } 40% { transform: translateY(-5px) scale(1.04); } 100% { transform: translateY(0) scale(1); } }
+@keyframes f-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-6deg); } 75% { transform: rotate(6deg); } }
+@keyframes f-ring { 0%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent), 0 8px 26px rgba(0,0,0,.22); } 50% { box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 0 0 6px color-mix(in srgb, var(--accent) 0%, transparent), 0 8px 26px rgba(0,0,0,.22); } }
+@keyframes f-z { 0% { opacity: 0; transform: translate(0, 0); } 30% { opacity: .7; } 100% { opacity: 0; transform: translate(6px, -10px); } }
+@media (prefers-reduced-motion: reduce) { #face *, #face { animation: none !important; } }
+@media (max-width: 600px) { #face { width: 52px; height: 52px; } }
+
 /* screensaver: after a while untouched, the page fades out and leaves the scene (see wake()) */
 body.wall #side, body.wall #main { transition: opacity .4s ease, transform .2s; }
 body.scenic #side, body.scenic #main, body.scenic .toast { opacity: 0; pointer-events: none; transition: opacity 1.5s ease; }
@@ -660,7 +699,7 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
 <div id="bg" aria-hidden="true"></div><div id="bgdim" aria-hidden="true"></div>
 <aside id="side">
   <header>
-    <h1><span class="logo" title="Claude Viewer" aria-label="Claude Viewer">✳</span><button class="btn homebtn" id="homebtn" title="Home: your stats, nothing to type into">⌂ Home</button><button class="btn appbtn" id="scenebtn" hidden aria-label="Show just the background" title="Show just the background (move the mouse to come back)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg></button><button class="btn appbtn" id="pausebg" hidden aria-label="Pause the scene"></button><button class="btn appbtn" id="favbg" hidden aria-label="Favourite this scene"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></button><button class="btn appbtn" id="nextbg" hidden aria-label="Next background"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg></button><button class="btn appbtn" id="appbtn" title="Appearance: fonts, text size, theme, background">Aa</button></h1>
+    <h1><button class="btn homebtn" id="homebtn" title="Home: your stats, nothing to type into" aria-label="Home"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg></button><button class="btn appbtn" id="scenebtn" hidden aria-label="Show just the background" title="Show just the background (move the mouse to come back)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg></button><button class="btn appbtn" id="pausebg" hidden aria-label="Pause the scene"></button><button class="btn appbtn" id="favbg" hidden aria-label="Favourite this scene"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></button><button class="btn appbtn" id="nextbg" hidden aria-label="Next background"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg></button><button class="btn appbtn" id="appbtn" title="Appearance: fonts, text size, theme, background">Aa</button></h1>
     <input id="search" placeholder="Search sessions…" autocomplete="off">
     <div id="filters"></div>
     <button class="btn owner-only" id="newbtn" style="display:none" title="Start Claude or Gemini in a new tmux session">＋ New chat</button>
@@ -723,6 +762,18 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
   </div>
 </main>
 <div class="toast" id="toast"></div>
+<div id="face" hidden role="img" aria-label="Claude">
+  <span class="say"></span>
+  <svg viewBox="0 0 64 64" aria-hidden="true"><g class="bob">
+    <path class="fp brow bl"/><path class="fp brow br"/>
+    <g class="eyes"><path class="fp eye el"/><path class="fp eye er"/></g>
+    <ellipse class="cheek" cx="17" cy="38" rx="4" ry="2.4"/><ellipse class="cheek" cx="47" cy="38" rx="4" ry="2.4"/>
+    <path class="fp mouth mo"/>
+    <g class="dots"><circle cx="44" cy="12" r="1.6"/><circle cx="49.5" cy="9.5" r="1.9"/><circle cx="55.5" cy="7" r="2.2"/></g>
+    <text class="zz" x="45" y="16">z</text><text class="zz" x="50" y="11">z</text>
+  </g></svg>
+</div>
+
 <button id="upd" class="btn primary" hidden>Viewer updated · Reload</button>
 <div id="tip" hidden></div>
 <div id="pop" hidden></div>
@@ -738,6 +789,7 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
         <label>Blur <input type="range" id="ap-blur" min="0" max="24" step="1"><span id="ap-blurv"></span></label>
         <label>Glass panels <input type="range" id="ap-glass" min="0" max="100" step="1"><span id="ap-glassv"></span></label>
         <label class="chk"><input type="checkbox" id="ap-liquid"> Liquid glass</label>
+        <label class="chk"><input type="checkbox" id="ap-faceOn"> Claude's face (drag it anywhere)</label>
       </div>
       <div id="ap-livectl">
         <div class="lbl">Live colours</div><div class="swatches" id="ap-pal"></div>
@@ -1059,6 +1111,7 @@ function applyAppearance() {
   aura(ap.wall === 'live'); bgVideo(vid);
   const nb = document.getElementById('nextbg'); if (nb) nb.hidden = !isShuf(vid) || pool(vid).length < 2;
   favBtn();
+  faceShow();
   const sb = document.getElementById('scenebtn'); if (sb) sb.hidden = !document.body.classList.contains('wall');
   const pb = document.getElementById('pausebg'); if (pb) { pb.hidden = !vid; pb.innerHTML = ic(ap.paused ? 'play' : 'pause'); pb.title = ap.paused ? 'Play the scene' : 'Pause the scene (saves battery)'; pb.setAttribute('aria-label', pb.title); }
   if (dim) dim.style.background = `color-mix(in srgb, var(--bg) ${ap.dim}%, transparent)`;
@@ -1279,6 +1332,7 @@ function setMood(m, n = 0) {
   if (m !== 'work') workSince = 0;
   if (m === mood && n === moodN) return;
   mood = m; moodN = n; document.body.dataset.mood = m; paintMood();
+  faceUpdate();
 }
 function computeMood() {
   const s = current && curSession();
@@ -1328,7 +1382,7 @@ function renderAp() {
   $('#ap-livectl').hidden = ap.wall !== 'live';
   $('#ap-pal').innerHTML = Object.entries(LIVE_PALS).map(([id, [name, p]]) => { p = p || accentPal(); return `<button data-pal="${id}" class="${(ap.livePal || 'claude') === id ? 'on' : ''}" title="Idle · working · asking · done"><span class="sw">${[p.idle[1], p.idle[3], p.work[1], p.work[3], p.ask[1], p.done[1]].map(c => `<i style="background:${c}"></i>`).join('')}</span><span>${name}</span></button>`; }).join('');
   $('#ap-motion').value = ap.motion ?? 100; $('#ap-motionv').textContent = (ap.motion ?? 100) + '%';
-  $('#ap-liquid').checked = ap.liquid !== false; $('#ap-moodColor').checked = ap.moodColor !== false; $('#ap-typeBoost').checked = ap.typeBoost !== false;
+  $('#ap-liquid').checked = ap.liquid !== false; $('#ap-faceOn').checked = ap.faceOn !== false; $('#ap-moodColor').checked = ap.moodColor !== false; $('#ap-typeBoost').checked = ap.typeBoost !== false;
   Object.values(FONTS).forEach(f => loadFont(f[2])); Object.values(CODEFONTS).forEach(f => loadFont(f[2])); // previews
 }
 // shrink a chosen photo so it fits in this browser's storage
@@ -2872,6 +2926,118 @@ setInterval(() => {
 }, 30000);
 window.addEventListener('hashchange', route);
 
+
+// ---------- Claude's face: a little glass bubble that wears Claude's mood. Drag it anywhere; click it to hear what it's up to ----------
+// Moods come from what Claude is doing (the same signals as the Live background), plus a quick read of the reply when a turn ends.
+var faceOK; // var: setMood and applyAppearance may call in before this part of the script has run
+const faceEl = $('#face');
+// an eye: a lens of two curves around (cx, cy); w half-width, up/down how far each curve bulges (negative bends it the other way)
+const fEye = (cx, cy, w, up, dn) => `M${cx - w} ${cy}C${cx - w} ${cy - up} ${cx + w} ${cy - up} ${cx + w} ${cy}C${cx + w} ${cy + dn} ${cx - w} ${cy + dn} ${cx - w} ${cy}Z`;
+// a mouth: there and back along two curves, so a line and an open "o" share one shape and can morph into each other
+const fMouth = (x1, y1, c1x, c1y, c2x, c2y, x2, y2, b1x, b1y, b2x, b2y) => `M${x1} ${y1}C${c1x} ${c1y} ${c2x} ${c2y} ${x2} ${y2}C${b1x} ${b1y} ${b2x} ${b2y} ${x1} ${y1}`;
+const fLine = (x1, y1, cx1, cy1, cx2, cy2, x2, y2) => fMouth(x1, y1, cx1, cy1, cx2, cy2, x2, y2, cx2, cy2, cx1, cy1);
+const fBrow = (x1, y1, cx, cy, x2, y2) => `M${x1} ${y1}C${cx} ${cy} ${cx} ${cy} ${x2} ${y2}`;
+const E = { open: [3.4, 5.2, 5.2], wide: [3.9, 6.4, 6.4], shut: [3.6, .5, .5], arc: [3.8, 4.6, -2.2], sleepy: [3.6, -.6, 2.6], sad: [3.4, 4.2, 5.2], soft: [3.4, 4, 4] };
+const B_FLAT = [fBrow(18, 16, 22, 16, 27, 16), fBrow(37, 16, 42, 16, 46, 16)];
+const FACES = {
+  calm:   { eye: 'open', mouth: fLine(25, 41, 28.5, 44.5, 35.5, 44.5, 39, 41), say: 'Here with you' },
+  listen: { eye: 'wide', mouth: fMouth(29.5, 42, 29.5, 39.5, 34.5, 39.5, 34.5, 42, 34.5, 44.5, 29.5, 44.5), look: [-1.5, 2.2], say: 'Listening…' },
+  wake:   { eye: 'soft', mouth: fLine(27, 42, 30, 43.5, 34, 43.5, 37, 42), say: 'Getting ready' },
+  think:  { eye: 'soft', mouth: fLine(27, 43, 30, 42.4, 34, 43.6, 37, 42.6), brow: [fBrow(18, 15, 22, 13.5, 27, 15.5), fBrow(37, 16.5, 42, 16, 46, 16.5)], say: 'Thinking…' },
+  ask:    { eye: 'wide', mouth: fMouth(29, 42, 29, 38.5, 35, 38.5, 35, 42, 35, 45.5, 29, 45.5), brow: [fBrow(18, 14, 22, 11, 27, 13), fBrow(37, 13, 42, 11, 46, 14)], say: 'Waiting for you' },
+  curious:{ eye: 'open', mouth: fLine(27, 42.5, 30, 41.5, 34, 44, 37, 42), brow: [fBrow(18, 16, 22, 15, 27, 16), fBrow(37, 13.5, 42, 11.5, 46, 13.5)], say: 'I asked you something' },
+  happy:  { eye: 'arc', mouth: fMouth(23, 39.5, 26, 47.5, 38, 47.5, 41, 39.5, 37, 42, 27, 42), say: 'Done!' },
+  love:   { eye: 'arc', mouth: fLine(24, 40.5, 28, 45.5, 36, 45.5, 40, 40.5), say: 'Hi!' },
+  sorry:  { eye: 'sad', mouth: fLine(25, 44.5, 28.5, 41, 35.5, 41, 39, 44.5), brow: [fBrow(18, 15, 22, 15.5, 27, 12.5), fBrow(37, 12.5, 42, 15.5, 46, 15)], say: 'Sorry, that went wrong' },
+  sleepy: { eye: 'sleepy', mouth: fLine(28, 43, 30.5, 44, 33.5, 44, 36, 43), say: 'Zzz… move the mouse' },
+};
+let faceNow = '', faceSay = 0, faceBlinkT = 0, faceLook = [0, 0], faceLoved = 0;
+function faceParts() { return { el: faceEl.querySelector('.el'), er: faceEl.querySelector('.er'), mo: faceEl.querySelector('.mo'), bl: faceEl.querySelector('.bl'), br: faceEl.querySelector('.br'), eyes: faceEl.querySelector('.eyes') }; }
+function faceEyes(kind) { const [w, u, d] = E[kind]; const p = faceParts(); p.el.style.d = `path("${fEye(24, 28, w, u, d)}")`; p.er.style.d = `path("${fEye(40, 28, w, u, d)}")`; }
+function faceDraw(name) {
+  const f = FACES[name] || FACES.calm, p = faceParts();
+  faceEyes(f.eye); p.mo.style.d = `path("${f.mouth}")`;
+  const br = f.brow || B_FLAT; p.bl.style.d = `path("${br[0]}")`; p.br.style.d = `path("${br[1]}")`; p.bl.style.opacity = p.br.style.opacity = f.brow ? '1' : '0';
+  faceEl.dataset.f = name; faceEl.setAttribute('aria-label', 'Claude: ' + f.say); faceEl.querySelector('.say').textContent = f.say;
+  faceAim();
+}
+// where the eyes point: the mood's own direction, or towards your pointer when nothing else is going on
+function faceAim() {
+  const f = FACES[faceNow] || FACES.calm, p = faceParts();
+  const [x, y] = f.look || (['calm', 'curious', 'ask', 'love'].includes(faceNow) ? faceLook : [0, 0]);
+  p.eyes.style.transform = faceNow === 'think' ? '' : `translate(${x}px, ${y}px)`;
+}
+// how the last reply reads: an apology, a question back to you, or plain good news
+function replyTone() {
+  const last = [...$('#chat').querySelectorAll('.msg.asst')].pop(); if (!last) return 'happy';
+  const t = last.textContent.trim().slice(-600).toLowerCase();
+  if (/\b(sorry|apolog|unfortunately|i couldn't|i can't|could not|cannot|failed|didn't work|doesn't work|not able to|broke)\b/.test(t)) return 'sorry';
+  if (/\?\s*$/.test(t) || /\b(want me to|should i|would you like|do you want)\b[^.]*\?/.test(t)) return 'curious';
+  return 'happy';
+}
+let faceTone = '', faceToneAt = 0;
+function faceMood() {
+  if (Date.now() < faceLoved) return 'love';
+  if (performance.now() - (keyTimes[keyTimes.length - 1] || -1e9) < 1800 && mood !== 'ask') return 'listen';
+  if (mood === 'start') return 'wake';
+  if (mood === 'work') { faceTone = ''; return 'think'; }
+  if (mood === 'ask') return 'ask';
+  if (mood === 'done') { if (!faceTone) { faceTone = current ? replyTone() : 'happy'; faceToneAt = Date.now(); } return faceTone; }
+  if (faceTone && Date.now() - faceToneAt < 20000) return faceTone === 'happy' ? 'calm' : faceTone; // a question or an apology lingers a while
+  faceTone = '';
+  if (Date.now() - lastTouch > 3 * 60 * 1000) return 'sleepy';
+  return 'calm';
+}
+function faceUpdate() {
+  if (!faceOK || faceEl.hidden) return;
+  const m = faceMood(); if (m === faceNow) return;
+  faceNow = m; faceDraw(m);
+  if (['happy', 'sorry', 'ask', 'curious'].includes(m)) faceTalk(2600);
+}
+function faceTalk(ms) { faceEl.classList.add('saying'); clearTimeout(faceSay); faceSay = setTimeout(() => faceEl.classList.remove('saying'), ms); }
+function faceBlink() {
+  clearTimeout(faceBlinkT);
+  faceBlinkT = setTimeout(() => {
+    const f = FACES[faceNow] || FACES.calm;
+    if (!faceEl.hidden && !document.hidden && ['open', 'wide', 'soft', 'sad'].includes(f.eye)) {
+      faceEyes('shut'); setTimeout(() => faceEyes((FACES[faceNow] || FACES.calm).eye), 150);
+    }
+    faceBlink();
+  }, 2600 + Math.random() * 4200);
+}
+// position: kept as a share of the window so it stays put when the window changes size
+function facePlace() {
+  const pos = ap.face || { x: .955, y: .8 }, w = faceEl.offsetWidth || 66;
+  const x = Math.max(6, Math.min(innerWidth - w - 6, pos.x * innerWidth - w / 2)), y = Math.max(6, Math.min(innerHeight - w - 6, pos.y * innerHeight - w / 2));
+  faceEl.style.left = x + 'px'; faceEl.style.top = y + 'px'; faceEl.classList.toggle('left', x < innerWidth / 2);
+}
+function faceShow() {
+  if (!faceOK) return;
+  faceEl.hidden = ap.faceOn === false;
+  if (faceEl.hidden) return;
+  facePlace(); if (!faceNow) { faceNow = faceMood(); faceDraw(faceNow); faceBlink(); }
+}
+let faceDrag = null;
+faceEl.addEventListener('pointerdown', e => { faceDrag = { x: e.clientX, y: e.clientY, l: faceEl.offsetLeft, t: faceEl.offsetTop, moved: false }; faceEl.setPointerCapture(e.pointerId); });
+faceEl.addEventListener('pointermove', e => {
+  if (!faceDrag) return; const dx = e.clientX - faceDrag.x, dy = e.clientY - faceDrag.y;
+  if (!faceDrag.moved && Math.hypot(dx, dy) < 4) return; faceDrag.moved = true; faceEl.classList.add('drag');
+  faceEl.style.left = Math.max(0, Math.min(innerWidth - faceEl.offsetWidth, faceDrag.l + dx)) + 'px'; faceEl.style.top = Math.max(0, Math.min(innerHeight - faceEl.offsetHeight, faceDrag.t + dy)) + 'px';
+});
+faceEl.addEventListener('pointerup', () => {
+  if (!faceDrag) return; const moved = faceDrag.moved; faceDrag = null; faceEl.classList.remove('drag');
+  if (moved) { const w = faceEl.offsetWidth; ap.face = { x: (faceEl.offsetLeft + w / 2) / innerWidth, y: (faceEl.offsetTop + w / 2) / innerHeight }; LS.set('appearance', ap); facePlace(); return; }
+  if (faceNow === 'calm' || faceNow === 'sleepy') { faceLoved = Date.now() + 1800; faceUpdate(); setTimeout(faceUpdate, 1900); } // a little pat
+  faceTalk(2200);
+});
+document.addEventListener('mousemove', e => {
+  if (faceEl.hidden || faceDrag) return;
+  const r = faceEl.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 300);
+  faceLook = [dx / d * 2.6 * k, dy / d * 2 * k]; faceAim();
+}, { passive: true });
+addEventListener('resize', () => { if (!faceEl.hidden) facePlace(); });
+setInterval(faceUpdate, 1000); // typing stops, a question lingers, sleepiness creeps in
+faceOK = true; faceShow();
 $('#nextbg').onclick = nextBg;
 $('#pausebg').onclick = () => { ap.paused = !ap.paused; saveAp(); toast(ap.paused ? 'Scene paused' : 'Scene playing'); };
 $('#scenebtn').onclick = e => sceneNow(e);
@@ -2894,7 +3060,7 @@ $('#appdlg').addEventListener('click', e => {
 $('#appdlg').addEventListener('dblclick', e => { if (e.target.closest('[data-wall="own"]')) $('#ap-file').click(); });
 $('#ap-file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) ownPhoto(f); };
 $('#ap-motion').addEventListener('input', e => { ap.motion = +e.target.value; LS.set('appearance', ap); $('#ap-motionv').textContent = ap.motion + '%'; });
-for (const k of ['moodColor', 'typeBoost', 'liquid']) $('#ap-' + k).addEventListener('change', e => { ap[k] = e.target.checked; saveAp(); });
+for (const k of ['moodColor', 'typeBoost', 'liquid', 'faceOn']) $('#ap-' + k).addEventListener('change', e => { ap[k] = e.target.checked; saveAp(); });
 for (const k of ['dim', 'blur', 'glass', 'fs', 'lh', 'cw']) $('#ap-' + k).addEventListener('input', e => { ap[k] = +e.target.value; LS.set('appearance', ap); applyAppearance(); $('#ap-' + k + 'v').textContent = (k === 'lh' ? (+ap[k]).toFixed(2) : ap[k]) + ({ dim: '%', glass: '%', blur: 'px', fs: 'px', cw: 'px' }[k] || ''); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#appdlg').hidden) $('#appdlg').hidden = true; });
 
