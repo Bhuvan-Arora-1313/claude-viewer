@@ -456,6 +456,12 @@ body.wall #bg, body.wall #bgdim { display: block; }
 body.wall #side { background: color-mix(in srgb, var(--panel) calc(100% - var(--glass, 0%)), transparent); backdrop-filter: blur(var(--gblur, 14px)); -webkit-backdrop-filter: blur(var(--gblur, 14px)); }
 body.wall #top, body.wall #composer { background: color-mix(in srgb, var(--bg) calc(100% - var(--glass, 0%)), transparent); backdrop-filter: blur(var(--gblur, 14px)); -webkit-backdrop-filter: blur(var(--gblur, 14px)); }
 body.wall .tile, body.wall .card, body.wall .streak, body.wall .steps, body.wall .livecard, body.wall .box { background: color-mix(in srgb, var(--card) calc(100% - var(--glass-card, 0%)), transparent); backdrop-filter: blur(calc(var(--gblur, 14px) * .7)); -webkit-backdrop-filter: blur(calc(var(--gblur, 14px) * .7)); }
+/* With a background on a wide screen, the sidebar and the chat float as two rounded panels with the background around them */
+@media (min-width: 761px) {
+  body.wall { padding: 10px; gap: 10px; box-sizing: border-box; }
+  body.wall #side, body.wall #main { border-radius: 16px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+  body.wall #side { border-right: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+}
 /* Live background: soft colour fields that drift; colour and pace follow what Claude is doing */
 @property --c { syntax: '<color>'; inherits: false; initial-value: transparent; }
 #aura { position: absolute; inset: -20%; overflow: hidden; opacity: .82; background-color: #070b16; transition: background-color 2.5s ease; }
