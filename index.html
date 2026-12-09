@@ -658,7 +658,7 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
 <div id="bg" aria-hidden="true"></div><div id="bgdim" aria-hidden="true"></div>
 <aside id="side">
   <header>
-    <h1><span class="logo">✳</span><span>Claude Viewer</span><button class="btn homebtn" id="homebtn" title="Home: your stats, nothing to type into">⌂ Home</button><button class="btn appbtn" id="favbg" hidden aria-label="Favourite this scene">♡</button><button class="btn appbtn" id="nextbg" hidden aria-label="Next background">⏭</button><button class="btn appbtn" id="appbtn" title="Appearance: fonts, text size, theme, background">Aa</button></h1>
+    <h1><span class="logo">✳</span><span>Claude Viewer</span><button class="btn homebtn" id="homebtn" title="Home: your stats, nothing to type into">⌂ Home</button><button class="btn appbtn" id="scenebtn" hidden aria-label="Show just the background" title="Show just the background (move the mouse to come back)">⛰</button><button class="btn appbtn" id="favbg" hidden aria-label="Favourite this scene">♡</button><button class="btn appbtn" id="nextbg" hidden aria-label="Next background">⏭</button><button class="btn appbtn" id="appbtn" title="Appearance: fonts, text size, theme, background">Aa</button></h1>
     <input id="search" placeholder="Search sessions…" autocomplete="off">
     <div id="filters"></div>
     <button class="btn owner-only" id="newbtn" style="display:none" title="Start Claude or Gemini in a new tmux session">＋ New chat</button>
@@ -1054,6 +1054,7 @@ function applyAppearance() {
   aura(ap.wall === 'live'); bgVideo(vid);
   const nb = document.getElementById('nextbg'); if (nb) nb.hidden = !isShuf(vid) || pool(vid).length < 2;
   favBtn();
+  const sb = document.getElementById('scenebtn'); if (sb) sb.hidden = !document.body.classList.contains('wall');
   if (dim) dim.style.background = `color-mix(in srgb, var(--bg) ${ap.dim}%, transparent)`;
   st.setProperty('--glass', ap.glass + '%');
   // cards stay a little more solid than the panels, until the last 20%, where they clear too (100 = fully see-through)
@@ -2843,7 +2844,17 @@ $('#scroll').addEventListener('scroll', () => { tip.hidden = true; });
 // like a screensaver; the first touch brings the page back. Behind it, an open chat goes back to Home (drafts are kept)
 let lastTouch = Date.now();
 const IDLE_MS = 15 * 60 * 1000;
-function wake() { lastTouch = Date.now(); if (document.body.classList.contains('scenic')) document.body.classList.remove('scenic'); }
+let sceneSince = 0, sceneAt = null; // when ⛰ hid the page, and where the mouse was then
+function wake(e) {
+  if (document.body.classList.contains('scenic') && sceneSince) { // put there by ⛰: ignore the click itself and the mouse settling
+    if (Date.now() - sceneSince < 1200) return;
+    if (e.type === 'mousemove' && sceneAt && Math.hypot(e.clientX - sceneAt[0], e.clientY - sceneAt[1]) < 12) return;
+  }
+  lastTouch = Date.now(); sceneSince = 0;
+  if (document.body.classList.contains('scenic')) document.body.classList.remove('scenic');
+}
+function sceneNow(e) { sceneSince = Date.now(); sceneAt = e ? [e.clientX, e.clientY] : null; $('#gtip').hidden = true; document.body.classList.add('scenic'); }
+document.addEventListener('mousemove', e => { if (sceneSince && Date.now() - sceneSince < 1200) sceneAt = [e.clientX, e.clientY]; }, { passive: true }); // where it came to rest
 ['mousemove', 'mousedown', 'keydown', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, wake, { passive: true, capture: true }));
 setInterval(() => {
   if (Date.now() - lastTouch < IDLE_MS) return;
@@ -2853,6 +2864,7 @@ setInterval(() => {
 window.addEventListener('hashchange', route);
 
 $('#nextbg').onclick = nextBg;
+$('#scenebtn').onclick = e => sceneNow(e);
 $('#favbg').onclick = () => toggleFav(curScene());
 $('#appbtn').onclick = () => { $('#appdlg').hidden = false; renderAp(); };
 $('#appclose').onclick = $('#ap-done').onclick = () => { $('#appdlg').hidden = true; };
