@@ -489,6 +489,20 @@ body.wall.lg .chip.on, body.wall.lg .btn.on { background: rgba(255,255,255,.22);
 body.wall.lg .chip { color: var(--text); }
 body.dk.wall.lg #side, body.dk.wall.lg #top, body.dk.wall.lg #gtip { text-shadow: 0 1px 2px rgba(0,0,0,.45); } /* text stays readable over a bright scene */
 body.wall.lg #search::placeholder { color: color-mix(in srgb, var(--text) 60%, transparent); }
+/* Liquid glass inside the chat: your messages, code, tables, questions and attachments are tinted glass that follows the
+   Glass slider (clear at 100), with the same lit rims. No frost of their own: the chat panel behind them already has it. */
+body.wall.lg .user .bubble, body.wall.lg .queued .bubble, body.wall.lg .agmsg { background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.03)), color-mix(in srgb, var(--user-bg) calc(100% - var(--glass-card, 0%)), transparent); }
+body.wall.lg .asst pre, body.wall.lg .detail pre, body.wall.lg .shell pre, body.wall.lg .ask pre, body.wall.lg #term { background: color-mix(in srgb, var(--code-bg) calc(100% - var(--glass-card, 0%) * .8), transparent); }
+body.wall.lg .asst code { background: color-mix(in srgb, var(--code-bg) calc(100% - var(--glass-card, 0%) * .8), transparent); border-color: rgba(255,255,255,.12); }
+body.wall.lg .asst pre code { background: none; border: 0; }
+body.wall.lg .asst th { background: rgba(255,255,255,.08); }
+body.wall.lg .att, body.wall.lg .bubble .file, body.wall.lg .ask, body.wall.lg .quote, body.wall.lg .ask .opt { background: color-mix(in srgb, var(--card) calc(100% - var(--glass-card, 0%)), transparent); }
+body.wall.lg .user .bubble, body.wall.lg .queued .bubble, body.wall.lg .agmsg, body.wall.lg .asst pre, body.wall.lg .detail pre, body.wall.lg .shell pre, body.wall.lg .ask pre, body.wall.lg #term, body.wall.lg .att, body.wall.lg .bubble .file, body.wall.lg .ask, body.wall.lg .quote {
+  border: 1px solid rgba(255,255,255,.14); box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(0,0,0,.10), 0 4px 16px rgba(0,0,0,.14); }
+body.dk.wall.lg #chat { text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+/* Things that float over everything (menus, the / list, dialogs) are frosted glass at any setting, so they stay readable */
+body.wall.lg #pop, body.wall.lg #slash, body.wall.lg .dlg, body.wall.lg #pinpanel { background: color-mix(in srgb, var(--card) 62%, transparent); border: 1px solid rgba(255,255,255,.18);
+  backdrop-filter: blur(26px) saturate(180%); -webkit-backdrop-filter: blur(26px) saturate(180%); box-shadow: inset 0 1px 0 rgba(255,255,255,.32), 0 16px 44px rgba(0,0,0,.35); }
 #gtip { position: fixed; z-index: 60; pointer-events: none; max-width: 340px; padding: 8px 12px; border-radius: 12px; font-size: 13px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere;
   color: var(--text); background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 26px rgba(0,0,0,.25); }
 #gtip[hidden] { display: none; }
