@@ -1069,7 +1069,9 @@ function pool(m) {
   return ids;
 }
 const vidVer = id => (VIDEOS.find(x => x.id === id) || {}).v || '';
-const VID_ON = '1';
+// a hair short of opaque: a fully opaque video makes Chrome on a Mac hand it to the display directly, and it flips in and
+// out of that mode as the page changes, which showed as a flash every few seconds
+const VID_ON = '.996';
 // The videos live in a shadow root on #bg, out of document.querySelectorAll('video'): full screen extensions look for a
 // playing video there and full-screen it alone, which left nothing but the background on screen
 function vidHost() {
