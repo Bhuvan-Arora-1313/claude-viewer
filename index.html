@@ -454,7 +454,7 @@ body.athome #composer, body.athome #jump { display: none !important; }
 #bg, #bgdim { position: fixed; inset: 0; z-index: -2; pointer-events: none; display: none; }
 #bg { background-size: cover; background-position: center; transform: scale(1.06); }
 #bgdim { z-index: -1; }
-#bg video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 1.5s ease; }
+/* the background videos are styled inside #bg's shadow root (see vidHost) */
 /* never fully opaque: in browser full screen, Chrome on a Mac hands a video that fills the screen straight to the display
    (its low-power mode) and draws nothing else, so the whole viewer vanished behind the background. A hair of transparency stops that. */
 body.wall { background: #000; }
@@ -1035,13 +1035,20 @@ let VIDEOS = [], videosIn = false; // the list comes from the server once you're
 let bgMode = '';
 const vidVer = id => (VIDEOS.find(x => x.id === id) || {}).v || '';
 const VID_ON = '.996';
-const bgVids = () => [...document.querySelectorAll('#bg video')];
+// The videos live in a shadow root on #bg, out of document.querySelectorAll('video'): full screen extensions look for a
+// playing video there and full-screen it alone, which left nothing but the background on screen
+function vidHost() {
+  const bg = document.getElementById('bg'); if (!bg) return null;
+  if (!bg.shadowRoot) bg.attachShadow({ mode: 'open' }).innerHTML = '<style>video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 1.5s ease; }</style><slot></slot>';
+  return bg.shadowRoot;
+}
+const bgVids = () => { const h = vidHost(); return h ? [...h.querySelectorAll('video')] : []; };
 const topVid = () => bgVids().pop();
 function dropVid(v) { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); }
 function nextVid(cur) { const l = VIDEOS.filter(x => x.id !== cur); return l.length ? l[Math.floor(Math.random() * l.length)].id : cur; }
 function playVid(v) { if (calm.matches || document.hidden) v.pause(); else v.play().catch(() => {}); }
 function showVid(id, shuffle) {
-  const bg = document.getElementById('bg'); if (!bg || !id) return;
+  const host = vidHost(); if (!host || !id) return;
   const v = document.createElement('video'), ver = vidVer(id);
   v.muted = true; v.loop = !shuffle; v.playsInline = true; v.preload = 'auto'; v.dataset.id = id + '@' + ver; // the version makes a re-made video load fresh
   v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
@@ -1049,7 +1056,7 @@ function showVid(id, shuffle) {
   const old = bgVids(); v.style.opacity = old.length ? '0' : VID_ON;
   v.addEventListener('playing', () => { v.style.opacity = VID_ON; setTimeout(() => old.forEach(o => o.isConnected && dropVid(o)), 1700); }, { once: true });
   if (shuffle) v.addEventListener('ended', () => { if (bgMode === '*' && topVid() === v) showVid(nextVid(id), true); });
-  bg.appendChild(v); playVid(v);
+  host.appendChild(v); playVid(v);
   if (calm.matches) { v.style.opacity = VID_ON; old.forEach(dropVid); } // nothing plays, so no fade: its still picture shows
 }
 function bgVideo(mode) {
