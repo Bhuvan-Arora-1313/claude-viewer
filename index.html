@@ -546,6 +546,24 @@ body.dk #hits i { mix-blend-mode: screen; }
 .msg.flash { animation: pinflash 1.8s ease-out; border-radius: 10px; }
 @keyframes pinflash { 0%, 35% { background: color-mix(in srgb, var(--accent) 18%, transparent); } 100% { background: transparent; } }
 #pinbtn { display: none; } body.inchat #pinbtn { display: inline-block; } #pinbtn.on { border-color: var(--accent); color: var(--accent); }
+/* Prompt rail: a tick for each of your messages down the right edge; hover it for the list, click one to jump there */
+#prail { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); z-index: 7; }
+#prail[hidden], body.athome #prail { display: none; }
+#prticks { display: flex; flex-direction: column; justify-content: space-between; align-items: center; width: 24px; padding: 8px 0; box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+#prticks i { display: block; box-sizing: content-box; width: 10px; height: 2px; padding: 2px 5px; background: color-mix(in srgb, var(--text) 28%, transparent); background-clip: content-box; border-radius: 3px; cursor: pointer; transition: width .15s, background-color .15s; }
+#prticks i:hover, #prticks i.hov { width: 14px; background-color: color-mix(in srgb, var(--text) 70%, transparent); }
+#prticks i.on { width: 17px; height: 3px; background-color: var(--text); }
+#prlist { position: absolute; right: 34px; top: 50%; transform: translateY(-50%); width: 270px; max-height: min(440px, 70vh); overflow-y: auto; padding: 6px; border-radius: 14px;
+  background: color-mix(in srgb, var(--card) 92%, transparent); border: 1px solid var(--line); box-shadow: 0 12px 36px rgba(0,0,0,.25); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+#prlist[hidden] { display: none; }
+#prlist button { display: block; width: 100%; text-align: left; padding: 7px 10px; border: 0; background: none; border-radius: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; color: var(--muted); cursor: pointer; }
+#prlist button:hover, #prlist button.hov { background: var(--hover); color: var(--text); }
+#prlist button.on { color: var(--text); font-weight: 600; }
+body.wall.lg #prticks { background: color-mix(in srgb, var(--bg) 35%, transparent); border-color: rgba(255,255,255,.18); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 4px 14px rgba(0,0,0,.18); }
+body.wall.lg #prlist { background: color-mix(in srgb, var(--card) 72%, transparent); border-color: rgba(255,255,255,.18); backdrop-filter: blur(26px) saturate(180%); -webkit-backdrop-filter: blur(26px) saturate(180%); box-shadow: inset 0 1px 0 rgba(255,255,255,.32), 0 16px 44px rgba(0,0,0,.35); }
+body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background: rgba(255,255,255,.14); }
+@media (max-width: 600px) { #prail { display: none; } }
 #pinpanel { position: absolute; top: 12px; right: 14px; width: 250px; max-height: calc(100% - 24px); overflow: auto; z-index: 6; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--line); border-radius: 12px; padding: 8px 6px 8px; font-size: 13px; box-shadow: 0 8px 30px rgba(0,0,0,.18); }
 #pinpanel[hidden], body.athome #pinpanel, body:not(.inchat) #pinpanel { display: none; }
 #pinpanel .ph { display: flex; align-items: center; gap: 6px; padding: 0 6px 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--faint); font-weight: 600; } #pinpanel .ph span { flex: 1; }
@@ -648,6 +666,7 @@ body.dk #hits i { mix-blend-mode: screen; }
   <div id="mainwrap">
     <div id="scroll"><div id="chat"><div class="empty"><b>No session open</b>Choose one on the left. Live sessions update as Claude replies.</div></div><div id="pending"></div><div id="held"></div><div id="live"></div></div>
     <button class="btn" id="jump" title="Jump to the latest message (End)">↓</button>
+    <div id="prail" hidden><div id="prlist" hidden></div><div id="prticks" role="navigation" aria-label="Your messages in this chat"></div></div>
     <div id="pinpanel" hidden>
       <div class="ph"><span>Pinned</span><button class="btn" id="pinclose" title="Hide (P)">✕</button></div>
       <div id="pinlist"></div>
@@ -2460,6 +2479,7 @@ function pinsChanged() {
   }
   const btn = $('#pinbtn'); btn.textContent = pins.length ? `📌 ${pins.length}` : '📌'; btn.classList.toggle('on', pinsOpen);
   $('#pinpanel').hidden = !pinsOpen || !current;
+  try { buildRail(); } catch { } // (not yet defined during start-up)
   if (!$('#pinpanel').hidden) renderPinPanel();
 }
 // pins in the order they appear in the chat; ones whose message is gone sink to the bottom
@@ -2483,6 +2503,48 @@ function markCurrentPin() {
 }
 let pinScrollT = 0;
 scroller.addEventListener('scroll', () => { if (!pinScrollT) pinScrollT = requestAnimationFrame(() => { pinScrollT = 0; markCurrentPin(); }); });
+// ---------- prompt rail: a tick for each of your messages; the dark one is where you are. Hover for the list, click to jump ----------
+const prail = $('#prail'), prticks = $('#prticks'), prlist = $('#prlist');
+let prMsgs = [], prCur = -1, prHideT = 0, prBuildT = 0;
+function buildRail() {
+  prMsgs = [...$('#chat').querySelectorAll('.msg.user[data-pin]:not([data-sys])')];
+  const n = prMsgs.length;
+  prail.hidden = !current || n < 2;
+  if (prail.hidden) { prlist.hidden = true; return; }
+  const room = Math.max(80, $('#mainwrap').clientHeight * .6 - 16), k = Math.min(n, Math.max(4, Math.floor(room / 7))); // one tick per message, or per few when there are many
+  prticks.style.height = Math.round(k * 7 + 16) + 'px';
+  prticks.innerHTML = Array.from({ length: k }, (_, i) => `<i data-i="${Math.floor(i * n / k)}"></i>`).join('');
+  prlist.innerHTML = prMsgs.map((el, i) => `<button data-i="${i}">${esc(el.dataset.pl || '…')}</button>`).join('');
+  prCur = -1; markRail();
+}
+function markRail() {
+  if (prail.hidden || !prMsgs.length) return;
+  const top = scroller.getBoundingClientRect().top + 80; let lo = 0, hi = prMsgs.length - 1, cur = 0;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (prMsgs[m].getBoundingClientRect().top <= top) { cur = m; lo = m + 1; } else hi = m - 1; }
+  if (cur === prCur) return; prCur = cur;
+  const ticks = prticks.children, k = ticks.length, on = Math.min(k - 1, Math.floor(cur * k / prMsgs.length));
+  for (let i = 0; i < k; i++) ticks[i].classList.toggle('on', i === on);
+  prlist.querySelectorAll('button').forEach((b, i) => b.classList.toggle('on', i === cur));
+}
+function railCentre(i) { const b = prlist.children[i]; if (b) prlist.scrollTop = b.offsetTop - prlist.clientHeight / 2 + b.offsetHeight / 2; }
+function railHover(i) {
+  prlist.querySelectorAll('.hov').forEach(x => x.classList.remove('hov')); prticks.querySelectorAll('.hov').forEach(x => x.classList.remove('hov'));
+  if (i == null) return; const b = prlist.children[i]; if (b) { b.classList.add('hov'); railCentre(i); }
+}
+function railGo(i) {
+  const el = prMsgs[i]; if (!el || !el.isConnected) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+  prlist.hidden = true;
+}
+prail.addEventListener('mouseenter', () => { clearTimeout(prHideT); if (prlist.hidden) { prlist.hidden = false; railCentre(Math.max(0, prCur)); } });
+prail.addEventListener('mouseleave', () => { prHideT = setTimeout(() => { prlist.hidden = true; railHover(null); }, 250); });
+prticks.addEventListener('mouseover', e => { const t = e.target.closest('i'); if (t) railHover(+t.dataset.i); });
+prail.addEventListener('click', e => { const t = e.target.closest('[data-i]'); if (t) railGo(+t.dataset.i); });
+new MutationObserver(() => { clearTimeout(prBuildT); prBuildT = setTimeout(buildRail, 250); }).observe($('#chat'), { childList: true });
+addEventListener('resize', () => { clearTimeout(prBuildT); prBuildT = setTimeout(buildRail, 250); });
+let prScrollT = 0;
+scroller.addEventListener('scroll', () => { if (!prScrollT) prScrollT = requestAnimationFrame(() => { prScrollT = 0; markRail(); }); });
 function goPin(key) {
   const el = pinEl(key); if (!el) { toast('That message is not in this chat any more'); return; }
   el.scrollIntoView({ behavior: 'smooth', block: 'start' });
