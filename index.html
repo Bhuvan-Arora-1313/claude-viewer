@@ -453,7 +453,11 @@ body.athome #composer, body.athome #jump { display: none !important; }
 .appbtn { font-size: 12px; padding: 2px 8px; font-weight: 600; margin-left: 4px; }
 #bg, #bgdim { position: fixed; inset: 0; z-index: -2; pointer-events: none; display: none; }
 #bg { background-size: cover; background-position: center; transform: scale(1.06); }
-#bgdim { z-index: -1; }
+#bgdim { z-index: -1; transition: opacity 2s ease; }
+/* screensaver: after a while untouched, the page fades out and leaves the scene (see wake()) */
+body.wall #side, body.wall #main { transition: opacity .4s ease, transform .2s; }
+body.scenic #side, body.scenic #main, body.scenic .toast { opacity: 0; pointer-events: none; transition: opacity 1.5s ease; }
+body.scenic #bgdim { opacity: .3; }
 /* the background videos are styled inside #bg's shadow root (see vidHost) */
 body.wall { background: #000; }
 body.wall #bg, body.wall #bgdim { display: block; }
@@ -2835,10 +2839,17 @@ document.addEventListener('mouseover', e => { const t = e.target.closest('[data-
 document.addEventListener('mousemove', e => { if (tip.hidden) return; const w = tip.offsetWidth, h = tip.offsetHeight; tip.style.left = Math.min(innerWidth - w - 8, e.clientX + 12) + 'px'; tip.style.top = (e.clientY + h + 20 > innerHeight ? e.clientY - h - 12 : e.clientY + 14) + 'px'; });
 $('#scroll').addEventListener('scroll', () => { tip.hidden = true; });
 
-// Safety: after 15 minutes without touching the page, go back to Home (drafts are kept)
+// After 15 minutes without touching the page: with a background on, everything fades away and only the scene shows,
+// like a screensaver; the first touch brings the page back. Behind it, an open chat goes back to Home (drafts are kept)
 let lastTouch = Date.now();
-['mousemove', 'keydown', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true }));
-setInterval(() => { if (current && Date.now() - lastTouch > 15 * 60 * 1000 && !atts.length) location.hash = 'home'; }, 30000);
+const IDLE_MS = 15 * 60 * 1000;
+function wake() { lastTouch = Date.now(); if (document.body.classList.contains('scenic')) document.body.classList.remove('scenic'); }
+['mousemove', 'mousedown', 'keydown', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, wake, { passive: true, capture: true }));
+setInterval(() => {
+  if (Date.now() - lastTouch < IDLE_MS) return;
+  if (current && !atts.length) { location.hash = 'home'; setTimeout(() => { scroller.scrollTop = 0; }, 1500); } // Home from the top, not where the chat was
+  if (document.body.classList.contains('wall') && !document.body.classList.contains('scenic')) { document.body.classList.add('scenic'); $('#gtip').hidden = true; }
+}, 30000);
 window.addEventListener('hashchange', route);
 
 $('#nextbg').onclick = nextBg;
