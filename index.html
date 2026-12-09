@@ -479,6 +479,22 @@ body.wall.lg .tile, body.wall.lg .card, body.wall.lg .streak, body.wall.lg .step
   border-color: rgba(255,255,255,.14); backdrop-filter: blur(calc(var(--gblur, 14px) * .7)) saturate(170%) brightness(1.05); -webkit-backdrop-filter: blur(calc(var(--gblur, 14px) * .7)) saturate(170%) brightness(1.05);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.30), inset 1px 0 0 rgba(255,255,255,.10), inset 0 -1px 0 rgba(0,0,0,.12), 0 6px 22px rgba(0,0,0,.20); }
 body.wall.lg .btn, body.wall.lg #search, body.wall.lg .chip { box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 1px 3px rgba(0,0,0,.15); }
+/* Liquid glass on the small things too: the selected chat, buttons, filters, the search box and hover text */
+body.wall.lg .item:hover { background: rgba(255,255,255,.07); }
+body.wall.lg .item.sel { background: linear-gradient(180deg, rgba(255,255,255,.17), rgba(255,255,255,.06)); backdrop-filter: blur(8px) saturate(170%); -webkit-backdrop-filter: blur(8px) saturate(170%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.38), inset 0 0 0 1px rgba(255,255,255,.12), inset 0 -1px 0 rgba(0,0,0,.10), 0 6px 18px rgba(0,0,0,.18); }
+body.wall.lg .btn:not(.primary), body.wall.lg .chip, body.wall.lg #search, body.wall.lg #newbtn { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.16); backdrop-filter: blur(10px) saturate(170%); -webkit-backdrop-filter: blur(10px) saturate(170%); }
+body.wall.lg .btn:not(.primary):hover, body.wall.lg .chip:hover { background: rgba(255,255,255,.15); border-color: rgba(255,255,255,.28); }
+body.wall.lg .chip.on, body.wall.lg .btn.on { background: rgba(255,255,255,.22); border-color: rgba(255,255,255,.42); }
+body.wall.lg .chip { color: var(--text); }
+body.dk.wall.lg #side, body.dk.wall.lg #top, body.dk.wall.lg #gtip { text-shadow: 0 1px 2px rgba(0,0,0,.45); } /* text stays readable over a bright scene */
+body.wall.lg #search::placeholder { color: color-mix(in srgb, var(--text) 60%, transparent); }
+#gtip { position: fixed; z-index: 60; pointer-events: none; max-width: 340px; padding: 8px 12px; border-radius: 12px; font-size: 13px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere;
+  color: var(--text); background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 26px rgba(0,0,0,.25); }
+#gtip[hidden] { display: none; }
+body.wall.lg #gtip, body.wall.lg #tip { color: var(--text); background: color-mix(in srgb, var(--card) 45%, transparent); border: 1px solid rgba(255,255,255,.2);
+  backdrop-filter: blur(18px) saturate(180%) brightness(1.05); -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.05);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 10px 30px rgba(0,0,0,.30); }
 @media (max-width: 760px) { body.wall.lg #side, body.wall.lg #main { border-radius: 0; box-shadow: none; } body.wall.lg #side::after, body.wall.lg #main::after, body.wall.lg #side::before, body.wall.lg #main::before { display: none; } }
 /* Live background: soft colour fields that drift; colour and pace follow what Claude is doing */
 @property --c { syntax: '<color>'; inherits: false; initial-value: transparent; }
@@ -2619,6 +2635,33 @@ $('#chat').addEventListener('click', e => {
   const a = e.target.closest('[data-homeas]'); if (a) { homeAs = a.dataset.homeas; $('#chat').innerHTML = ''; loadHome(); }
 });
 $('#homebtn').onclick = () => { if (homeAs) { homeAs = ''; if (!current) showHome(); } location.hash = 'home'; document.body.classList.remove('nav'); };
+// Hover text drawn by the page (glass over a background) in place of the system's black tooltip
+{
+  const gt = document.createElement('div'); gt.id = 'gtip'; gt.hidden = true; document.body.appendChild(gt);
+  let timer = null, on = null;
+  const hide = () => { clearTimeout(timer); timer = null; gt.hidden = true; on = null; };
+  const show = (el, text) => {
+    if (!el.isConnected) return;
+    gt.textContent = text; gt.hidden = false;
+    const r = el.getBoundingClientRect(), w = gt.offsetWidth, h = gt.offsetHeight;
+    let y = r.bottom + 6; if (y + h > innerHeight - 8) y = Math.max(8, r.top - h - 6);
+    gt.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + 12)) + 'px'; gt.style.top = y + 'px';
+  };
+  if (!matchMedia('(hover: none)').matches) {
+    document.addEventListener('mouseover', e => {
+      const el = e.target.closest && e.target.closest('[title], [data-ttl]');
+      if (el === on) return;
+      hide(); if (!el) return;
+      if (el.hasAttribute('title')) { // take the title so the system tooltip doesn't show too; keep it readable for screen readers
+        const t = el.getAttribute('title'); el.removeAttribute('title'); el.dataset.ttl = t;
+        if (!el.getAttribute('aria-label') && !el.textContent.trim()) el.setAttribute('aria-label', t);
+      }
+      const text = el.dataset.ttl; if (!text) return;
+      on = el; timer = setTimeout(() => show(el, text), 450);
+    });
+    for (const ev of ['mousedown', 'scroll', 'keydown', 'blur']) window.addEventListener(ev, hide, true);
+  }
+}
 // tooltips for charts
 const tip = $('#tip');
 document.addEventListener('mouseover', e => { const t = e.target.closest('[data-tip]'); if (!t || !t.closest('#chat.home')) { tip.hidden = true; return; } tip.textContent = t.dataset.tip; tip.style.whiteSpace = 'pre-line'; tip.hidden = false; });
