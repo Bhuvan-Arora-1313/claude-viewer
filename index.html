@@ -1060,6 +1060,17 @@ function bgVideo(mode) {
   if (mode !== '*' && top.dataset.id !== mode + '@' + vidVer(mode)) { showVid(mode, false); return; } // re-made since
   playVid(top);
 }
+// Full screen of the background only (what "true full screen" extensions do: they pick the biggest thing on the page,
+// which is the background, and full-screen just that): switch it to the whole page, so the viewer stays on screen
+function bgFullscreen() {
+  const el = document.fullscreenElement || document.webkitFullscreenElement;
+  if (!el || el === document.documentElement || el === document.body) return;
+  if (!(el.id === 'bg' || el.id === 'bgdim' || el.closest('#bg'))) return;
+  const root = document.documentElement, go = root.requestFullscreen || root.webkitRequestFullscreen;
+  try { Promise.resolve(go.call(root)).catch(() => {}); } catch { }
+}
+document.addEventListener('fullscreenchange', bgFullscreen);
+document.addEventListener('webkitfullscreenchange', bgFullscreen);
 document.addEventListener('visibilitychange', () => { // no playing in a hidden tab
   const v = topVid(); if (!v) return;
   if (document.hidden || calm.matches) v.pause(); else v.play().catch(() => {});
