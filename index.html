@@ -455,8 +455,6 @@ body.athome #composer, body.athome #jump { display: none !important; }
 #bg { background-size: cover; background-position: center; transform: scale(1.06); }
 #bgdim { z-index: -1; }
 /* the background videos are styled inside #bg's shadow root (see vidHost) */
-/* never fully opaque: in browser full screen, Chrome on a Mac hands a video that fills the screen straight to the display
-   (its low-power mode) and draws nothing else, so the whole viewer vanished behind the background. A hair of transparency stops that. */
 body.wall { background: #000; }
 body.wall #bg, body.wall #bgdim { display: block; }
 body.wall #side { background: color-mix(in srgb, var(--panel) calc(100% - var(--glass, 0%)), transparent); backdrop-filter: blur(var(--gblur, 14px)); -webkit-backdrop-filter: blur(var(--gblur, 14px)); }
@@ -1034,7 +1032,7 @@ let VIDEOS = [], videosIn = false; // the list comes from the server once you're
 // One scene on a loop, or 'vid:*' to shuffle: each scene plays through once, then a random other one fades in
 let bgMode = '';
 const vidVer = id => (VIDEOS.find(x => x.id === id) || {}).v || '';
-const VID_ON = '.996';
+const VID_ON = '1';
 // The videos live in a shadow root on #bg, out of document.querySelectorAll('video'): full screen extensions look for a
 // playing video there and full-screen it alone, which left nothing but the background on screen
 function vidHost() {
@@ -1067,17 +1065,6 @@ function bgVideo(mode) {
   if (mode !== '*' && top.dataset.id !== mode + '@' + vidVer(mode)) { showVid(mode, false); return; } // re-made since
   playVid(top);
 }
-// Full screen of the background only (what "true full screen" extensions do: they pick the biggest thing on the page,
-// which is the background, and full-screen just that): switch it to the whole page, so the viewer stays on screen
-function bgFullscreen() {
-  const el = document.fullscreenElement || document.webkitFullscreenElement;
-  if (!el || el === document.documentElement || el === document.body) return;
-  if (!(el.id === 'bg' || el.id === 'bgdim' || el.closest('#bg'))) return;
-  const root = document.documentElement, go = root.requestFullscreen || root.webkitRequestFullscreen;
-  try { Promise.resolve(go.call(root)).catch(() => {}); } catch { }
-}
-document.addEventListener('fullscreenchange', bgFullscreen);
-document.addEventListener('webkitfullscreenchange', bgFullscreen);
 document.addEventListener('visibilitychange', () => { // no playing in a hidden tab
   const v = topVid(); if (!v) return;
   if (document.hidden || calm.matches) v.pause(); else v.play().catch(() => {});
