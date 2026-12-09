@@ -2,7 +2,7 @@
 # Add a video background for Appearance > Background. It's converted to a 4K, 60 fps, silent HEVC MP4 that loops,
 # with a still picture for the picker, and kept in data/videos/ (your machine only, never in git).
 # Usage: sh scripts/add-video.sh <video file or https URL> "Name shown in the picker" [tags]
-#   tags (optional, comma-separated) put it in shuffle bundles: sky forest coast mountains water desert india underwater space
+#   tags (optional, comma-separated) put it in shuffle bundles: sky forest coast mountains water desert india underwater space city
 # Remove one: delete its three files (<name>.mp4 .jpg .json) from data/videos/.
 set -e
 [ $# -eq 2 ] || [ $# -eq 3 ] || { echo 'Usage: sh scripts/add-video.sh <video file or https URL> "Name" [tag,tag]'; exit 1; }
