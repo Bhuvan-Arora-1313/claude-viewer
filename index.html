@@ -94,6 +94,10 @@ button { font: inherit; color: inherit; }
 .msg { margin: 18px 0; }
 .user { display: flex; justify-content: flex-end; }
 .user .bubble { background: var(--user-bg); border-radius: 14px 14px 4px 14px; padding: 10px 14px; max-width: 85%; white-space: pre-wrap; word-wrap: break-word; }
+/* The 85% limit goes on the box round the bubble and its time, which takes the row's width: on the bubble itself it was 85% of a
+   box only as wide as the time, so a short message like "ok" had too little room and broke into one letter per line */
+.msg.user > div { max-width: 85%; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; }
+.msg.user > div > .bubble { max-width: 100%; }
 .time { font-size: 11px; color: var(--faint); text-align: right; margin-top: 3px; }
 
 .asst { word-wrap: break-word; }
@@ -501,7 +505,7 @@ body.wall.lg .user .bubble, body.wall.lg .queued .bubble, body.wall.lg .agmsg, b
   border: 1px solid rgba(255,255,255,.14); box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(0,0,0,.10), 0 4px 16px rgba(0,0,0,.14); }
 body.dk.wall.lg #chat { text-shadow: 0 1px 2px rgba(0,0,0,.35); }
 /* Things that float over everything (menus, the / list, dialogs) are frosted glass at any setting, so they stay readable */
-body.wall.lg #pop, body.wall.lg #slash, body.wall.lg .dlg, body.wall.lg #pinpanel { background: color-mix(in srgb, var(--card) 62%, transparent); border: 1px solid rgba(255,255,255,.18);
+body.wall.lg #pop, body.wall.lg #slash, body.wall.lg .dlg, body.wall.lg #pinpanel { background: color-mix(in srgb, var(--card) 80%, transparent); border: 1px solid rgba(255,255,255,.18);
   backdrop-filter: blur(26px) saturate(180%); -webkit-backdrop-filter: blur(26px) saturate(180%); box-shadow: inset 0 1px 0 rgba(255,255,255,.32), 0 16px 44px rgba(0,0,0,.35); }
 #gtip { position: fixed; z-index: 60; pointer-events: none; max-width: 340px; padding: 8px 12px; border-radius: 12px; font-size: 13px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere;
   color: var(--text); background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 26px rgba(0,0,0,.25); }
