@@ -462,6 +462,24 @@ body.wall .tile, body.wall .card, body.wall .streak, body.wall .steps, body.wall
   body.wall #side, body.wall #main { border-radius: 16px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
   body.wall #side { border-right: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
 }
+/* Liquid glass (Appearance > Liquid glass): panels and cards look like lit glass, as in Apple's design: the background
+   shows through brighter and more saturated, a light rim runs round each edge (strongest at the top left, where the light
+   comes from), a soft sheen falls across the top, and the panels float on a shadow. Clear at Glass 100, but never flat. */
+body.wall.lg #side, body.wall.lg #main { position: relative; isolation: isolate; border-color: transparent !important; border-radius: 22px;
+  box-shadow: 0 18px 50px rgba(0,0,0,.32), 0 2px 8px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(255,255,255,.06); }
+body.wall.lg #side { backdrop-filter: blur(var(--gblur, 14px)) saturate(185%) brightness(1.06); -webkit-backdrop-filter: blur(var(--gblur, 14px)) saturate(185%) brightness(1.06); }
+body.wall.lg #main { background: color-mix(in srgb, var(--bg) calc(100% - var(--glass, 0%)), transparent); backdrop-filter: blur(var(--gblur, 14px)) saturate(185%) brightness(1.06); -webkit-backdrop-filter: blur(var(--gblur, 14px)) saturate(185%) brightness(1.06); }
+body.wall.lg #top, body.wall.lg #composer { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; border-color: rgba(255,255,255,.09); }
+body.wall.lg #side::after, body.wall.lg #main::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.25px; pointer-events: none; z-index: 30;
+  background: linear-gradient(140deg, rgba(255,255,255,.85), rgba(255,255,255,.22) 18%, rgba(255,255,255,.04) 45%, rgba(255,255,255,.05) 70%, rgba(255,255,255,.45));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+body.wall.lg #side::before, body.wall.lg #main::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+  background: radial-gradient(120% 60% at 15% -10%, rgba(255,255,255,.16), transparent 55%), linear-gradient(180deg, rgba(255,255,255,.05), transparent 30%); }
+body.wall.lg .tile, body.wall.lg .card, body.wall.lg .streak, body.wall.lg .steps, body.wall.lg .livecard, body.wall.lg .box {
+  border-color: rgba(255,255,255,.14); backdrop-filter: blur(calc(var(--gblur, 14px) * .7)) saturate(170%) brightness(1.05); -webkit-backdrop-filter: blur(calc(var(--gblur, 14px) * .7)) saturate(170%) brightness(1.05);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.30), inset 1px 0 0 rgba(255,255,255,.10), inset 0 -1px 0 rgba(0,0,0,.12), 0 6px 22px rgba(0,0,0,.20); }
+body.wall.lg .btn, body.wall.lg #search, body.wall.lg .chip { box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 1px 3px rgba(0,0,0,.15); }
+@media (max-width: 760px) { body.wall.lg #side, body.wall.lg #main { border-radius: 0; box-shadow: none; } body.wall.lg #side::after, body.wall.lg #main::after, body.wall.lg #side::before, body.wall.lg #main::before { display: none; } }
 /* Live background: soft colour fields that drift; colour and pace follow what Claude is doing */
 @property --c { syntax: '<color>'; inherits: false; initial-value: transparent; }
 #aura { position: absolute; inset: -20%; overflow: hidden; opacity: .82; background-color: #070b16; transition: background-color 2.5s ease; }
@@ -650,6 +668,7 @@ body.dk #hits i { mix-blend-mode: screen; }
         <label>Dim <input type="range" id="ap-dim" min="0" max="95" step="1"><span id="ap-dimv"></span></label>
         <label>Blur <input type="range" id="ap-blur" min="0" max="24" step="1"><span id="ap-blurv"></span></label>
         <label>Glass panels <input type="range" id="ap-glass" min="0" max="100" step="1"><span id="ap-glassv"></span></label>
+        <label class="chk"><input type="checkbox" id="ap-liquid"> Liquid glass</label>
       </div>
       <div id="ap-livectl">
         <div class="lbl">Live colours</div><div class="swatches" id="ap-pal"></div>
@@ -899,7 +918,7 @@ let sessions = [], current = null, acctFilter = LS.get('acct', 'all');
 let me = { owner: true }; // replaced by /api/me at start
 
 // ---------------- Appearance (per device) ----------------
-const AP_DEFAULT = { theme: 'auto', accent: '', wall: 'live', dim: 45, blur: 0, glass: 25, font: 'system', code: 'system', fs: 15, lh: 1.6, cw: 860, own: '', livePal: 'claude', motion: 100, moodColor: true, typeBoost: true };
+const AP_DEFAULT = { theme: 'auto', accent: '', wall: 'live', dim: 45, blur: 0, glass: 25, font: 'system', code: 'system', fs: 15, lh: 1.6, cw: 860, own: '', livePal: 'claude', motion: 100, moodColor: true, typeBoost: true, liquid: true };
 let ap = { ...AP_DEFAULT, ...LS.get('appearance', {}) };
 const THEMES = [
   ['auto', 'Auto', ['#faf9f7', '#1a1918']], ['warm', 'Warm dark', ['#1a1918', '#262422', '#e07b52']], ['midnight', 'Midnight', ['#0f1420', '#182132', '#6ea8ff']],
@@ -962,6 +981,7 @@ function applyAppearance() {
   const vid = String(ap.wall || '').startsWith('vid:') ? ap.wall.slice(4) : '';
   const w = WALLS[ap.wall], bgv = vid ? `url("${BASE}/videos/${vid}.jpg")` : w && ap.wall !== 'none' ? w[1]() : '';
   document.body.classList.toggle('wall', !!bgv);
+  document.body.classList.toggle('lg', ap.liquid !== false);
   const bg = document.getElementById('bg'), dim = document.getElementById('bgdim');
   if (bg) { bg.style.background = bgv && ap.wall !== 'live' ? `${bgv} center / cover no-repeat` : ''; bg.style.filter = ap.blur ? `blur(${ap.blur}px)` : ''; bg.style.transform = ap.blur ? '' : 'none'; }
   aura(ap.wall === 'live'); bgVideo(vid);
@@ -969,7 +989,7 @@ function applyAppearance() {
   st.setProperty('--glass', ap.glass + '%');
   // cards stay a little more solid than the panels, until the last 20%, where they clear too (100 = fully see-through)
   st.setProperty('--glass-card', (ap.glass <= 80 ? ap.glass * .7 : 56 + (ap.glass - 80) * 2.2) + '%');
-  st.setProperty('--gblur', (ap.glass <= 80 ? 14 : 14 * (100 - ap.glass) / 20) + 'px'); // and the frosting fades out, so 100 shows the background as it is
+  st.setProperty('--gblur', (ap.glass <= 80 ? 14 : Math.max(ap.liquid !== false ? 3 : 0, 14 * (100 - ap.glass) / 20)) + 'px'); // liquid glass keeps a hint of frost // and the frosting fades out, so 100 shows the background as it is
 }
 // ----- Video background (scenes added with scripts/add-video.sh; your own Mac's files, owner only) -----
 let VIDEOS = [];
@@ -1154,7 +1174,7 @@ function renderAp() {
   $('#ap-livectl').hidden = ap.wall !== 'live';
   $('#ap-pal').innerHTML = Object.entries(LIVE_PALS).map(([id, [name, p]]) => { p = p || accentPal(); return `<button data-pal="${id}" class="${(ap.livePal || 'claude') === id ? 'on' : ''}" title="Idle · working · asking · done"><span class="sw">${[p.idle[1], p.idle[3], p.work[1], p.work[3], p.ask[1], p.done[1]].map(c => `<i style="background:${c}"></i>`).join('')}</span><span>${name}</span></button>`; }).join('');
   $('#ap-motion').value = ap.motion ?? 100; $('#ap-motionv').textContent = (ap.motion ?? 100) + '%';
-  $('#ap-moodColor').checked = ap.moodColor !== false; $('#ap-typeBoost').checked = ap.typeBoost !== false;
+  $('#ap-liquid').checked = ap.liquid !== false; $('#ap-moodColor').checked = ap.moodColor !== false; $('#ap-typeBoost').checked = ap.typeBoost !== false;
   Object.values(FONTS).forEach(f => loadFont(f[2])); Object.values(CODEFONTS).forEach(f => loadFont(f[2])); // previews
 }
 // shrink a chosen photo so it fits in this browser's storage
@@ -2627,7 +2647,7 @@ $('#appdlg').addEventListener('click', e => {
 $('#appdlg').addEventListener('dblclick', e => { if (e.target.closest('[data-wall="own"]')) $('#ap-file').click(); });
 $('#ap-file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) ownPhoto(f); };
 $('#ap-motion').addEventListener('input', e => { ap.motion = +e.target.value; LS.set('appearance', ap); $('#ap-motionv').textContent = ap.motion + '%'; });
-for (const k of ['moodColor', 'typeBoost']) $('#ap-' + k).addEventListener('change', e => { ap[k] = e.target.checked; saveAp(); });
+for (const k of ['moodColor', 'typeBoost', 'liquid']) $('#ap-' + k).addEventListener('change', e => { ap[k] = e.target.checked; saveAp(); });
 for (const k of ['dim', 'blur', 'glass', 'fs', 'lh', 'cw']) $('#ap-' + k).addEventListener('input', e => { ap[k] = +e.target.value; LS.set('appearance', ap); applyAppearance(); $('#ap-' + k + 'v').textContent = (k === 'lh' ? (+ap[k]).toFixed(2) : ap[k]) + ({ dim: '%', glass: '%', blur: 'px', fs: 'px', cw: 'px' }[k] || ''); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#appdlg').hidden) $('#appdlg').hidden = true; });
 
