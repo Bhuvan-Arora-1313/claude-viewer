@@ -608,6 +608,13 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
 .walls button span { position: absolute; left: 0; right: 0; bottom: 0; font-size: 11px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.65)); padding: 10px 6px 3px; text-align: left; }
 .walls button.none { background: var(--card); } .walls button.none span, .walls button.own span { color: var(--text); background: none; }
 .walls button.own { background: var(--card); border-style: dashed; }
+.walls .wsub { grid-column: 1 / -1; font-size: 12px; color: var(--muted); margin: 6px 0 -2px; }
+.walls button.mixt:not([style*="url"]) { background: var(--card); border-style: dashed; } .walls button.mixt:not([style*="url"]) span { color: var(--text); background: none; }
+.walls .mixbox { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; padding: 8px; border: 1px dashed var(--line); border-radius: 10px; }
+.walls .mixbox .mixhint { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
+.walls .mixbox button { height: 52px; opacity: .45; }
+.walls .mixbox button.on { opacity: 1; box-shadow: 0 0 0 2px var(--accent); }
+.walls .mixbox button.on::after { content: '✓'; position: absolute; top: 3px; right: 6px; color: #fff; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
 .fonts { display: flex; gap: 6px; flex-wrap: wrap; }
 .fonts button { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 5px 10px; cursor: pointer; font-size: 14px; }
 .aprow { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 14px; margin-top: 12px; }
@@ -1032,13 +1039,13 @@ function applyAppearance() {
   st.setProperty('--font', f[1]); st.setProperty('--codefont', c[1]);
   st.setProperty('--fs', ap.fs + 'px'); st.setProperty('--lh', ap.lh); st.setProperty('--cw', ap.cw + 'px');
   const vid = String(ap.wall || '').startsWith('vid:') ? ap.wall.slice(4) : '';
-  const w = WALLS[ap.wall], bgv = vid === '*' ? '#000' : vid ? `url("${BASE}/videos/${vid}.jpg")` : w && ap.wall !== 'none' ? w[1]() : '';
+  const w = WALLS[ap.wall], bgv = isShuf(vid) ? '#000' : vid ? `url("${BASE}/videos/${vid}.jpg")` : w && ap.wall !== 'none' ? w[1]() : '';
   document.body.classList.toggle('wall', !!bgv);
   document.body.classList.toggle('lg', ap.liquid !== false);
   const bg = document.getElementById('bg'), dim = document.getElementById('bgdim');
   if (bg) { bg.style.background = bgv && ap.wall !== 'live' ? `${bgv} center / cover no-repeat` : ''; bg.style.filter = ap.blur ? `blur(${ap.blur}px)` : ''; bg.style.transform = ap.blur ? '' : 'none'; }
   aura(ap.wall === 'live'); bgVideo(vid);
-  const nb = document.getElementById('nextbg'); if (nb) nb.hidden = ap.wall !== 'vid:*' || VIDEOS.length < 2;
+  const nb = document.getElementById('nextbg'); if (nb) nb.hidden = !isShuf(vid) || pool(vid).length < 2;
   if (dim) dim.style.background = `color-mix(in srgb, var(--bg) ${ap.dim}%, transparent)`;
   st.setProperty('--glass', ap.glass + '%');
   // cards stay a little more solid than the panels, until the last 20%, where they clear too (100 = fully see-through)
@@ -1049,8 +1056,18 @@ function applyAppearance() {
 }
 // ----- Video background (scenes added with scripts/add-video.sh; your own Mac's files, owner only) -----
 let VIDEOS = [], videosIn = false; // the list comes from the server once you're known to be the owner
-// One scene on a loop, or 'vid:*' to shuffle: each scene plays through once, then a random other one fades in
+// One scene on a loop, or a shuffle: each scene plays through once, then a random other one from the same set fades in.
+// The sets: 'vid:*' all videos, 'vid:#sky' one bundle (videos tagged sky), 'vid:@mix' the ones you ticked
 let bgMode = '';
+const BUNDLES = [['sky', 'Sky & clouds'], ['forest', 'Forests'], ['coast', 'Beaches & coast'], ['mountains', 'Mountains'], ['water', 'Lakes & rivers'],
+  ['desert', 'Deserts & canyons'], ['india', 'India'], ['underwater', 'Underwater'], ['space', 'Earth from space']];
+const isShuf = m => /^[*#@]/.test(m || '');
+function pool(m) {
+  const ids = VIDEOS.map(v => v.id);
+  if (m && m[0] === '#') return VIDEOS.filter(v => (v.tags || []).includes(m.slice(1))).map(v => v.id);
+  if (m === '@mix') { const l = (ap.mix || []).filter(id => ids.includes(id)); return l.length ? l : ids; } // nothing ticked yet: all of them
+  return ids;
+}
 const vidVer = id => (VIDEOS.find(x => x.id === id) || {}).v || '';
 const VID_ON = '1';
 // The videos live in a shadow root on #bg, out of document.querySelectorAll('video'): full screen extensions look for a
@@ -1063,7 +1080,7 @@ function vidHost() {
 const bgVids = () => { const h = vidHost(); return h ? [...h.querySelectorAll('video')] : []; };
 const topVid = () => bgVids().pop();
 function dropVid(v) { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); }
-function nextVid(cur) { const l = VIDEOS.filter(x => x.id !== cur); return l.length ? l[Math.floor(Math.random() * l.length)].id : cur; }
+function nextVid(cur) { const p = pool(bgMode), l = p.filter(id => id !== cur); return l.length ? l[Math.floor(Math.random() * l.length)] : p[0] || cur; }
 function playVid(v) { if (calm.matches || document.hidden) v.pause(); else v.play().catch(() => {}); }
 function showVid(id, shuffle) {
   const host = vidHost(); if (!host || !id) return;
@@ -1073,22 +1090,22 @@ function showVid(id, shuffle) {
   v.poster = `${BASE}/videos/${id}.jpg?v=${ver}`; v.src = `${BASE}/videos/${id}.mp4?v=${ver}`;
   const old = bgVids(); v.style.opacity = old.length ? '0' : VID_ON;
   v.addEventListener('playing', () => { v.style.opacity = VID_ON; setTimeout(() => old.forEach(o => o.isConnected && dropVid(o)), 1700); }, { once: true });
-  if (shuffle) v.addEventListener('ended', () => { if (bgMode === '*' && topVid() === v) showVid(nextVid(id), true); });
+  if (shuffle) v.addEventListener('ended', () => { if (isShuf(bgMode) && topVid() === v) showVid(nextVid(id), true); });
   host.appendChild(v); playVid(v);
   const nb = document.getElementById('nextbg'), nm = (VIDEOS.find(x => x.id === id) || {}).name || id;
   if (nb) nb.title = `Skip to another scene (now: ${nm})`;
   if (calm.matches) { v.style.opacity = VID_ON; old.forEach(dropVid); } // nothing plays, so no fade: its still picture shows
 }
 function nextBg() { // the ⏭ button while shuffling: fade to another scene now
-  if (bgMode !== '*') return;
+  if (!isShuf(bgMode)) return;
   const top = topVid(); showVid(nextVid(top && top.dataset.id.split('@')[0]), true);
 }
 function bgVideo(mode) {
   if (mode && !videosIn) return; // wait for the list, so a video isn't loaded twice
-  if (!mode || (mode === '*' && !VIDEOS.length)) { bgMode = mode; bgVids().forEach(dropVid); return; }
+  if (!mode || (isShuf(mode) && !pool(mode).length)) { bgMode = mode; bgVids().forEach(dropVid); return; }
   const top = topVid(), cur = top && top.dataset.id.split('@')[0];
-  if (mode !== bgMode || !top) { const was = bgMode; bgMode = mode; showVid(mode === '*' ? nextVid(was === '*' ? cur : '') : mode, mode === '*'); return; }
-  if (mode !== '*' && top.dataset.id !== mode + '@' + vidVer(mode)) { showVid(mode, false); return; } // re-made since
+  if (mode !== bgMode || !top) { const was = bgMode; bgMode = mode; showVid(isShuf(mode) ? nextVid(isShuf(was) ? cur : '') : mode, isShuf(mode)); return; }
+  if (!isShuf(mode) && top.dataset.id !== mode + '@' + vidVer(mode)) { showVid(mode, false); return; } // re-made since
   playVid(top);
 }
 document.addEventListener('visibilitychange', () => { // no playing in a hidden tab
@@ -1244,6 +1261,22 @@ function computeMood() {
 }
 
 function saveAp() { LS.set('appearance', ap); applyAppearance(); renderAp(); }
+// Background picker, videos part: shuffle tiles (all, each bundle with 2+ scenes, your own mix), then every scene
+function videoPicker() {
+  if (!VIDEOS.length) return '';
+  const quad = ids => ids.slice(0, 4).map((id, i) => `url('${BASE}/videos/${esc(id)}.jpg') ${['left top', 'right top', 'left bottom', 'right bottom'][i]} / 50% 50% no-repeat`).join(', ');
+  const tile = (mode, label, ids) => `<button data-wall="vid:${esc(mode)}" class="${ap.wall === 'vid:' + mode ? 'on' : ''}" style="background:${ids.length >= 4 ? quad(ids) : `url('${BASE}/videos/${esc(ids[0])}.jpg') center/cover`}"><span>${esc(label)} · ${ids.length}</span></button>`;
+  let h = '';
+  if (VIDEOS.length > 1) {
+    h += '<div class="wsub">Shuffle</div>' + tile('*', 'All videos', VIDEOS.map(v => v.id));
+    for (const [tag, label] of BUNDLES) { const ids = pool('#' + tag); if (ids.length > 1) h += tile('#' + tag, label, ids); }
+    const mine = (ap.mix || []).filter(id => VIDEOS.some(v => v.id === id));
+    h += `<button data-wall="vid:@mix" class="mixt ${ap.wall === 'vid:@mix' ? 'on' : ''}" style="${mine.length ? `background:${mine.length >= 4 ? quad(mine) : `url('${BASE}/videos/${esc(mine[0])}.jpg') center/cover`}` : ''}"><span>Your mix · ${mine.length || 'pick'}</span></button>`;
+    if (ap.wall === 'vid:@mix') h += `<div class="mixbox"><div class="mixhint">Tick the scenes for your mix${mine.length ? '' : ' (until you do, it plays all of them)'}</div>${VIDEOS.map(v => `<button data-mix="${esc(v.id)}" class="${mine.includes(v.id) ? 'on' : ''}" style="background:url('${BASE}/videos/${esc(v.id)}.jpg') center/cover" title="${esc(v.name)}"><span>${esc(v.name)}</span></button>`).join('')}</div>`;
+    h += '<div class="wsub">Scenes</div>';
+  }
+  return h + VIDEOS.map(v => `<button data-wall="vid:${esc(v.id)}" class="${ap.wall === 'vid:' + v.id ? 'on' : ''}" style="background:url('${BASE}/videos/${esc(v.id)}.jpg') center/cover"><span>${esc(v.name)}</span></button>`).join('');
+}
 function renderAp() {
   const box = document.getElementById('appdlg'); if (!box || box.hidden) return;
   $('#apver').textContent = 'version ' + (pageVer ? new Date(+pageVer).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '?');
@@ -1252,7 +1285,7 @@ function renderAp() {
   $('#ap-wall').innerHTML = Object.entries(WALLS).map(([id, [name, fn]]) => {
     const v = id === 'none' || (id === 'own' && !ap.own) ? '' : fn();
     return `<button data-wall="${id}" class="${id === 'none' ? 'none' : ''} ${id === 'own' ? 'own' : ''} ${ap.wall === id ? 'on' : ''}" style="${v ? `background:${v.replace(/"/g, "'")} center/cover` : ''}"><span>${name}</span></button>`;
-  }).join('') + (VIDEOS.length > 1 ? `<button data-wall="vid:*" class="${ap.wall === 'vid:*' ? 'on' : ''}" style="background:${VIDEOS.slice(0, 4).map((v, i) => `url('${BASE}/videos/${esc(v.id)}.jpg') ${['left top', 'right top', 'left bottom', 'right bottom'][i]} / 50% 50% no-repeat`).join(', ')}"><span>Shuffle all videos</span></button>` : '') + VIDEOS.map(v => `<button data-wall="vid:${esc(v.id)}" class="${ap.wall === 'vid:' + v.id ? 'on' : ''}" style="background:url('${BASE}/videos/${esc(v.id)}.jpg') center/cover"><span>${esc(v.name)} · video</span></button>`).join('');
+  }).join('') + videoPicker();
   $('#ap-font').innerHTML = Object.entries(FONTS).map(([id, [name, fam, spec]]) => `<button data-font="${id}" class="${ap.font === id ? 'on' : ''}" style="font-family:${fam.replace(/"/g, "'")}">${name}</button>`).join('');
   $('#ap-code').innerHTML = Object.entries(CODEFONTS).map(([id, [name, fam]]) => `<button data-code="${id}" class="${ap.code === id ? 'on' : ''}" style="font-family:${fam.replace(/"/g, "'")}">${name}</button>`).join('');
   for (const [k, unit] of [['dim', '%'], ['blur', 'px'], ['glass', '%'], ['fs', 'px'], ['lh', ''], ['cw', 'px']]) { $('#ap-' + k).value = ap[k]; $('#ap-' + k + 'v').textContent = (k === 'lh' ? (+ap[k]).toFixed(2) : ap[k]) + unit; }
@@ -2795,6 +2828,7 @@ $('#appdlg').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.theme) { ap.theme = b.dataset.theme; if (ap.wall !== 'none' && ['paper', 'cool'].includes(ap.theme) && ap.dim < 70) ap.dim = 78; saveAp(); }
   else if (b.dataset.accent !== undefined) { ap.accent = b.dataset.accent; saveAp(); }
+  else if (b.dataset.mix) { const l = new Set(ap.mix || []); l.has(b.dataset.mix) ? l.delete(b.dataset.mix) : l.add(b.dataset.mix); ap.mix = [...l]; saveAp(); }
   else if (b.dataset.wall) { if (b.dataset.wall === 'own' && (!ap.own || ap.wall === 'own')) { $('#ap-file').click(); return; } ap.wall = b.dataset.wall; saveAp(); }
   else if (b.dataset.pal) { ap.livePal = b.dataset.pal; saveAp(); }
   else if (b.dataset.font) { ap.font = b.dataset.font; saveAp(); }

@@ -1,14 +1,15 @@
 #!/bin/sh
 # Add a video background for Appearance > Background. It's converted to a 4K, 60 fps, silent HEVC MP4 that loops,
 # with a still picture for the picker, and kept in data/videos/ (your machine only, never in git).
-# Usage: sh scripts/add-video.sh <video file or https URL> "Name shown in the picker"
+# Usage: sh scripts/add-video.sh <video file or https URL> "Name shown in the picker" [tags]
+#   tags (optional, comma-separated) put it in shuffle bundles: sky forest coast mountains water desert india underwater space
 # Remove one: delete its three files (<name>.mp4 .jpg .json) from data/videos/.
 set -e
-[ $# -eq 2 ] || { echo 'Usage: sh scripts/add-video.sh <video file or https URL> "Name"'; exit 1; }
+[ $# -eq 2 ] || [ $# -eq 3 ] || { echo 'Usage: sh scripts/add-video.sh <video file or https URL> "Name" [tag,tag]'; exit 1; }
 command -v ffmpeg >/dev/null || { echo "ffmpeg is needed (brew install ffmpeg)"; exit 1; }
 APP="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$APP/data/videos"; mkdir -p "$OUT"
-SRC="$1"; NAME="$2"
+SRC="$1"; NAME="$2"; TAGS="${3:-}"
 ID=$(printf '%s' "$NAME" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9]\{1,\}/-/g; s/^-//; s/-$//')
 [ -n "$ID" ] || { echo "Give it a name with letters or digits"; exit 1; }
 TMP=""
@@ -26,6 +27,6 @@ ffmpeg -hide_banner -loglevel error -stats -y -hwaccel videotoolbox -i "$SRC" -a
   -tag:v hvc1 -movflags +faststart "$OUT/.$ID.mp4"
 mv "$OUT/.$ID.mp4" "$OUT/$ID.mp4"
 ffmpeg -hide_banner -loglevel error -y -ss 8 -i "$OUT/$ID.mp4" -frames:v 1 -vf "scale=640:-2" -q:v 4 "$OUT/$ID.jpg"
-node -e 'require("fs").writeFileSync(process.argv[1], JSON.stringify({ name: process.argv[2] }) + "\n")' "$OUT/$ID.json" "$NAME"
+node -e 'const t = process.argv[3].split(",").map(s => s.trim()).filter(Boolean); require("fs").writeFileSync(process.argv[1], JSON.stringify({ name: process.argv[2], ...(t.length ? { tags: t } : {}) }) + "\n")' "$OUT/$ID.json" "$NAME" "$TAGS"
 [ -n "$TMP" ] && rm -f "$TMP"
 echo "Added \"$NAME\" ($(du -h "$OUT/$ID.mp4" | cut -f1)). Pick it in Appearance > Background."
