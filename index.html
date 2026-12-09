@@ -453,9 +453,9 @@ body.athome #composer, body.athome #jump { display: none !important; }
 #bg video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 body.wall { background: #000; }
 body.wall #bg, body.wall #bgdim { display: block; }
-body.wall #side { background: color-mix(in srgb, var(--panel) calc(100% - var(--glass, 0%)), transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-body.wall #top, body.wall #composer { background: color-mix(in srgb, var(--bg) calc(100% - var(--glass, 0%)), transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
-body.wall .tile, body.wall .card, body.wall .streak, body.wall .steps, body.wall .livecard, body.wall .box { background: color-mix(in srgb, var(--card) calc(100% - var(--glass, 0%) * .7), transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+body.wall #side { background: color-mix(in srgb, var(--panel) calc(100% - var(--glass, 0%)), transparent); backdrop-filter: blur(var(--gblur, 14px)); -webkit-backdrop-filter: blur(var(--gblur, 14px)); }
+body.wall #top, body.wall #composer { background: color-mix(in srgb, var(--bg) calc(100% - var(--glass, 0%)), transparent); backdrop-filter: blur(var(--gblur, 14px)); -webkit-backdrop-filter: blur(var(--gblur, 14px)); }
+body.wall .tile, body.wall .card, body.wall .streak, body.wall .steps, body.wall .livecard, body.wall .box { background: color-mix(in srgb, var(--card) calc(100% - var(--glass-card, 0%)), transparent); backdrop-filter: blur(calc(var(--gblur, 14px) * .7)); -webkit-backdrop-filter: blur(calc(var(--gblur, 14px) * .7)); }
 /* Live background: soft colour fields that drift; colour and pace follow what Claude is doing */
 @property --c { syntax: '<color>'; inherits: false; initial-value: transparent; }
 #aura { position: absolute; inset: -20%; overflow: hidden; opacity: .82; background-color: #070b16; transition: background-color 2.5s ease; }
@@ -643,7 +643,7 @@ body.dk #hits i { mix-blend-mode: screen; }
       <div class="aprow" id="ap-wallctl">
         <label>Dim <input type="range" id="ap-dim" min="0" max="95" step="1"><span id="ap-dimv"></span></label>
         <label>Blur <input type="range" id="ap-blur" min="0" max="24" step="1"><span id="ap-blurv"></span></label>
-        <label>Glass panels <input type="range" id="ap-glass" min="0" max="80" step="1"><span id="ap-glassv"></span></label>
+        <label>Glass panels <input type="range" id="ap-glass" min="0" max="100" step="1"><span id="ap-glassv"></span></label>
       </div>
       <div id="ap-livectl">
         <div class="lbl">Live colours</div><div class="swatches" id="ap-pal"></div>
@@ -961,6 +961,9 @@ function applyAppearance() {
   aura(ap.wall === 'live'); bgVideo(vid);
   if (dim) dim.style.background = `color-mix(in srgb, var(--bg) ${ap.dim}%, transparent)`;
   st.setProperty('--glass', ap.glass + '%');
+  // cards stay a little more solid than the panels, until the last 20%, where they clear too (100 = fully see-through)
+  st.setProperty('--glass-card', (ap.glass <= 80 ? ap.glass * .7 : 56 + (ap.glass - 80) * 2.2) + '%');
+  st.setProperty('--gblur', (ap.glass <= 80 ? 14 : 14 * (100 - ap.glass) / 20) + 'px'); // and the frosting fades out, so 100 shows the background as it is
 }
 // ----- Video background (scenes added with scripts/add-video.sh; your own Mac's files, owner only) -----
 let VIDEOS = [];
