@@ -1060,7 +1060,7 @@ let VIDEOS = [], videosIn = false; // the list comes from the server once you're
 // The sets: 'vid:*' all videos, 'vid:#sky' one bundle (videos tagged sky), 'vid:@mix' the ones you ticked
 let bgMode = '';
 const BUNDLES = [['sky', 'Sky & clouds'], ['forest', 'Forests'], ['coast', 'Beaches & coast'], ['mountains', 'Mountains'], ['water', 'Lakes & rivers'],
-  ['desert', 'Deserts & canyons'], ['india', 'India'], ['underwater', 'Underwater'], ['space', 'Earth from space'], ['city', 'Cities'], ['city-day', 'Cities by day'], ['city-night', 'Cities at night']];
+  ['desert', 'Deserts & canyons'], ['india', 'India'], ['space', 'Earth from space'], ['city', 'Cities'], ['city-day', 'Cities by day'], ['city-night', 'Cities at night']];
 const isShuf = m => /^[*#@]/.test(m || '');
 function pool(m) {
   const ids = VIDEOS.map(v => v.id);
