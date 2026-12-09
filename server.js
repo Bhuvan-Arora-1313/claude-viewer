@@ -932,6 +932,25 @@ function serveUpload(res, rel) {
   res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'" });
   fs.createReadStream(file).pipe(res);
 }
+// Video backgrounds added with scripts/add-video.sh: <id>.mp4, a still <id>.jpg and <id>.json with its name
+const VIDEOS = path.join(C.DATA, 'videos');
+function listVideos() {
+  let fs_ = []; try { fs_ = fs.readdirSync(VIDEOS).filter(f => /^[a-z0-9-]+\.mp4$/.test(f)); } catch { }
+  return fs_.map(f => { const id = f.slice(0, -4), j = readJSON(path.join(VIDEOS, id + '.json')) || {}; return { id, name: String(j.name || id) }; })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+function serveVideo(req, res, name) { // with byte ranges, which browsers need to play and loop a video
+  if (!/^[a-z0-9-]+\.(mp4|jpg)$/.test(name)) return send(res, 404, { error: 'not found' });
+  const file = path.join(VIDEOS, name);
+  let st; try { st = fs.statSync(file); } catch { return send(res, 404, { error: 'not found' }); }
+  const head = { 'Content-Type': name.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg', 'Accept-Ranges': 'bytes', 'Cache-Control': 'max-age=604800', 'X-Content-Type-Options': 'nosniff' };
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+  if (!m || (!m[1] && !m[2])) { res.writeHead(200, { ...head, 'Content-Length': st.size }); return fs.createReadStream(file).pipe(res); }
+  let start = m[1] ? +m[1] : Math.max(0, st.size - +m[2]), end = m[1] && m[2] ? Math.min(+m[2], st.size - 1) : st.size - 1;
+  if (start > end || start >= st.size) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
+  res.writeHead(206, { ...head, 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': end - start + 1 });
+  fs.createReadStream(file, { start, end }).pipe(res);
+}
 
 // ---------- who is asking ----------
 // Two listeners. LOCAL (127.0.0.1:4545) is this Mac only: always the owner.
@@ -1519,6 +1538,8 @@ async function handle(req, res, via) {
       if (state.btw && state.btw.a) recordBtw(id, state.btw.q, state.btw.a);
       return send(res, 200, { screen, tmux: p.name, state });
     }
+    if (u.pathname === '/api/videos') return send(res, 200, user.owner ? listVideos() : []); // your own Mac's files: owner only
+    if (u.pathname.startsWith('/videos/')) return user.owner ? serveVideo(req, res, u.pathname.slice(8)) : send(res, 403, { error: 'forbidden' });
     if (u.pathname.startsWith('/uploads/')) {
       const rel = decodeURIComponent(u.pathname.slice(9));
       if (!user.owner) { // guests: only files that appear in a chat shared with them, or that they uploaded

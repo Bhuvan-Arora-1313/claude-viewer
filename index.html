@@ -450,6 +450,7 @@ body.athome #composer, body.athome #jump { display: none !important; }
 #bg, #bgdim { position: fixed; inset: 0; z-index: -2; pointer-events: none; display: none; }
 #bg { background-size: cover; background-position: center; transform: scale(1.06); }
 #bgdim { z-index: -1; }
+#bg video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 body.wall { background: #000; }
 body.wall #bg, body.wall #bgdim { display: block; }
 body.wall #side { background: color-mix(in srgb, var(--panel) calc(100% - var(--glass, 0%)), transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
@@ -952,14 +953,32 @@ function applyAppearance() {
   loadFont(f[2]); loadFont(c[2]);
   st.setProperty('--font', f[1]); st.setProperty('--codefont', c[1]);
   st.setProperty('--fs', ap.fs + 'px'); st.setProperty('--lh', ap.lh); st.setProperty('--cw', ap.cw + 'px');
-  const w = WALLS[ap.wall], bgv = w && ap.wall !== 'none' ? w[1]() : '';
+  const vid = String(ap.wall || '').startsWith('vid:') ? ap.wall.slice(4) : '';
+  const w = WALLS[ap.wall], bgv = vid ? `url("${BASE}/videos/${vid}.jpg")` : w && ap.wall !== 'none' ? w[1]() : '';
   document.body.classList.toggle('wall', !!bgv);
   const bg = document.getElementById('bg'), dim = document.getElementById('bgdim');
   if (bg) { bg.style.background = bgv && ap.wall !== 'live' ? `${bgv} center / cover no-repeat` : ''; bg.style.filter = ap.blur ? `blur(${ap.blur}px)` : ''; }
-  aura(ap.wall === 'live');
+  aura(ap.wall === 'live'); bgVideo(vid);
   if (dim) dim.style.background = `color-mix(in srgb, var(--bg) ${ap.dim}%, transparent)`;
   st.setProperty('--glass', ap.glass + '%');
 }
+// ----- Video background (scenes added with scripts/add-video.sh; your own Mac's files, owner only) -----
+let VIDEOS = [];
+function bgVideo(id) {
+  const bg = document.getElementById('bg'); if (!bg) return;
+  let v = document.getElementById('bgvid');
+  if (!id) { if (v) { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); } return; }
+  if (!v) {
+    v = document.createElement('video'); v.id = 'bgvid'; v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true'); bg.appendChild(v);
+  }
+  if (v.dataset.id !== id) { v.dataset.id = id; v.poster = `${BASE}/videos/${id}.jpg`; v.src = `${BASE}/videos/${id}.mp4`; }
+  if (calm.matches || document.hidden) v.pause(); else v.play().catch(() => {});
+}
+document.addEventListener('visibilitychange', () => { // no playing in a hidden tab
+  const v = document.getElementById('bgvid'); if (!v) return;
+  if (document.hidden || calm.matches) v.pause(); else v.play().catch(() => {});
+});
 // ----- Live background -----
 // idle: slow deep blues · start: violet · work: Claude orange, faster with more chats busy · ask: amber, breathing · done: a short green wash
 // Each palette: per mood, [base, four colour fields]. Pace comes from the mood, your Motion setting and your typing.
@@ -1117,7 +1136,7 @@ function renderAp() {
   $('#ap-wall').innerHTML = Object.entries(WALLS).map(([id, [name, fn]]) => {
     const v = id === 'none' || (id === 'own' && !ap.own) ? '' : fn();
     return `<button data-wall="${id}" class="${id === 'none' ? 'none' : ''} ${id === 'own' ? 'own' : ''} ${ap.wall === id ? 'on' : ''}" style="${v ? `background:${v.replace(/"/g, "'")} center/cover` : ''}"><span>${name}</span></button>`;
-  }).join('');
+  }).join('') + VIDEOS.map(v => `<button data-wall="vid:${esc(v.id)}" class="${ap.wall === 'vid:' + v.id ? 'on' : ''}" style="background:url('${BASE}/videos/${esc(v.id)}.jpg') center/cover"><span>${esc(v.name)} · video</span></button>`).join('');
   $('#ap-font').innerHTML = Object.entries(FONTS).map(([id, [name, fam, spec]]) => `<button data-font="${id}" class="${ap.font === id ? 'on' : ''}" style="font-family:${fam.replace(/"/g, "'")}">${name}</button>`).join('');
   $('#ap-code').innerHTML = Object.entries(CODEFONTS).map(([id, [name, fam]]) => `<button data-code="${id}" class="${ap.code === id ? 'on' : ''}" style="font-family:${fam.replace(/"/g, "'")}">${name}</button>`).join('');
   for (const [k, unit] of [['dim', '%'], ['blur', 'px'], ['glass', '%'], ['fs', 'px'], ['lh', ''], ['cw', 'px']]) { $('#ap-' + k).value = ap[k]; $('#ap-' + k + 'v').textContent = (k === 'lh' ? (+ap[k]).toFixed(2) : ap[k]) + unit; }
@@ -2616,6 +2635,7 @@ $('#signinf').addEventListener('submit', async e => {
 fetch('/api/me').then(r => r.json()).then(j => {
   if (j.signin) { showSignin(); return; }
   me = j; document.body.classList.toggle('guest', !me.owner); loadPrefs();
+  if (me.owner) fetch('/api/videos').then(r => r.json()).then(l => { VIDEOS = Array.isArray(l) ? l : []; renderAp(); }).catch(() => {});
   if (window.cvBug) cvBug.me(me);
   if (me.pw) { const b = document.createElement('button'); b.className = 'btn'; b.id = 'signout'; b.textContent = '⏻'; b.title = `Signed in as ${me.login}. Sign out`; b.setAttribute('aria-label', 'Sign out');
     b.onclick = async () => { try { await api('/api/logout', {}); } catch {} location.reload(); }; $('#appbtn').after(b); }
