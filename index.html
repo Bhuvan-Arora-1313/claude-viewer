@@ -608,6 +608,9 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
 .walls button span { position: absolute; left: 0; right: 0; bottom: 0; font-size: 11px; color: #fff; background: linear-gradient(transparent, rgba(0,0,0,.65)); padding: 10px 6px 3px; text-align: left; }
 .walls button.none { background: var(--card); } .walls button.none span, .walls button.own span { color: var(--text); background: none; }
 .walls button.own { background: var(--card); border-style: dashed; }
+.walls button i.fav { position: absolute; top: 3px; right: 5px; font-style: normal; font-size: 14px; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7); opacity: 0; transition: opacity .15s; }
+.walls button:hover i.fav, .walls button i.fav.on { opacity: 1; } .walls button i.fav.on { color: #ff5a6e; }
+#favbg.on { color: #ff5a6e; }
 .walls .wsub { grid-column: 1 / -1; font-size: 12px; color: var(--muted); margin: 6px 0 -2px; }
 .walls button.mixt:not([style*="url"]) { background: var(--card); border-style: dashed; } .walls button.mixt:not([style*="url"]) span { color: var(--text); background: none; }
 .walls .mixbox { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; padding: 8px; border: 1px dashed var(--line); border-radius: 10px; }
@@ -651,7 +654,7 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
 <div id="bg" aria-hidden="true"></div><div id="bgdim" aria-hidden="true"></div>
 <aside id="side">
   <header>
-    <h1><span class="logo">✳</span><span>Claude Viewer</span><button class="btn homebtn" id="homebtn" title="Home: your stats, nothing to type into">⌂ Home</button><button class="btn appbtn" id="nextbg" hidden aria-label="Next background">⏭</button><button class="btn appbtn" id="appbtn" title="Appearance: fonts, text size, theme, background">Aa</button></h1>
+    <h1><span class="logo">✳</span><span>Claude Viewer</span><button class="btn homebtn" id="homebtn" title="Home: your stats, nothing to type into">⌂ Home</button><button class="btn appbtn" id="favbg" hidden aria-label="Favourite this scene">♡</button><button class="btn appbtn" id="nextbg" hidden aria-label="Next background">⏭</button><button class="btn appbtn" id="appbtn" title="Appearance: fonts, text size, theme, background">Aa</button></h1>
     <input id="search" placeholder="Search sessions…" autocomplete="off">
     <div id="filters"></div>
     <button class="btn owner-only" id="newbtn" style="display:none" title="Start Claude or Gemini in a new tmux session">＋ New chat</button>
@@ -1046,6 +1049,7 @@ function applyAppearance() {
   if (bg) { bg.style.background = bgv && ap.wall !== 'live' ? `${bgv} center / cover no-repeat` : ''; bg.style.filter = ap.blur ? `blur(${ap.blur}px)` : ''; bg.style.transform = ap.blur ? '' : 'none'; }
   aura(ap.wall === 'live'); bgVideo(vid);
   const nb = document.getElementById('nextbg'); if (nb) nb.hidden = !isShuf(vid) || pool(vid).length < 2;
+  favBtn();
   if (dim) dim.style.background = `color-mix(in srgb, var(--bg) ${ap.dim}%, transparent)`;
   st.setProperty('--glass', ap.glass + '%');
   // cards stay a little more solid than the panels, until the last 20%, where they clear too (100 = fully see-through)
@@ -1065,6 +1069,7 @@ const isShuf = m => /^[*#@]/.test(m || '');
 function pool(m) {
   const ids = VIDEOS.map(v => v.id);
   if (m && m[0] === '#') return VIDEOS.filter(v => (v.tags || []).includes(m.slice(1))).map(v => v.id);
+  if (m === '@fav') return (ap.fav || []).filter(id => ids.includes(id));
   if (m === '@mix') { const l = (ap.mix || []).filter(id => ids.includes(id)); return l.length ? l : ids; } // nothing ticked yet: all of them
   return ids;
 }
@@ -1096,7 +1101,20 @@ function showVid(id, shuffle) {
   host.appendChild(v); playVid(v);
   const nb = document.getElementById('nextbg'), nm = (VIDEOS.find(x => x.id === id) || {}).name || id;
   if (nb) nb.title = `Skip to another scene (now: ${nm})`;
+  favBtn();
   if (calm.matches) { v.style.opacity = VID_ON; old.forEach(dropVid); } // nothing plays, so no fade: its still picture shows
+}
+// ♡ beside ⏭: favourite the scene that's playing. Favourites get their own shuffle tile and a ♥ on their picture
+const curScene = () => { const t = topVid(); return t ? t.dataset.id.split('@')[0] : ''; };
+function favBtn() {
+  const b = document.getElementById('favbg'); if (!b) return;
+  const id = curScene(), on = (ap.fav || []).includes(id), nm = (VIDEOS.find(x => x.id === id) || {}).name || id;
+  b.hidden = !bgMode || !id; b.textContent = on ? '♥' : '♡'; b.classList.toggle('on', on);
+  b.title = on ? `Remove ${nm} from favourites` : `Add ${nm} to favourites`;
+}
+function toggleFav(id) {
+  if (!id) return; const l = new Set(ap.fav || []); const on = !l.has(id); on ? l.add(id) : l.delete(id); ap.fav = [...l];
+  saveAp(); favBtn(); toast(on ? '♥ Added to favourites' : 'Removed from favourites');
 }
 function nextBg() { // the ⏭ button while shuffling: fade to another scene now
   if (!isShuf(bgMode)) return;
@@ -1271,13 +1289,14 @@ function videoPicker() {
   let h = '';
   if (VIDEOS.length > 1) {
     h += '<div class="wsub">Shuffle</div>' + tile('*', 'All videos', VIDEOS.map(v => v.id));
+    const favs = pool('@fav'); if (favs.length) h += tile('@fav', '♥ Favourites', favs);
     for (const [tag, label] of BUNDLES) { const ids = pool('#' + tag); if (ids.length > 1) h += tile('#' + tag, label, ids); }
     const mine = (ap.mix || []).filter(id => VIDEOS.some(v => v.id === id));
     h += `<button data-wall="vid:@mix" class="mixt ${ap.wall === 'vid:@mix' ? 'on' : ''}" style="${mine.length ? `background:${mine.length >= 4 ? quad(mine) : `url('${BASE}/videos/${esc(mine[0])}.jpg') center/cover`}` : ''}"><span>Your mix · ${mine.length || 'pick'}</span></button>`;
     if (ap.wall === 'vid:@mix') h += `<div class="mixbox"><div class="mixhint">Tick the scenes for your mix${mine.length ? '' : ' (until you do, it plays all of them)'}</div>${VIDEOS.map(v => `<button data-mix="${esc(v.id)}" class="${mine.includes(v.id) ? 'on' : ''}" style="background:url('${BASE}/videos/${esc(v.id)}.jpg') center/cover" title="${esc(v.name)}"><span>${esc(v.name)}</span></button>`).join('')}</div>`;
     h += '<div class="wsub">Scenes</div>';
   }
-  return h + VIDEOS.map(v => `<button data-wall="vid:${esc(v.id)}" class="${ap.wall === 'vid:' + v.id ? 'on' : ''}" style="background:url('${BASE}/videos/${esc(v.id)}.jpg') center/cover"><span>${esc(v.name)}</span></button>`).join('');
+  return h + VIDEOS.map(v => `<button data-wall="vid:${esc(v.id)}" class="${ap.wall === 'vid:' + v.id ? 'on' : ''}" style="background:url('${BASE}/videos/${esc(v.id)}.jpg') center/cover"><span>${esc(v.name)}</span><i class="fav${(ap.fav || []).includes(v.id) ? ' on' : ''}" data-fav="${esc(v.id)}" title="Favourite">${(ap.fav || []).includes(v.id) ? '♥' : '♡'}</i></button>`).join('');
 }
 function renderAp() {
   const box = document.getElementById('appdlg'); if (!box || box.hidden) return;
@@ -2823,6 +2842,7 @@ setInterval(() => { if (current && Date.now() - lastTouch > 15 * 60 * 1000 && !a
 window.addEventListener('hashchange', route);
 
 $('#nextbg').onclick = nextBg;
+$('#favbg').onclick = () => toggleFav(curScene());
 $('#appbtn').onclick = () => { $('#appdlg').hidden = false; renderAp(); };
 $('#appclose').onclick = $('#ap-done').onclick = () => { $('#appdlg').hidden = true; };
 $('#appdlg').addEventListener('click', e => {
@@ -2830,6 +2850,7 @@ $('#appdlg').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.theme) { ap.theme = b.dataset.theme; if (ap.wall !== 'none' && ['paper', 'cool'].includes(ap.theme) && ap.dim < 70) ap.dim = 78; saveAp(); }
   else if (b.dataset.accent !== undefined) { ap.accent = b.dataset.accent; saveAp(); }
+  else if (e.target.closest('[data-fav]')) { e.stopPropagation(); toggleFav(e.target.closest('[data-fav]').dataset.fav); }
   else if (b.dataset.mix) { const l = new Set(ap.mix || []); l.has(b.dataset.mix) ? l.delete(b.dataset.mix) : l.add(b.dataset.mix); ap.mix = [...l]; saveAp(); }
   else if (b.dataset.wall) { if (b.dataset.wall === 'own' && (!ap.own || ap.wall === 'own')) { $('#ap-file').click(); return; } ap.wall = b.dataset.wall; saveAp(); }
   else if (b.dataset.pal) { ap.livePal = b.dataset.pal; saveAp(); }
