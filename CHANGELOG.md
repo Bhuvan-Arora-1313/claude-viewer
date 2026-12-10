@@ -8,6 +8,19 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.3.0 — Sunny grows up (2026-12-10)
+
+- **A new look.** Brighter yellow pointed petals and big cartoon eyes with pupils that follow your pointer and catch the light. Lids slant to glare or plead, and open mouths have a tongue and teeth.
+- **A personality.** Sunny is now a cheerful software nerd. It has several lines for every mood, nerd glasses and dev jokes when idle, headphones when Claude is deep in long work, and shades when a fix lands. It says hello by the time of day, and welcome back after 20 minutes away.
+- **Touch it.**
+  - Tap for a boop; tap twice for a twirl.
+  - Keep poking and it gets annoyed, then turns red with rage (and sulks after).
+  - Stroke its head gently with the mouse or a finger and it purrs, then falls asleep. A tap wakes it.
+  - Shake it while dragging and it gets dizzy.
+  - Hold it down and it waves goodbye and goes away; Appearance (Look on a phone) → Sunny brings it back.
+- **Beside the Send button.** On a wide screen Sunny stands next to the message box and moves with it. Drag it elsewhere and it stays there; drag it back next to the box and it docks again. At Home and on phones it keeps its own spot.
+- On a phone, a finger on Sunny's head strokes it, and you drag it by the stem.
+
 ## 1.2.0 — Side chats (2026-12-10)
 
 - **Fork a chat.** A new **Fork** button (in the ⋯ menu on a phone) starts a side chat that begins with everything the chat has said so far, in its own tmux window that you name. The original chat carries on untouched. Good for splitting off a side task, such as drafting one section of a paper.
