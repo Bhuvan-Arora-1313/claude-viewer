@@ -937,13 +937,15 @@ const VIDEOS = path.join(C.DATA, 'videos');
 function listVideos() { // tags (for the shuffle bundles) come from <id>.json, or from data/videos/tags.json: { "<id>": ["sky", ...] }
   let fs_ = []; try { fs_ = fs.readdirSync(VIDEOS).filter(f => /^[a-z0-9-]+\.mp4$/.test(f)); } catch { }
   const tagMap = readJSON(path.join(VIDEOS, 'tags.json')) || {};
-  return fs_.map(f => { const id = f.slice(0, -4), j = readJSON(path.join(VIDEOS, id + '.json')) || {}; let v = 0; try { v = Math.round(fs.statSync(path.join(VIDEOS, f)).mtimeMs); } catch { } const tags = (Array.isArray(j.tags) ? j.tags : Array.isArray(tagMap[id]) ? tagMap[id] : []).map(String); return { id, name: String(j.name || id), v, tags }; })
+  return fs_.map(f => { const id = f.slice(0, -4), j = readJSON(path.join(VIDEOS, id + '.json')) || {}; let v = 0; try { v = Math.round(fs.statSync(path.join(VIDEOS, f)).mtimeMs); } catch { } const tags = (Array.isArray(j.tags) ? j.tags : Array.isArray(tagMap[id]) ? tagMap[id] : []).map(String); let lite = false; try { lite = fs.statSync(path.join(VIDEOS, 'lite', f)).mtimeMs >= v; } catch { } return { id, name: String(j.name || id), v, tags, lite }; })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
-function serveVideo(req, res, name) { // with byte ranges, which browsers need to play and loop a video
+function serveVideo(req, res, name, lite) { // with byte ranges, which browsers need to play and loop a video
   if (!/^[a-z0-9-]+\.(mp4|jpg)$/.test(name)) return send(res, 404, { error: 'not found' });
-  const file = path.join(VIDEOS, name);
-  let st; try { st = fs.statSync(file); } catch { return send(res, 404, { error: 'not found' }); }
+  // lite: other devices get the 1440p copy in data/videos/lite/ (a tenth of the size, so it streams over slow Wi-Fi), if it's been made yet
+  let file = path.join(VIDEOS, name), st;
+  if (lite && name.endsWith('.mp4')) try { const l = path.join(VIDEOS, 'lite', name), ls = fs.statSync(l); if (ls.mtimeMs >= fs.statSync(file).mtimeMs) { file = l; st = ls; } } catch { }
+  if (!st) try { st = fs.statSync(file); } catch { return send(res, 404, { error: 'not found' }); }
   const head = { 'Content-Type': name.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg', 'Accept-Ranges': 'bytes', 'Cache-Control': 'max-age=604800', 'X-Content-Type-Options': 'nosniff' };
   const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
   if (!m || (!m[1] && !m[2])) { res.writeHead(200, { ...head, 'Content-Length': st.size }); return fs.createReadStream(file).pipe(res); }
@@ -1540,7 +1542,7 @@ async function handle(req, res, via) {
       return send(res, 200, { screen, tmux: p.name, state });
     }
     if (u.pathname === '/api/videos') return send(res, 200, user.owner ? listVideos() : []); // your own Mac's files: owner only
-    if (u.pathname.startsWith('/videos/')) return user.owner ? serveVideo(req, res, u.pathname.slice(8)) : send(res, 403, { error: 'forbidden' });
+    if (u.pathname.startsWith('/videos/')) return user.owner ? serveVideo(req, res, u.pathname.slice(8), u.searchParams.get('q') === 'lite') : send(res, 403, { error: 'forbidden' });
     if (u.pathname.startsWith('/uploads/')) {
       const rel = decodeURIComponent(u.pathname.slice(9));
       if (!user.owner) { // guests: only files that appear in a chat shared with them, or that they uploaded

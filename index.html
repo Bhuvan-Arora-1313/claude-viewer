@@ -1206,13 +1206,21 @@ function dropVid(v) { v.pause(); v.removeAttribute('src'); v.load(); v.remove();
 function nextVid(cur) { const p = pool(bgMode), l = p.filter(id => id !== cur); return l.length ? l[Math.floor(Math.random() * l.length)] : p[0] || cur; }
 // Paused (the ⏸ button), hidden tab or reduced motion: the scene holds still, and the Mac does next to no video work
 const vidStill = () => calm.matches || document.hidden || !!ap.paused;
-function playVid(v) { if (vidStill()) v.pause(); else v.play().catch(() => {}); }
+// Other devices (the tablet, a phone) get the 1440p copy: the 4K one needs ~23 Mbps and campus Wi-Fi gave ~12, so it played in fits and starts.
+// They also wait until enough has downloaded to play through before a scene starts; until then its still picture (or the last scene) stays up.
+const VID_LITE = !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+function playVid(v) { if (vidStill()) v.pause(); else if (v.dataset.wait) v.pause(); else v.play().catch(() => {}); }
 function showVid(id, shuffle) {
   const host = vidHost(); if (!host || !id) return;
   const v = document.createElement('video'), ver = vidVer(id);
   v.muted = true; v.loop = !shuffle; v.playsInline = true; v.preload = 'auto'; v.dataset.id = id + '@' + ver; // the version makes a re-made video load fresh
   v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
-  v.poster = `${BASE}/videos/${id}.jpg?v=${ver}`; v.src = `${BASE}/videos/${id}.mp4?v=${ver}`;
+  const lite = VID_LITE && (VIDEOS.find(x => x.id === id) || {}).lite;
+  v.poster = `${BASE}/videos/${id}.jpg?v=${ver}`; v.src = `${BASE}/videos/${id}.mp4?v=${ver}${lite ? '&q=lite' : ''}`;
+  if (VID_LITE) { // hold it until it can play through; give up waiting after 25 s
+    v.dataset.wait = '1'; const go = () => { if (!v.dataset.wait) return; delete v.dataset.wait; clearTimeout(gt); if (v.isConnected) playVid(v); };
+    v.addEventListener('canplaythrough', go, { once: true }); const gt = setTimeout(go, 25000);
+  }
   const old = bgVids(); v.style.opacity = old.length ? '0' : VID_ON;
   let shown = false; const reveal = () => { if (shown) return; shown = true; v.style.opacity = VID_ON; setTimeout(() => old.forEach(o => o.isConnected && dropVid(o)), 1700); };
   v.addEventListener('playing', reveal, { once: true }); v.addEventListener('loadeddata', () => { if (vidStill()) reveal(); }, { once: true }); // paused: fade in its first frame
