@@ -8,6 +8,14 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.4.0 — Sunny at work (2026-12-10)
+
+- **Flat colours.** Sunny is drawn in flat tones, with no gradients, glow or blush.
+- **Props for what Claude is doing:**
+  - **A PC bigger than Sunny** when Claude is editing files or running commands. Sunny peeks over the monitor with its glasses on, the screen lights its face, and code symbols float up. Poke it then and it snaps at you; poke again and it turns red.
+  - **Books** when Claude is searching the web or reading pages, like a literature survey: an open book, with a stack beside the pot.
+  - **A chalkboard** for about 20 seconds after Claude finishes a long, structured explanation, with a pointer in its leaf.
+
 ## 1.3.0 — Sunny grows up (2026-12-10)
 
 - **A new look.** Brighter yellow pointed petals and big cartoon eyes with pupils that follow your pointer and catch the light. Lids slant to glare or plead, and open mouths have a tongue and teeth.

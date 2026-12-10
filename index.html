@@ -469,14 +469,14 @@ body.athome #composer, body.athome #jump { display: none !important; }
 #face[hidden], body.scenic #face { display: block; opacity: 0; pointer-events: none; }
 #face[hidden] { display: none; }
 #face.drag { cursor: grabbing; }
-#face svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 9px rgba(255, 205, 50, .32)) drop-shadow(0 6px 10px rgba(0,0,0,.28)); }
+#face svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 3px 4px rgba(0,0,0,.22)); } /* flat colours: one soft shadow so it reads on any background */
 #face .fp { transition: d .35s cubic-bezier(.4, 0, .2, 1), opacity .35s ease, fill .35s ease; }
 /* big cartoon eyes: a white eye with a lid shape, a pupil that looks around inside it, and light in it. A closed or happy eye turns into a dark line */
 #face .eye { fill: #fffdf6; stroke: #2a170c; stroke-width: 1.4; stroke-linejoin: round; }
 #face .eye.ink { fill: #2a170c; stroke-width: 1.8; }
 #face .pw { transition: opacity .15s ease; }
 #face .pupil { transition: transform .12s ease-out; }
-#face .iris { fill: url(#sf-iris); transform: scale(var(--ps, 1)); transform-box: fill-box; transform-origin: center; transition: transform .35s cubic-bezier(.34, 1.5, .5, 1); }
+#face .iris { fill: #1b120b; transform: scale(var(--ps, 1)); transform-box: fill-box; transform-origin: center; transition: transform .35s cubic-bezier(.34, 1.5, .5, 1); }
 #face .shine { fill: #fff; }
 #face .teeth { fill: #fff; opacity: 0; transition: opacity .2s ease; } #face .teeth.on { opacity: 1; }
 #face .tongue { fill: #ff7b8c; }
@@ -491,7 +491,6 @@ body.athome #composer, body.athome #jump { display: none !important; }
 #face .mouth.open { fill: #4a1612; stroke: #3a100c; stroke-width: 1.8; }
 #face .eyes { transition: transform .15s ease-out; }
 #face .turn { transform-origin: 60px 76px; } /* turned towards your pointer, frame by frame */
-#face .cheek { fill: #ff8f86; opacity: .32; transition: opacity .5s ease; }
 #face .head { transform-origin: 60px 76px; transition: transform .7s cubic-bezier(.34, 1.3, .5, 1); }
 #face .bob { transform-origin: 60px 76px; }
 #face .petals { transform-origin: 60px 56px; transition: transform .7s cubic-bezier(.34, 1.4, .5, 1), filter .8s ease; }
@@ -507,7 +506,6 @@ body.athome #composer, body.athome #jump { display: none !important; }
 #face .vein path { fill: none; stroke: #ff7a59; stroke-width: 1.8; stroke-linecap: round; }
 #face .note path { fill: none; stroke: var(--text); stroke-width: 1.4; } #face .note circle { fill: var(--text); }
 #face[data-x~="steam"] .steam, #face[data-x~="stars"] .stars, #face[data-x~="tear"] .tear, #face[data-x~="sweat"] .sweat, #face[data-x~="spark"] .spark, #face[data-x~="vein"] .vein, #face[data-x~="qm"] .qm, #face[data-x~="ex"] .ex, #face[data-x~="heart"] .heart, #face[data-x~="note"] .note { opacity: 1; }
-#face[data-x~="blush"] .cheek { opacity: .75; }
 #face[data-f="sleepy"] .zz { opacity: 1; animation: f-z 3s ease-in-out infinite; } #face[data-f="sleepy"] .zz + .zz { animation-delay: 1.5s; }
 #face[data-f="think"] .dots circle, #face[data-f="focused"] .dots circle { animation: f-dot 1.2s ease-in-out infinite; }
 #face .dots circle:nth-child(2) { animation-delay: .2s; } #face .dots circle:nth-child(3) { animation-delay: .4s; }
@@ -538,9 +536,9 @@ body.athome #composer, body.athome #jump { display: none !important; }
 #face .disk { transition: filter .8s ease; } #face .flush { fill: #ff2d1a; opacity: 0; transition: opacity .8s ease; pointer-events: none; }
 #face svg { transition: filter .8s ease, transform .55s ease-in; transform-origin: 50% 95%; }
 /* poked too often: red petals, a red face, a hot glow, a shake */
-#face[data-f="mad"] .pf { fill: url(#sf-red); } #face[data-f="mad"] .pb { fill: url(#sf-red2); } /* gradients, not a filter: Safari ignores CSS filters inside SVG */
+#face[data-f="mad"] .pf { fill: #f2452e; } #face[data-f="mad"] .pb { fill: #c92a17; } /* fills, not a filter: Safari ignores CSS filters inside SVG */
 #face[data-f="mad"] .flush { opacity: .42; }
-#face[data-f="mad"] .cheek { opacity: .9; } #face[data-f="annoyed"] .cheek { opacity: .6; } #face[data-f="annoyed"] .flush { opacity: .16; }
+#face[data-f="annoyed"] .flush { opacity: .16; }
 #face .steam circle { fill: rgba(255,255,255,.85); transform-box: fill-box; transform-origin: center; animation: f-steam 1.1s ease-out infinite; } #face .steam circle:nth-child(odd) { animation-delay: .55s; }
 @keyframes f-steam { 0% { opacity: .9; transform: translateY(2px) scale(.5); } 100% { opacity: 0; transform: translateY(-9px) scale(1.4); } }
 /* a double tap: a twirl. Shaken while dragged: dizzy, with stars going round */
@@ -549,7 +547,7 @@ body.athome #composer, body.athome #jump { display: none !important; }
 #face[data-f="hello"] .leafR { animation: f-wave .5s ease-in-out 3; }
 #face[data-f="dizzy"] .bob { animation: f-wobble 1.1s ease-in-out infinite; } @keyframes f-wobble { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
 #face .stars path { fill: #ffe35a; } #face .stars .orbit { transform-origin: 60px 12px; animation: f-spin 1.4s linear infinite; }
-#face[data-f="mad"] svg { filter: drop-shadow(0 0 12px rgba(255, 50, 30, .65)) drop-shadow(0 6px 10px rgba(0,0,0,.28)); }
+
 #face[data-f="mad"] .bob { animation: f-shake .32s ease-in-out 6; } #face[data-f="annoyed"] .bob { animation: f-shake .4s ease-in-out 2; }
 #face[data-f="mad"] .vein { animation: f-throb .6s ease-in-out infinite; }
 @keyframes f-throb { 50% { transform: scale(1.25); } } #face .vein { transform-origin: 100px 14px; }
@@ -564,6 +562,14 @@ body.athome #composer, body.athome #jump { display: none !important; }
 /* beside the Send button: follows it as the box grows; its words go above it, off the buttons */
 #face.docked { transition: opacity .6s ease, left .35s ease, top .35s ease; }
 #face.docked .say { right: 0; left: auto; top: -2px; transform: translateY(-100%); }
+/* props for what Claude is doing: a big PC while it codes, books while it reads around, a chalkboard after it explains */
+#face .prop { display: none; pointer-events: none; }
+#face[data-prop="pc"] .pc, #face[data-prop="books"] .books, #face[data-prop="board"] .board { display: inline; animation: f-pop .4s cubic-bezier(.34, 1.4, .5, 1); }
+@keyframes f-pop { from { opacity: 0; transform: translateY(8px); } }
+#face .chalk text { font: 600 7.6px ui-monospace, Menlo, monospace; fill: #f3f0e6; } #face .chalk .sm { font-size: 6.4px; opacity: .8; } #face .chalk path { fill: none; stroke: #f3f0e6; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#face .pc .code { font: 700 10px ui-monospace, Menlo, monospace; fill: #7fd3ff; animation: f-z 2.8s ease-in-out infinite; } #face .pc .code + .code { animation-delay: .9s; } #face .pc .code + .code + .code { animation-delay: 1.8s; }
+#face .screenlight { fill: #7fd3ff; opacity: 0; transition: opacity .6s ease; pointer-events: none; } #face[data-prop="pc"] .screenlight { opacity: .16; }
+#face.docked[data-prop="board"] .say { top: -34px; }
 @keyframes f-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
 @keyframes f-spin { to { transform: rotate(360deg); } }
 @keyframes f-look { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-9deg); } 70% { transform: rotate(9deg); } }
@@ -1007,35 +1013,29 @@ body.wall.lg #updcard { background: color-mix(in srgb, var(--card) 82%, transpar
 <div id="face" hidden aria-hidden="true"><!-- decorative and always moving: kept out of the accessibility tree so screen readers and dictation apps (which watch every change) are not flooded -->
   <span class="say"></span>
   <svg viewBox="0 0 120 160" aria-hidden="true"><defs>
-    <linearGradient id="sf-petal" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffb21a"/><stop offset=".45" stop-color="#ffd93a"/><stop offset="1" stop-color="#fff4a3"/></linearGradient>
-    <linearGradient id="sf-petal2" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f59a0b"/><stop offset="1" stop-color="#ffcf33"/></linearGradient>
-    <linearGradient id="sf-red" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#d0200f"/><stop offset=".5" stop-color="#ff4a2a"/><stop offset="1" stop-color="#ffa07c"/></linearGradient>
-    <linearGradient id="sf-red2" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#a5150a"/><stop offset="1" stop-color="#ff3d22"/></linearGradient>
-    <radialGradient id="sf-disk" cx="42%" cy="36%" r="72%"><stop offset="0" stop-color="#c99260"/><stop offset=".65" stop-color="#8f5c35"/><stop offset="1" stop-color="#6a3f22"/></radialGradient>
-    <radialGradient id="sf-iris" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#4a2e1c"/><stop offset=".7" stop-color="#1e120a"/><stop offset="1" stop-color="#0e0805"/></radialGradient>
-    <radialGradient id="sf-leaf" cx="30%" cy="30%" r="90%"><stop offset="0" stop-color="#b4ec8f"/><stop offset="1" stop-color="#4fa646"/></radialGradient>
-    <radialGradient id="sf-soil" cx="50%" cy="30%" r="70%"><stop offset="0" stop-color="#8a6446"/><stop offset="1" stop-color="#5b3f2a"/></radialGradient>
     <clipPath id="sf-cl" clipPathUnits="userSpaceOnUse"><path class="fp cl"/></clipPath><clipPath id="sf-cr" clipPathUnits="userSpaceOnUse"><path class="fp cr"/></clipPath>
     <clipPath id="sf-mc" clipPathUnits="userSpaceOnUse"><path class="fp mc"/></clipPath>
   </defs>
-  <ellipse cx="60" cy="153" rx="30" ry="5" fill="rgba(0,0,0,.25)"/>
-  <path class="stem" d="M60 74C58 98 62 122 60 150" stroke="#5cb052" stroke-width="5" fill="none" stroke-linecap="round"/>
-  <path class="leaf leafL" d="M60 118Q40 104 29 117Q45 131 60 118Z" fill="url(#sf-leaf)"/>
-  <path class="leaf leafR" d="M60 108Q80 92 93 103Q78 119 60 108Z" fill="url(#sf-leaf)"/>
-  <ellipse cx="60" cy="151" rx="24" ry="6" fill="url(#sf-soil)"/>
+  <ellipse cx="60" cy="153" rx="30" ry="5" fill="rgba(0,0,0,.22)"/>
+  <path class="stem" d="M60 74C58 98 62 122 60 150" stroke="#4caf47" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path class="leaf leafL" d="M60 118Q40 104 29 117Q45 131 60 118Z" fill="#5cc153"/>
+  <path class="leaf leafR" d="M60 108Q80 92 93 103Q78 119 60 108Z" fill="#5cc153"/>
+  <ellipse cx="60" cy="151" rx="24" ry="6" fill="#6b4a33"/>
+  <g class="prop board"><rect x="-10" y="-38" width="140" height="114" rx="4" fill="#8a5a36"/><rect x="-5" y="-33" width="130" height="104" rx="2" fill="#2e5b49"/>
+    <g class="chalk"><text x="-1" y="-17">f(x) = Σ wᵢxᵢ</text><text x="78" y="-17">O(n log n)</text><path d="M57 -20h13m-3-3 3 3-3 3"/><text x="-1" y="-3" class="sm">∴ ship it</text>
+      <path d="M-1 62V36M-1 62h20M3 62V52M8 62V44M13 62V48M18 62V40"/><path d="M101 60C107 58 109 40 114 36S120 30 123 28M101 62h23M101 62V30"/></g>
+    <rect x="-10" y="72" width="140" height="4" fill="#6b4a33"/><path class="stick" d="M88 104L124 22" stroke="#c98b59" stroke-width="2.4" stroke-linecap="round"/></g>
   <g class="head"><g class="turn"><g class="bob">
-    <g class="petals"><g class="spin"><g class="pb" fill="url(#sf-petal2)"><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(15 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(45 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(75 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(105 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(135 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(165 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(195 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(225 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(255 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(285 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(315 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(345 60 56)"/></g><g class="pf" fill="url(#sf-petal)"><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(0 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(30 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(60 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(90 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(120 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(150 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(180 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(210 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(240 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(270 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(300 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(330 60 56)"/></g></g></g>
+    <g class="petals"><g class="spin"><g class="pb" fill="#ffa61a"><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(15 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(45 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(75 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(105 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(135 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(165 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(195 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(225 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(255 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(285 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(315 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(345 60 56)"/></g><g class="pf" fill="#ffd01f"><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(0 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(30 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(60 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(90 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(120 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(150 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(180 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(210 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(240 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(270 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(300 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(330 60 56)"/></g></g></g>
     <g class="acc phones"><path class="band" d="M23 60C23 6 97 6 97 60"/><rect x="15.5" y="50" width="11" height="18" rx="5"/><rect x="93.5" y="50" width="11" height="18" rx="5"/></g>
-    <circle class="disk" cx="60" cy="56" r="21" fill="url(#sf-disk)"/><circle class="flush" cx="60" cy="56" r="21"/>
-    <g fill="#5e3a20" opacity=".3"><circle cx="75.5" cy="56.0" r="1"/><circle cx="73.4" cy="63.8" r="1"/><circle cx="67.7" cy="69.4" r="1"/><circle cx="60.0" cy="71.5" r="1"/><circle cx="52.2" cy="69.4" r="1"/><circle cx="46.6" cy="63.7" r="1"/><circle cx="44.5" cy="56.0" r="1"/><circle cx="46.6" cy="48.2" r="1"/><circle cx="52.3" cy="42.6" r="1"/><circle cx="60.0" cy="40.5" r="1"/><circle cx="67.8" cy="42.6" r="1"/><circle cx="73.4" cy="48.3" r="1"/></g>
-    <ellipse cx="51" cy="44" rx="7" ry="3.4" fill="#fff" opacity=".16" transform="rotate(-25 51 44)"/>
+    <circle class="disk" cx="60" cy="56" r="21" fill="#7b4a2a"/><circle class="flush" cx="60" cy="56" r="21"/><circle class="screenlight" cx="60" cy="56" r="21"/>
+    <g fill="#5a341c" opacity=".55"><circle cx="75.5" cy="56.0" r="1"/><circle cx="73.4" cy="63.8" r="1"/><circle cx="67.7" cy="69.4" r="1"/><circle cx="60.0" cy="71.5" r="1"/><circle cx="52.2" cy="69.4" r="1"/><circle cx="46.6" cy="63.7" r="1"/><circle cx="44.5" cy="56.0" r="1"/><circle cx="46.6" cy="48.2" r="1"/><circle cx="52.3" cy="42.6" r="1"/><circle cx="60.0" cy="40.5" r="1"/><circle cx="67.8" cy="42.6" r="1"/><circle cx="73.4" cy="48.3" r="1"/></g>
     <g class="gaze"><g transform="translate(36.96 33.6) scale(.72)">
       <g class="brows" transform="matrix(1.22 0 0 1 -7 -5)"><path class="fp brow bl"/><path class="fp brow br"/></g>
       <g class="eyes">
         <path class="fp eye el"/><g class="pw pwl" clip-path="url(#sf-cl)"><g class="pupil pl"><circle class="iris" cx="21" cy="27" r="4.5"/><circle class="shine" cx="23" cy="24.6" r="1.8"/><circle class="shine" cx="19.2" cy="29.2" r=".9"/></g></g>
         <path class="fp eye er"/><g class="pw pwr" clip-path="url(#sf-cr)"><g class="pupil pr"><circle class="iris" cx="43" cy="27" r="4.5"/><circle class="shine" cx="45" cy="24.6" r="1.8"/><circle class="shine" cx="41.2" cy="29.2" r=".9"/></g></g>
       </g>
-      <ellipse class="cheek" cx="11.5" cy="38.5" rx="4.6" ry="2.6"/><ellipse class="cheek" cx="52.5" cy="38.5" rx="4.6" ry="2.6"/>
       <path class="fp mouth mo"/>
       <g clip-path="url(#sf-mc)"><rect class="teeth" x="21" y="38" width="22" height="4.4" rx="1"/><ellipse class="tongue" cx="32" cy="48" rx="5.6" ry="3.8"/></g>
       <g class="acc glasses"><circle cx="21" cy="27" r="9.6"/><circle cx="43" cy="27" r="9.6"/><path d="M30.6 26Q32 24.6 33.4 26M11.4 25.4L5 23.2M52.6 25.4L59 23.2"/></g>
@@ -1044,6 +1044,15 @@ body.wall.lg #updcard { background: color-mix(in srgb, var(--card) 82%, transpar
     </g></g>
     <path class="fx sweat" d="M84 30c-2 3.2-3 5.2-3 6.6a3 3 0 0 0 6 0c0-1.4-1-3.4-3-6.6z"/>
   </g></g></g>
+  <g class="prop pc"><rect x="-14" y="146" width="148" height="7" rx="2" fill="#8a5a36"/><rect x="53" y="130" width="14" height="17" fill="#3a3f4b"/><rect x="40" y="143" width="40" height="4" rx="2" fill="#3a3f4b"/>
+    <rect x="-12" y="82" width="144" height="52" rx="5" fill="#2f3441"/><rect x="-8" y="86" width="136" height="44" rx="3" fill="#3a4050"/><path d="M-9 82.5h138" stroke="#7fd3ff" stroke-width="1.6" stroke-linecap="round"/>
+    <g transform="translate(60 108)"><circle r="6.5" fill="#ffd01f"/><circle r="2.8" fill="#7b4a2a"/></g>
+    <text class="code" x="-10" y="74">{ }</text><text class="code" x="116" y="70">&lt;/&gt;</text><text class="code" x="104" y="50">;</text></g>
+  <g class="prop books"><path d="M27 90Q44 85 60 92Q76 85 93 90V117Q76 112 60 119Q44 112 27 117Z" fill="#3b6fd8"/>
+    <path d="M30 89Q45 85 60 91V115Q45 109 30 113Z" fill="#fff6e0"/><path d="M90 89Q75 85 60 91V115Q75 109 90 113Z" fill="#fdf0d2"/>
+    <path d="M35 95q11-3 20 0M35 100q11-3 20 0M35 105q11-3 20 0M65 95q10-3 20 0M65 100q10-3 20 0M65 105q10-3 20 0" stroke="#c9b48e" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+    <rect x="86" y="140" width="34" height="8" rx="1.5" fill="#e4572e"/><rect x="89" y="132" width="30" height="8" rx="1.5" fill="#46a86b"/><rect x="87" y="124" width="31" height="8" rx="1.5" fill="#3b82c4"/>
+    <path d="M91 128h22M93 136h20M90 144h24" stroke="rgba(255,255,255,.5)" stroke-width="1"/></g>
   <g class="dots"><circle cx="92" cy="22" r="2"/><circle cx="99" cy="14" r="2.6"/><circle cx="107" cy="5" r="3.2"/></g>
   <text class="fx zz" x="94" y="22">z</text><text class="fx zz" x="102" y="13">z</text>
   <g class="fx spark"><path d="M14 16l1.68 4.32 4.32 1.68-4.32 1.68-1.68 4.32-1.68-4.32-4.32-1.68 4.32-1.68z"/><path d="M106 9l1.40 3.60 3.60 1.40-3.60 1.40-1.40 3.60-1.40-3.60-3.60-1.40 3.60-1.40z"/><path d="M100 88.4l1.01 2.59 2.59 1.01-2.59 1.01-1.01 2.59-1.01-2.59-2.59-1.01 2.59-1.01z"/></g>
@@ -2026,7 +2035,7 @@ function render(it) {
         const d = addBlock(agentCardHTML(it), 'agent'); rows[it.id] = { el: d.querySelector('.agentc'), group: null }; updateAgents(); break;
       }
       if (!lastGroup) lastGroup = newGroup();
-      const s = document.createElement('details'); s.className = 'step';
+      const s = document.createElement('details'); s.className = 'step'; s.dataset.tool = it.name;
       s.innerHTML = `<summary><span class="name">${esc(prettyName(it.name))}</span><span class="what">${esc(summary(it.name, it.input))}</span><span class="st wait">…</span></summary><div class="detail">${inputHTML(it.name, it.input)}<div class="out"></div></div>`;
       lastGroup.appendChild(s); lastGroup.count++; updateGroup(lastGroup);
       rows[it.id] = { el: s, group: lastGroup };
@@ -3351,14 +3360,14 @@ const FACES = {
   ask:        F('wide', 'ooh', 'up', '', ['Waiting for you', 'Your move', 'Awaiting input_']),
   curious:    F('open', 'hmm', 'one', 'qm', ['I asked you something', 'Need your call on this']),
   confused:   F(['open', 'narrow'], 'wavy', 'tilt', 'qm', ["Hmm, I'm not sure", 'That… does not compute', 'undefined is not a function?']),
-  happy:      F('arc', 'grin', null, 'blush', ['Done!', 'Shipped ✨', 'Green build!']),
+  happy:      F('arc', 'grin', null, '', ['Done!', 'Shipped ✨', 'Green build!']),
   excited:    F('big', 'laugh', 'high', 'spark', ['Yes! It works!', 'IT COMPILES! 🎉', 'All tests pass!']),
   proud:      F('open', 'smirk', 'flat', 'spark', ['Nailed it 😎', 'Ship it.', 'Zero bugs. (Today.)'], null, 'shades'),
   relieved:   F('shut', 'smile', 'worry', 'sweat', ['Phew, finally', 'Crisis averted', 'Exit code 0. Phew']),
   surprised:  F('shock', 'wow', 'high', 'ex', ['Oh! Found something', 'Plot twist in the logs!']),
-  laugh:      F('arc', 'laugh', null, 'blush', ['Haha!', 'LOL 😂', 'Hahaha, good one']),
-  love:       F('arc', 'smile', null, 'heart blush', ['Aww, thank you', "You're welcome! 💛", 'Happy to help']),
-  shy:        F('down', 'small', 'worry', 'blush', ['Oh, stop it…', 'Blushing in hex: #FF8FA3']),
+  laugh:      F('arc', 'laugh', null, '', ['Haha!', 'LOL 😂', 'Hahaha, good one']),
+  love:       F('arc', 'smile', null, 'heart', ['Aww, thank you', "You're welcome! 💛", 'Happy to help']),
+  shy:        F('down', 'small', 'worry', '', ['Oh, stop it…', "Stop, I'll overflow…"]),
   sorry:      F('sad', 'frown', 'worry', '', ['Sorry, that went wrong', 'My bad, fixing it', 'Oops. Rolling back…']),
   sad:        F('sad', 'frown', 'worry', 'tear', ["That's a bit harsh…", 'My petals hurt', 'I tried my best…']),
   nervous:    F('wide', 'wavy', 'worry', 'sweat', ["Uh oh, let's fix this", 'Is prod on fire? 🔥', 'Careful with that one']),
@@ -3373,7 +3382,7 @@ const FACES = {
   annoyed:    F('narrow', 'flat', 'angry', 'vein', ['Hey, quit it', 'Rude.', "I'm trying to debug here", 'Stop poking 😤']),
   mad:        F('glare', 'clench', 'angry', 'vein steam', ['STOP POKING ME!', 'kill -9 YOU 😡', 'rage.exe has started', 'RED ALERT 🚨']),
   sulk:       F('half', 'pout', 'worry', '', ['Hmph.', "I'm not talking to you", '…fine.'], [-2.6, .6]),
-  pet:        F('arc', 'smile', null, 'heart blush', ['Hehe, that tickles', 'Mmm… nice', 'Purring in binary 💛']),
+  pet:        F('arc', 'smile', null, 'heart', ['Hehe, that tickles', 'Mmm… nice', 'Purring in binary 💛']),
   doze:       F('sleepy', 'small', null, '', ['Zzz…', 'Dreaming in TypeScript', 'Zzz… 0110… Zzz']),
   startle:    F('shock', 'wow', 'high', 'ex', ["Huh?! I'm up! I'm up!", "Wasn't sleeping. Just… compiling"]),
   twirl:      F('arc', 'laugh', 'high', 'spark', ['Wheee!', 'Do a barrel roll!', '360° deploy!']),
@@ -3420,7 +3429,7 @@ function faceDraw(name, say) {
   faceEyes(f.eyes[0], f.eyes[1]); setD(p.mo, f.mouth); setD(p.mc, f.mouth);
   p.mo.classList.toggle('open', OPEN.has(f.mk)); p.teeth.classList.toggle('on', TEETH.has(f.mk));
   const br = f.brow || B.flat; setD(p.bl, br[0]); setD(p.br, br[1]); p.bl.style.opacity = p.br.style.opacity = f.brow ? '1' : '0';
-  faceEl.dataset.f = name; faceEl.dataset.x = f.x; faceEl.dataset.acc = f.acc;
+  faceEl.dataset.f = name; faceEl.dataset.x = f.x; faceNow = name; faceAcc();
   const lines = [].concat(say || f.say); fq('.say').textContent = lines[Math.floor(Math.random() * lines.length)];
   facePose(name); faceAim();
 }
@@ -3439,7 +3448,7 @@ function faceAim() {
   faceTgt[3] = FACE_AWAY.includes(faceNow) || (faceDrag && faceDrag.mode === 'drag') ? 0 : 1;
   if (faceTgt[3] !== faceCur[3] && !faceRaf) faceRaf = requestAnimationFrame(faceFollow);
   const g = faceCur[3] * (calm.matches ? .5 : 1), nx = faceCur[0] * g, ny = faceCur[1] * g, near = faceCur[2] * g;
-  const [x, y] = f.look || [nx * 3.2, ny * 2.6];
+  const pr = faceEl.dataset.prop, [x, y] = f.look || (pr === 'books' ? [nx * 1.2, 2.6] : pr === 'pc' ? [nx * 1.2, 1.4] : pr === 'board' ? [-1.6 + nx, -1.2] : [nx * 3.2, ny * 2.6]); // reading looks down; teaching glances at the board
   p.eyes.style.transform = `translate(${x * .3}px, ${y * .3}px)`;
   p.pl.style.transform = p.pr.style.transform = `translate(${x * .8}px, ${y * .8}px)`;
   fq('.gaze').style.transform = `translate(${nx * 4.2}px, ${ny * 3.2}px)`;
@@ -3516,10 +3525,36 @@ function faceWatch() { // notices you've sent something, and now and then lets a
   }
 }
 const FACE_QUIET = ['calm', 'listen', 'think', 'sleepy', 'look', 'wake'];
+// what Claude is up to in this turn, from its latest steps: coding (edits, commands) or reading around (web searches and pages)
+function faceActivity() {
+  if (!current) return '';
+  const kids = [...$('#chat').children], u = kids.lastIndexOf(lastOf('.msg.user'));
+  const names = kids.slice(u + 1).flatMap(el => [...el.querySelectorAll('.step')].map(x => x.dataset.tool || '')).slice(-6);
+  const read = names.filter(n => /web|search|fetch|browse|scholar|arxiv|paper/i.test(n)).length;
+  const code = names.filter(n => /^(Edit|MultiEdit|Write|NotebookEdit|Bash)$/.test(n)).length;
+  return !read && !code ? '' : read >= code ? 'books' : 'pc';
+}
+// a long, structured answer: Sunny explains it at a chalkboard for a while
+function faceExplains() {
+  const last = lastOf('.msg.asst'); if (!last) return false;
+  const t = last.textContent; return t.length > 900 && last.querySelectorAll('h1, h2, h3, li, pre, table').length >= 3;
+}
+function facePropFor(m) {
+  if (['twirl', 'dizzy', 'bye', 'hello', 'startle'].includes(m) || faceEl.classList.contains('drag')) return '';
+  if (mood === 'work') return faceActivity();
+  if (faceTone && Date.now() - faceToneAt < 20000 && faceExplains()) return 'board';
+  return '';
+}
+function faceAcc() { // glasses on for the PC and the books, unless the shades are on
+  const f = FACES[faceNow] || FACES.calm, pr = faceEl.dataset.prop || '';
+  faceEl.dataset.acc = (pr === 'pc' || pr === 'books') && f.acc !== 'shades' ? 'glasses' : f.acc;
+}
 function faceUpdate(force) {
   if (!faceOK || faceEl.hidden) return;
   faceWatch(); facePlace();
-  const m = faceMood(); if (m === faceNow && force !== true) return;
+  const m = faceMood(), prop = facePropFor(m);
+  if (prop !== (faceEl.dataset.prop || '')) { faceEl.dataset.prop = prop; faceAcc(); faceAim(); }
+  if (m === faceNow && force !== true) return;
   faceNow = m; faceDraw(m, faceReact && faceReact.name === m ? faceReact.say : null);
   if (!FACE_QUIET.includes(m)) faceTalk(m === 'nerd' ? 5000 : 2600);
 }
@@ -3585,6 +3620,9 @@ function faceStrokeAt(x, y) {
 function faceTap() {
   const now = Date.now(); faceTaps = faceTaps.filter(t => now - t < 3000); faceTaps.push(now); const n = faceTaps.length;
   if (faceNow === 'doze') { faceTaps = []; return faceFeel('startle', 2600); }
+  if (faceEl.dataset.prop === 'pc') return n >= 2 || faceNow === 'mad' // busy coding: it hates being disturbed
+    ? faceFeel('mad', 5000, ["I SAID I'M CODING! 😡", "Don't touch the keyboard!", 'You broke my flow state!', 'git blame YOU'], 'sulk')
+    : faceFeel('annoyed', 2600, ["Shh! I'm coding", "Not now, I'm mid-function!", 'You made me lose my train of thought…']);
   if (n >= 6 || faceNow === 'mad') return faceFeel('mad', 6500, null, 'sulk');
   if (n >= 4) return faceFeel('annoyed', 3000);
   if (n === 2 && now - faceTaps[0] < 450) return faceFeel('twirl', 1600);
