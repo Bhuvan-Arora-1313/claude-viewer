@@ -788,7 +788,7 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
   </div>
 </main>
 <div class="toast" id="toast"></div>
-<div id="face" hidden role="img" aria-label="Claude">
+<div id="face" hidden aria-hidden="true"><!-- decorative and always moving: kept out of the accessibility tree so screen readers and dictation apps (which watch every change) are not flooded -->
   <span class="say"></span>
   <svg viewBox="0 0 120 160" aria-hidden="true"><defs>
     <radialGradient id="sf-petal" cx="50%" cy="20%" r="90%"><stop offset="0" stop-color="#ffe892"/><stop offset=".6" stop-color="#ffcb45"/><stop offset="1" stop-color="#f0a524"/></radialGradient>
@@ -2122,7 +2122,7 @@ function renderLive() {
     if (isBusy(s) && !(st && st.dialog)) {
       const sp = st && st.spinner;
       const chips = ((st && st.bg) || []).map(b => `<span class="chip">${esc(b)}</span>`).join('');
-      html += `<div class="spinrow"><span class="g">${GLYPHS[gi]}</span><b>${esc(sp ? sp.verb : 'Working…')}</b><span class="det">${esc(sp && sp.detail ? sp.detail : '')}</span>${chips}</div>`;
+      html += `<div class="spinrow"><span class="g" aria-hidden="true">${GLYPHS[gi]}</span><b>${esc(sp ? sp.verb : 'Working…')}</b><span class="det">${esc(sp && sp.detail ? sp.detail : '')}</span>${chips}</div>`;
     }
   }
   const el = $('#live');
@@ -3085,7 +3085,7 @@ function faceDraw(name) {
   const f = FACES[name] || FACES.calm, p = faceParts();
   faceEyes(f.eyes[0], f.eyes[1]); p.mo.style.d = `path("${f.mouth}")`;
   const br = f.brow || B.flat; p.bl.style.d = `path("${br[0]}")`; p.br.style.d = `path("${br[1]}")`; p.bl.style.opacity = p.br.style.opacity = f.brow ? '1' : '0';
-  faceEl.dataset.f = name; faceEl.dataset.x = f.x; faceEl.setAttribute('aria-label', 'Sunny: ' + f.say); faceEl.querySelector('.say').textContent = f.say;
+  faceEl.dataset.f = name; faceEl.dataset.x = f.x; faceEl.querySelector('.say').textContent = f.say;
   facePose(name); faceAim();
 }
 // where the eyes point: the feeling's own direction, or towards your pointer when nothing else is going on
