@@ -1,6 +1,6 @@
 {
   "name": "claude-viewer",
-  "version": "1.10.2",
+  "version": "1.11.0",
   "description": "A web UI for the Claude Code sessions you already run in tmux. Chat from the browser, answer prompts with buttons, share a chat over Tailscale, see your usage.",
   "main": "server.js",
   "scripts": {
