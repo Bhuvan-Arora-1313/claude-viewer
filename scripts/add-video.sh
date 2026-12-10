@@ -27,14 +27,9 @@ ffmpeg -hide_banner -loglevel error -stats -y -hwaccel videotoolbox -i "$SRC" -a
   -tag:v hvc1 -movflags +faststart "$OUT/.$ID.mp4"
 mv "$OUT/.$ID.mp4" "$OUT/$ID.mp4"
 ffmpeg -hide_banner -loglevel error -y -ss 8 -i "$OUT/$ID.mp4" -frames:v 1 -vf "scale=640:-2" -q:v 4 "$OUT/$ID.jpg"
-# a 1440p copy for other devices (tablet, phone): about a tenth of the size, so it streams over ordinary Wi-Fi.
-# All on the GPU with ffmpeg 7+ (scale_vt); older ffmpeg scales on the CPU, which is slower but gives the same file.
-mkdir -p "$OUT/lite"
-LITE="-c:v hevc_videotoolbox -b:v 7M -maxrate 9M -bufsize 14M -tag:v hvc1 -movflags +faststart"
-ffmpeg -hide_banner -loglevel error -y -hwaccel videotoolbox -hwaccel_output_format videotoolbox_vld -i "$OUT/$ID.mp4" -an \
-  -vf "scale_vt=w=2560:h=-2" $LITE "$OUT/lite/.$ID.mp4" 2>/dev/null ||
-  ffmpeg -hide_banner -loglevel error -y -hwaccel videotoolbox -i "$OUT/$ID.mp4" -an -vf "scale=2560:-2" $LITE "$OUT/lite/.$ID.mp4"
-mv "$OUT/lite/.$ID.mp4" "$OUT/lite/$ID.mp4"
+# a high-quality picture of the scene, 2560 wide: what your other devices (tablet, phone) show instead of the video
+mkdir -p "$OUT/still"
+ffmpeg -hide_banner -loglevel error -y -ss 8 -i "$OUT/$ID.mp4" -frames:v 1 -vf "scale=2560:-2:flags=lanczos" -q:v 2 "$OUT/still/$ID.jpg"
 node -e 'const t = process.argv[3].split(",").map(s => s.trim()).filter(Boolean); require("fs").writeFileSync(process.argv[1], JSON.stringify({ name: process.argv[2], ...(t.length ? { tags: t } : {}) }) + "\n")' "$OUT/$ID.json" "$NAME" "$TAGS"
 [ -n "$TMP" ] && rm -f "$TMP"
 echo "Added \"$NAME\" ($(du -h "$OUT/$ID.mp4" | cut -f1)). Pick it in Appearance > Background."

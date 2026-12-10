@@ -1165,7 +1165,7 @@ function applyAppearance() {
   favBtn();
   faceShow();
   const sb = document.getElementById('scenebtn'); if (sb) sb.hidden = !document.body.classList.contains('wall');
-  const pb = document.getElementById('pausebg'); if (pb) { pb.hidden = !vid; const pz = ap.paused || netStill; pb.innerHTML = ic(pz ? 'play' : 'pause'); pb.title = pz ? 'Play the scene' : 'Pause the scene (saves battery)'; pb.setAttribute('aria-label', pb.title); }
+  const pb = document.getElementById('pausebg'); if (pb) { pb.hidden = !vid; const pz = ap.paused; pb.innerHTML = ic(pz ? 'play' : 'pause'); pb.title = pz ? 'Play the scene' : 'Pause the scene (saves battery)'; pb.setAttribute('aria-label', pb.title); }
   if (dim) dim.style.background = `color-mix(in srgb, var(--bg) ${ap.dim}%, transparent)`;
   st.setProperty('--glass', ap.glass + '%');
   // cards stay a little more solid than the panels, until the last 20%, where they clear too (100 = fully see-through)
@@ -1197,38 +1197,42 @@ const VID_ON = '.996';
 // playing video there and full-screen it alone, which left nothing but the background on screen
 function vidHost() {
   const bg = document.getElementById('bg'); if (!bg) return null;
-  if (!bg.shadowRoot) bg.attachShadow({ mode: 'open' }).innerHTML = '<style>video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 1.5s ease; }</style><slot></slot>';
+  if (!bg.shadowRoot) bg.attachShadow({ mode: 'open' }).innerHTML = '<style>video, img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 1.5s ease; }</style><slot></slot>';
   return bg.shadowRoot;
 }
-const bgVids = () => { const h = vidHost(); return h ? [...h.querySelectorAll('video')] : []; };
+const bgVids = () => { const h = vidHost(); return h ? [...h.querySelectorAll('video, img')] : []; };
 const topVid = () => bgVids().pop();
-function dropVid(v) { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); }
+function dropVid(v) { if (v.tagName === 'VIDEO') { v.pause(); v.removeAttribute('src'); v.load(); } v.remove(); }
 function nextVid(cur) { const p = pool(bgMode), l = p.filter(id => id !== cur); return l.length ? l[Math.floor(Math.random() * l.length)] : p[0] || cur; }
 // Paused (the ⏸ button), hidden tab or reduced motion: the scene holds still, and the Mac does next to no video work
-let netStill = false; // this device only (never synced): the connection couldn't keep up, so the scene paused itself
-const vidStill = () => calm.matches || document.hidden || !!ap.paused || netStill;
-// Other devices (the tablet, a phone) get the 1440p copy: the 4K one needs ~23 Mbps and campus Wi-Fi gave ~12, so it played in fits and starts.
-// They also wait until enough has downloaded to play through before a scene starts; until then its still picture (or the last scene) stays up.
-const VID_LITE = !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-function playVid(v) { if (vidStill()) v.pause(); else if (v.dataset.wait) v.pause(); else v.play().catch(() => {}); }
+const vidStill = () => calm.matches || document.hidden || !!ap.paused;
+// Other devices (the tablet, a phone) never get video: over campus Wi-Fi even a small copy played in fits and starts. Each scene
+// shows one high-quality picture there instead (data/videos/still/, 2560 wide), and a shuffle moves to another picture every few minutes.
+const BG_STILLS = !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const STILL_MS = 3 * 60000;
+let stillTimer = 0;
+function playVid(v) {
+  if (v.tagName === 'IMG') { // a picture: (re)start the countdown to the next one, unless paused
+    clearTimeout(stillTimer);
+    if (isShuf(bgMode) && !vidStill() && topVid() === v) stillTimer = setTimeout(() => { if (topVid() === v && isShuf(bgMode)) showVid(nextVid(v.dataset.id.split('@')[0]), true); }, STILL_MS);
+    return;
+  }
+  if (vidStill()) v.pause(); else v.play().catch(() => {});
+}
+function showStill(id, host) {
+  const img = new Image(), ver = vidVer(id), hd = (VIDEOS.find(x => x.id === id) || {}).hd, old = bgVids();
+  img.alt = ''; img.decoding = 'async'; img.setAttribute('aria-hidden', 'true'); img.dataset.id = id + '@' + ver; img.style.opacity = '0';
+  img.onload = () => { img.style.opacity = '1'; setTimeout(() => old.forEach(o => o.isConnected && dropVid(o)), 1700); }; // fades in once it's fully loaded
+  img.src = `${BASE}/videos/${id}.jpg?v=${ver}${hd ? '&q=hd' : ''}`;
+  host.appendChild(img); playVid(img);
+}
 function showVid(id, shuffle) {
   const host = vidHost(); if (!host || !id) return;
+  if (BG_STILLS) { showStill(id, host); const nb = document.getElementById('nextbg'); if (nb) nb.title = `Skip to another scene (now: ${(VIDEOS.find(x => x.id === id) || {}).name || id})`; favBtn(); return; }
   const v = document.createElement('video'), ver = vidVer(id);
   v.muted = true; v.loop = !shuffle; v.playsInline = true; v.preload = 'auto'; v.dataset.id = id + '@' + ver; // the version makes a re-made video load fresh
   v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
-  const lite = VID_LITE && (VIDEOS.find(x => x.id === id) || {}).lite;
-  v.poster = `${BASE}/videos/${id}.jpg?v=${ver}`; v.src = `${BASE}/videos/${id}.mp4?v=${ver}${lite ? '&q=lite' : ''}`;
-  if (VID_LITE) { // hold it until it can play through; give up waiting after 25 s
-    v.dataset.wait = '1'; const go = () => { if (!v.dataset.wait) return; delete v.dataset.wait; clearTimeout(gt); if (v.isConnected) playVid(v); };
-    v.addEventListener('canplaythrough', go, { once: true }); const gt = setTimeout(go, 25000);
-    // still stalling over and over (3 times in a minute once it's playing)? hold this frame rather than stop-start
-    let played = false, stalls = []; v.addEventListener('playing', () => { played = true; });
-    v.addEventListener('waiting', () => {
-      if (!played || netStill || topVid() !== v) return; const now = Date.now(); stalls = stalls.filter(t => now - t < 60000); stalls.push(now);
-      if (stalls.length < 3) return; netStill = true; v.pause(); applyAppearance();
-      toast('Paused the scene: the connection is too slow to stream it smoothly. The play button tries again');
-    });
-  }
+  v.poster = `${BASE}/videos/${id}.jpg?v=${ver}`; v.src = `${BASE}/videos/${id}.mp4?v=${ver}`;
   const old = bgVids(); v.style.opacity = old.length ? '0' : VID_ON;
   let shown = false; const reveal = () => { if (shown) return; shown = true; v.style.opacity = VID_ON; setTimeout(() => old.forEach(o => o.isConnected && dropVid(o)), 1700); };
   v.addEventListener('playing', reveal, { once: true }); v.addEventListener('loadeddata', () => { if (vidStill()) reveal(); }, { once: true }); // paused: fade in its first frame
@@ -3233,7 +3237,6 @@ setInterval(faceUpdate, 1000); // typing stops, a question lingers, sleepiness c
 faceOK = true; faceShow();
 $('#nextbg').onclick = nextBg;
 $('#pausebg').onclick = () => {
-  if (netStill && !ap.paused) { netStill = false; applyAppearance(); toast('Scene playing'); return; } // paused itself for a slow connection: try again
   ap.paused = !ap.paused; saveAp(); toast(ap.paused ? 'Scene paused' : 'Scene playing');
 };
 $('#scenebtn').onclick = e => sceneNow(e);
