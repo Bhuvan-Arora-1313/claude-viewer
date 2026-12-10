@@ -8,6 +8,12 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.10.0 — Sunny fixes its PC, and a real mushroom cloud (2026-12-10)
+
+- **Sunny repairs a damaged PC.** Once it calms down after you hit the PC (and if the PC hasn't blown up), Sunny turns back to it and fixes it a level at a time, muttering as it goes. It bangs away with a wrench, sparks fly, the smoke stops and the cracks get duct-taped, then it turns the PC off and on again until the screen comes back ("IT'S ALIVE!"). The duct tape stays on as a scar until the PC blows up or you water Sunny. Hit the PC mid-repair and Sunny loses it all over again ("I WAS FIXING IT…").
+- **A realistic mushroom cloud.** Explosions now grow a proper mushroom cloud. A white-hot fireball rises and pulls up a stem that glows at its base. The cap rolls out in billowing, lit smoke, glowing orange underneath and cooling to grey-brown. A condensation ring flashes round the stem, dust rolls out along the ground, and the cloud drifts up and away. The cartoon "KA-BOOM!" and flying debris stay on top.
+- **Swearing is properly censored.** Sunny's outbursts are now plain symbols (like `@#%&!`) with no first letters or giveaway lengths.
+
 ## 1.9.0 — Sunny's PC (2026-12-10)
 
 - **A real PC.** While Claude writes code, Sunny sits at a big monitor with a code editor on it: colourful lines scroll as it types and a cursor blinks.
