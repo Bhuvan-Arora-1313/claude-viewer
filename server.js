@@ -983,14 +983,16 @@ const VIDEOS = path.join(C.DATA, 'videos');
 function listVideos() { // tags (for the shuffle bundles) come from <id>.json, or from data/videos/tags.json: { "<id>": ["sky", ...] }
   let fs_ = []; try { fs_ = fs.readdirSync(VIDEOS).filter(f => /^[a-z0-9-]+\.mp4$/.test(f)); } catch { }
   const tagMap = readJSON(path.join(VIDEOS, 'tags.json')) || {};
-  return fs_.map(f => { const id = f.slice(0, -4), j = readJSON(path.join(VIDEOS, id + '.json')) || {}; let v = 0; try { v = Math.round(fs.statSync(path.join(VIDEOS, f)).mtimeMs); } catch { } const tags = (Array.isArray(j.tags) ? j.tags : Array.isArray(tagMap[id]) ? tagMap[id] : []).map(String); let hd = false; try { hd = fs.statSync(path.join(VIDEOS, 'still', id + '.jpg')).isFile(); } catch { } return { id, name: String(j.name || id), v, tags, hd }; })
+  return fs_.map(f => { const id = f.slice(0, -4), j = readJSON(path.join(VIDEOS, id + '.json')) || {}; let v = 0; try { v = Math.round(fs.statSync(path.join(VIDEOS, f)).mtimeMs); } catch { } const tags = (Array.isArray(j.tags) ? j.tags : Array.isArray(tagMap[id]) ? tagMap[id] : []).map(String); let hd = false; try { hd = fs.statSync(path.join(VIDEOS, 'still', id + '.jpg')).isFile(); } catch { } let m = 0; try { m = Math.round(fs.statSync(path.join(VIDEOS, 'mobile', f)).mtimeMs); } catch { } return { id, name: String(j.name || id), v, tags, hd, m }; })
     .sort((a, b) => a.name.localeCompare(b.name));
 }
-function serveVideo(req, res, name, hd) { // with byte ranges, which browsers need to play and loop a video
+function serveVideo(req, res, name, hd, mobile) { // with byte ranges, which browsers need to play and loop a video
   if (!/^[a-z0-9-]+\.(mp4|jpg)$/.test(name)) return send(res, 404, { error: 'not found' });
   // hd: the scene's high-quality picture in data/videos/still/ (what other devices show instead of the video), if there is one
   let file = path.join(VIDEOS, name), st;
   if (hd && name.endsWith('.jpg')) try { const l = path.join(VIDEOS, 'still', name); st = fs.statSync(l); file = l; } catch { st = undefined; }
+  // mobile: the phone's copy in data/videos/mobile/, a 40-second loop of about 10 MB that a phone downloads whole before playing
+  if (mobile && name.endsWith('.mp4')) try { const l = path.join(VIDEOS, 'mobile', name); st = fs.statSync(l); file = l; } catch { return send(res, 404, { error: 'not found' }); }
   if (!st) try { st = fs.statSync(file); } catch { return send(res, 404, { error: 'not found' }); }
   const head = { 'Content-Type': name.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg', 'Accept-Ranges': 'bytes', 'Cache-Control': 'max-age=604800', 'X-Content-Type-Options': 'nosniff' };
   const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
@@ -1255,7 +1257,7 @@ function sessionsFor(user) {
 const base = p => String(p || '').split('/').filter(Boolean).pop() || '';
 
 function sendIndex(res, via) {
-  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
   let html = fs.readFileSync(INDEX, 'utf8');
   if (via === 'public') html = html.replace(/(href|content)="\/(manifest\.webmanifest|app\/)/g, `$1="${pubBase().replace(/[^\w\/.-]/g, '')}/$2`); // app links under the public mount
   if (via === 'public') html = html.replace('<head>', `<head>\n<meta name="cv-base" content="${pubBase().replace(/[^\w\/.-]/g, '')}">`);
@@ -1615,7 +1617,7 @@ async function handle(req, res, via) {
       return send(res, 200, { screen, tmux: p.name, state });
     }
     if (u.pathname === '/api/videos') return send(res, 200, user.owner ? listVideos() : []); // your own Mac's files: owner only
-    if (u.pathname.startsWith('/videos/')) return user.owner ? serveVideo(req, res, u.pathname.slice(8), u.searchParams.get('q') === 'hd') : send(res, 403, { error: 'forbidden' });
+    if (u.pathname.startsWith('/videos/')) return user.owner ? serveVideo(req, res, u.pathname.slice(8), u.searchParams.get('q') === 'hd', u.searchParams.get('q') === 'm') : send(res, 403, { error: 'forbidden' });
     if (u.pathname.startsWith('/uploads/')) {
       const rel = decodeURIComponent(u.pathname.slice(9));
       if (!user.owner) { // guests: only files that appear in a chat shared with them, or that they uploaded

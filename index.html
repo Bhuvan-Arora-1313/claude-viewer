@@ -1522,27 +1522,43 @@ function vidHost() {
 }
 const bgVids = () => { const h = vidHost(); return h ? [...h.querySelectorAll('video, img')] : []; };
 const topVid = () => bgVids().pop();
-function dropVid(v) { if (v.tagName === 'VIDEO') { v.pause(); v.removeAttribute('src'); v.load(); } v.remove(); }
+function dropVid(v) { if (v.tagName === 'VIDEO') { v.pause(); v.removeAttribute('src'); v.load(); if (v.dataset.blob) URL.revokeObjectURL(v.dataset.blob); } v.remove(); }
 function nextVid(cur) { const p = pool(bgMode), l = p.filter(id => id !== cur); return l.length ? l[Math.floor(Math.random() * l.length)] : p[0] || cur; }
 // Paused (the ⏸ button), hidden tab or reduced motion: the scene holds still, and the Mac does next to no video work
 const vidStill = () => calm.matches || document.hidden || !!ap.paused;
-// Other devices (the tablet, a phone) never get video: over campus Wi-Fi even a small copy played in fits and starts. Each scene
-// shows one high-quality picture there instead (data/videos/still/, 2560 wide), and a shuffle moves to another picture every few minutes.
+// Other devices never stream the big videos: over campus Wi-Fi even a small streamed copy played in fits and starts. Each scene
+// first shows one high-quality picture there (data/videos/still/, 2560 wide), and a shuffle moves to another scene every few minutes.
+// A phone then downloads the scene's phone copy whole (data/videos/mobile/: a 40-second seamless loop, portrait, about 10 MB) and
+// fades from the picture into it. It plays from memory, so the Wi-Fi can't make it stutter. Not with Data Saver on.
 const BG_STILLS = !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const STILL_MS = 3 * 60000;
 let stillTimer = 0;
+const phoneLoops = () => matchMedia('(max-width: 760px)').matches && !(navigator.connection && navigator.connection.saveData);
+function phoneLoop(img) { // swap a scene's picture for its phone loop, once the loop has downloaded whole
+  const id = img.dataset.id.split('@')[0], m = (VIDEOS.find(x => x.id === id) || {}).m;
+  if (!m || img.dataset.loop || !phoneLoops()) return; img.dataset.loop = '1';
+  fetch(`${BASE}/videos/${id}.mp4?v=${m}&q=m`).then(r => r.ok ? r.blob() : null).then(b => {
+    if (!b || topVid() !== img || !img.isConnected) return;
+    const v = document.createElement('video'), url = URL.createObjectURL(b);
+    v.muted = true; v.loop = true; v.playsInline = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
+    v.dataset.id = img.dataset.id; v.dataset.m = '1'; v.dataset.blob = url; v.style.opacity = '0'; v.src = url;
+    let shown = false; const reveal = () => { if (shown) return; shown = true; v.style.opacity = VID_ON; setTimeout(() => img.isConnected && dropVid(img), 1700); };
+    v.addEventListener('playing', reveal, { once: true }); v.addEventListener('loadeddata', () => { if (vidStill()) reveal(); }, { once: true });
+    img.parentNode.appendChild(v); playVid(v);
+  }).catch(() => {});
+}
 function playVid(v) {
-  if (v.tagName === 'IMG') { // a picture: (re)start the countdown to the next one, unless paused
+  if (v.tagName === 'IMG' || v.dataset.m) { // a picture or a phone loop: (re)start the countdown to the next scene, unless paused
     clearTimeout(stillTimer);
     if (isShuf(bgMode) && !vidStill() && topVid() === v) stillTimer = setTimeout(() => { if (topVid() === v && isShuf(bgMode)) showVid(nextVid(v.dataset.id.split('@')[0]), true); }, STILL_MS);
-    return;
+    if (v.tagName === 'IMG') { if (!vidStill() && topVid() === v && v.complete && v.naturalWidth) phoneLoop(v); return; }
   }
   if (vidStill()) v.pause(); else v.play().catch(() => {});
 }
 function showStill(id, host) {
   const img = new Image(), ver = vidVer(id), hd = (VIDEOS.find(x => x.id === id) || {}).hd, old = bgVids();
   img.alt = ''; img.decoding = 'async'; img.setAttribute('aria-hidden', 'true'); img.dataset.id = id + '@' + ver; img.style.opacity = '0';
-  img.onload = () => { img.style.opacity = '1'; setTimeout(() => old.forEach(o => o.isConnected && dropVid(o)), 1700); }; // fades in once it's fully loaded
+  img.onload = () => { img.style.opacity = '1'; setTimeout(() => old.forEach(o => o.isConnected && dropVid(o)), 1700); if (!vidStill() && topVid() === img) phoneLoop(img); }; // fades in once it's fully loaded
   img.src = `${BASE}/videos/${id}.jpg?v=${ver}${hd ? '&q=hd' : ''}`;
   host.appendChild(img); playVid(img);
 }

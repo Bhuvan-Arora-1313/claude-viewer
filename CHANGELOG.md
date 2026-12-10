@@ -8,6 +8,12 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.8.0 — Moving scenes on the phone (2026-12-10)
+
+- **The video wallpapers now move on a phone too.** Before, a phone only ever showed a still picture of each scene. Each scene now also has a phone copy: a 40-second portrait loop of about 10 MB that loops seamlessly. A phone shows the scene's picture straight away, downloads the loop in the background, and then fades into the moving scene. It plays from the phone's memory, so slow Wi-Fi can't make it stutter.
+- No download while the scene is paused, while Data Saver is on, or on wider screens such as a tablet (those keep the pictures). Scenes without a phone copy yet stay as pictures.
+- For the owner: make the phone copies with ffmpeg into `data/videos/mobile/<id>.mp4` (portrait 810×1080 H.264, about 2 Mbit/s). The Background list picks them up by itself.
+
 ## 1.7.0 — The phone looks like the laptop (2026-12-10)
 
 - **Same design as the laptop.** With Liquid glass on, a phone now shows the list, Home and each chat as one rounded glass panel floating over the scene, with the same lit rim and shadow as the laptop's panels. Chats in the list are flat rows again (only the open one is lit), so the list stops looking like a stack of boxes.
