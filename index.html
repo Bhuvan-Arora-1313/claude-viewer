@@ -3573,7 +3573,7 @@ const FACES = {
   hello:      F('big', 'grin', 'high', 'spark', ['Hi! 👋']),
   boom:       F('shock', 'wow', 'high', '', ['💥 KABOOM!', 'Kernel panic!', 'rage.exe → core dumped']),
   fix:        F('narrow', 'grit', 'focus', '', ['Fixing it…']),
-  rage:       F('glare', 'grit', 'angry', 'vein steam', ['WHAT THE @#%&?!', '&%@#!! MY SCREEN!', 'Oh for @#&%’s sake!']),
+  rage:       F('glare', 'grit', 'angry', 'vein steam', ['MY SCREEN!!', 'Oh, COME ON!', 'Rage-quitting in 3… 2…']),
   scream:     F('shock', 'wow', 'high', 'sweat', ['AAAAAAHHH!! 🔥', "I'M ON FIRE!!", 'HOT HOT HOT HOT!', 'WATER!! WATER!!']),
   burnt:      F('dot', 'wavy', 'worry', 'smoke', ["…ow", "I'm toast 🍞", 'Segmentation fault (core dumped)', 'Water… please… (triple-tap me)']),
   water:      F('arc', 'o', null, '', ['Ahh… 💧', 'Glug glug…', 'Hydrating…']),
@@ -3849,9 +3849,9 @@ function faceBoom() { // poked without end: it blows up, and comes out of it bur
 // cracks, sparks and smokes; the fourth hit blows the PC up and sets Sunny on fire. Left alone for 30 s, the PC reboots.
 let pcDmg = 0, pcDead = false, pcT = 0;
 const PC_SWEAR = [
-  ['WHAT THE @#%&?!', 'MY SCREEN!! You absolute &@#%!', '@&%#!! My unsaved code!', 'Are you %@&# kidding me?!'],
-  ['STOP HITTING MY &%@# PC!', '#@&%! #@&%!! #@&%!!!', 'That was a $2,000 monitor, you %&#@!', 'Oh for @#&%’s sake, it’s CRACKED!'],
-  ["IT'S SMOKING!! @#%&!", 'ONE MORE AND IT BLOWS! &@%#!', "Don't you %#@& dare…", 'git push --force YOUR FACE! #&@%!'],
+  ['MY SCREEN!! 😤', 'I HADN’T SAVED!!', 'Are you KIDDING me?!', 'Oh, COME ON!'],
+  ['That was a $2,000 monitor!!', 'Filing a bug report on YOU', 'IT’S CRACKED. You CRACKED it.', 'sudo rm -rf YOU 😡'],
+  ["IT'S SMOKING!!", 'One more and it BLOWS!', "Don't. You. Dare.", 'git push --force YOUR FACE'],
 ];
 function pcHit() {
   if (pcDead || faceBurnt || faceEl.dataset.prop !== 'pc') return;
@@ -3860,7 +3860,7 @@ function pcHit() {
   faceEl.classList.remove('zap'); void faceEl.offsetWidth; faceEl.classList.add('zap'); setTimeout(() => faceEl.classList.remove('zap'), 500);
   if (pcDmg >= 4) return pcBoom();
   const wasFixing = faceEl.classList.contains('fixing'); faceEl.classList.remove('fixing');
-  faceFeel('rage', 5200, wasFixing ? ['I WAS FIXING IT, YOU @#&%!', 'ARE YOU %&@# SERIOUS?! I JUST TAPED THAT!', '&#@% IT, I GIVE UP— no I don’t.'] : PC_SWEAR[pcDmg - 1], 'sulk');
+  faceFeel('rage', 5200, wasFixing ? ['I WAS FIXING IT!!', 'I JUST TAPED THAT!', 'Unbelievable. UN-BE-LIEVABLE.'] : PC_SWEAR[pcDmg - 1], 'sulk');
   pcT = setTimeout(pcRepair, 7000); // once it calms down, it turns back and fixes it
 }
 // Fixing it, one level at a time: put out the smoke, tape the cracks, turn it off and on again. Hit it meanwhile and it starts over.

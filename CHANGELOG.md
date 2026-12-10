@@ -8,6 +8,10 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.10.1 — Sunny keeps it clean (2026-12-10)
+
+- Sunny no longer swears, not even censored: the surrounding words made the hidden ones easy to guess. When you wreck its PC it's furious in its own voice instead ("MY SCREEN!!", "That was a $2,000 monitor!!", "sudo rm -rf YOU 😡").
+
 ## 1.10.0 — Sunny fixes its PC, and a real mushroom cloud (2026-12-10)
 
 - **Sunny repairs a damaged PC.** Once it calms down after you hit the PC (and if the PC hasn't blown up), Sunny turns back to it and fixes it a level at a time, muttering as it goes. It bangs away with a wrench, sparks fly, the smoke stops and the cracks get duct-taped, then it turns the PC off and on again until the screen comes back ("IT'S ALIVE!"). The duct tape stays on as a scar until the PC blows up or you water Sunny. Hit the PC mid-repair and Sunny loses it all over again ("I WAS FIXING IT…").
