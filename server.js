@@ -1183,6 +1183,8 @@ function readBody(req, max = 300000) {
 
 // ---------- http ----------
 const INDEX = path.join(__dirname, 'index.html');
+const MANIFEST = JSON.stringify({ name: 'Claude Viewer', short_name: 'Claude', start_url: './', scope: './', display: 'standalone',
+  background_color: '#1a1918', theme_color: '#1a1918', icons: [192, 512].map(n => ({ src: `app/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })) });
 const pageVer = () => { try { return String(Math.floor(fs.statSync(INDEX).mtimeMs)); } catch { return ''; } }; // lets open pages notice an update
 function send(res, code, body, type = 'application/json; charset=utf-8') {
   res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
@@ -1209,6 +1211,7 @@ const base = p => String(p || '').split('/').filter(Boolean).pop() || '';
 function sendIndex(res, via) {
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
   let html = fs.readFileSync(INDEX, 'utf8');
+  if (via === 'public') html = html.replace(/(href|content)="\/(manifest\.webmanifest|app\/)/g, `$1="${pubBase().replace(/[^\w\/.-]/g, '')}/$2`); // app links under the public mount
   if (via === 'public') html = html.replace('<head>', `<head>\n<meta name="cv-base" content="${pubBase().replace(/[^\w\/.-]/g, '')}">`);
   return send(res, 200, html, 'text/html; charset=utf-8');
 }
@@ -1247,6 +1250,9 @@ async function handle(req, res, via) {
       res.setHeader('Set-Cookie', cookie('', 0));
       return send(res, 200, { ok: true });
     }
+    // installable app: the manifest and icons are not private, so phones can add the page to the home screen even before signing in
+    if (!write && u.pathname === '/manifest.webmanifest') return send(res, 200, MANIFEST, 'application/manifest+json');
+    if (!write && /^\/app\/icon-(180|192|512)\.png$/.test(u.pathname)) return send(res, 200, fs.readFileSync(path.join(__dirname, u.pathname)), 'image/png');
     if (user.anon) { // public side, not signed in: the page itself (which shows the sign-in form) and nothing else
       if (!write && (u.pathname === '/' || u.pathname === '/index.html')) return sendIndex(res, via);
       if (u.pathname === '/api/me') return send(res, 200, { signin: true });

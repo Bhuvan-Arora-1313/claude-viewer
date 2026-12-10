@@ -2,8 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#1a1918">
+<meta name="color-scheme" content="light dark"><!-- the page has its own dark themes: stops Samsung Internet's dark mode repainting it -->
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/app/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Claude">
+<meta name="format-detection" content="telephone=no">
 <title>Claude Viewer</title>
 <link rel="stylesheet" id="hl-light" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
 <link rel="stylesheet" id="hl-dark" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" media="(prefers-color-scheme: dark)">
@@ -702,24 +708,127 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
 .toast { position: fixed; bottom: 20px; right: 20px; background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.on { opacity: 1; }
 
+#newdlg { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 16px; }
+#newdlg[hidden] { display: none; }
+#newdlg .dlg { width: min(560px, 100%); }
+/* ---------- phones ----------
+   Built like a phone app rather than a shrunken desktop page, following Apple's and Material's guidance for compact screens:
+   the chat list and a chat are two screens (#chats and #acct/id), so the browser's own back swipe in Safari and Samsung
+   Internet steps between them; a tab bar at the bottom (in thumb reach) holds the top-level places and hides inside a chat;
+   menus and dialogs are bottom sheets; everything tappable is at least 40px; text inputs are 16px so iOS doesn't zoom in;
+   the composer rides on the keyboard (see the visualViewport code); safe areas are respected for notches and home bars. */
+#tabbar, #mhead, #morebtn, #menu .bk, #send .sa, #stop .sa { display: none; }
 @media (max-width: 760px) {
-  #side { position: fixed; inset: 0 auto 0 0; z-index: 10; transform: translateX(-100%); transition: transform .2s; width: 86vw; min-width: 0; }
-  body.nav #side { transform: none; box-shadow: 0 0 40px rgba(0,0,0,.3); }
-  #menu { display: inline-block; }
-  #top { padding: 4px 12px; }
-  #chat { padding: 14px 14px 8px; } #pending { padding: 0 14px 30px; } #held { padding: 0 14px 30px; } #live { padding: 0 14px 30px; }
-  #composer { padding: 6px 10px calc(8px + env(safe-area-inset-bottom)); }
-  #input, #inhl { font-size: 16px; } /* stops iOS zooming into the box */
-  .box { padding: 6px 6px 6px 10px; }
-  #statusbar { gap: 4px 10px; font-size: 11px; } #statusbar .rs, #statusbar .plain { display: none; } #statusbar .bar { width: 32px; }
-  #top .sub { display: none; } #top .t { max-width: none; flex: 1; }
-  #resume { display: none !important; }
-  .user .bubble { max-width: 92%; }
-  .step > summary { padding-left: 14px; } .detail { padding-left: 14px; }
-  #screen { font-size: 10.5px; }
+  html, body { height: var(--vvh, 100dvh); } html { overflow: hidden; }
+  button, a, summary, .item, .chip { -webkit-tap-highlight-color: transparent; }
+  .btn:active, .chip:active, #tabbar button:active { transform: scale(.96); }
+  input:not([type=checkbox]):not([type=radio]):not([type=range]), textarea, select { font-size: 16px !important; } /* under 16px iOS zooms in */
+  /* two screens: the list or the page, never both */
+  #side { display: none; width: 100%; min-width: 0; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding-top: env(safe-area-inset-top); }
+  body.nav #side { display: flex; flex: 1; animation: cv-pop .26s cubic-bezier(.2, .8, .2, 1); }
+  body.nav #main { display: none; }
+  #main { border-radius: 0 !important; box-shadow: none !important; animation: cv-push .26s cubic-bezier(.2, .8, .2, 1); }
+  body.wall #side { background: color-mix(in srgb, var(--bg) calc(100% - var(--glass, 0%)), transparent); }
+  /* the list screen: a large title, search, filters in one sliding row, roomy rows */
+  #side header { padding: 6px 16px 6px; }
+  #side h1 { display: none; } /* Home, Look and the scene controls live in the tab bar and More */
+  #mhead { display: flex; align-items: center; justify-content: space-between; margin: 6px 0 10px; }
+  #mhead h2 { margin: 0; font-size: 30px; line-height: 1.15; font-weight: 750; letter-spacing: -.4px; }
+  #mhead .btn { width: 40px; height: 40px; border-radius: 50%; padding: 0; display: grid; place-items: center; }
+  #mhead .btn .ic { width: 19px; height: 19px; }
+  #search { padding: 10px 12px; border-radius: 12px; -webkit-appearance: none; appearance: none; }
+  #filters { flex-wrap: nowrap; overflow-x: auto; margin: 10px -16px 0; padding: 0 16px 2px; scrollbar-width: none; }
+  #filters::-webkit-scrollbar, #statusbar::-webkit-scrollbar, .termhead::-webkit-scrollbar, .hh .ranges::-webkit-scrollbar { display: none; }
+  .chip { flex: none; padding: 6px 14px; font-size: 13.5px; }
+  #newbtn { display: none !important; }
+  #list { padding: 4px 8px calc(76px + env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+  .item { padding: 12px; border-radius: 12px; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .item:active { background: var(--hover); }
+  .item .title { font-size: 16px; } .item .row2 { font-size: 13px; margin-top: 3px; }
+  .item .more, .ghead .more { opacity: .75; padding: 8px 10px; margin: -8px -6px -8px 0; font-size: 16px; }
+  .ghead { padding: 10px; font-size: 14.5px; } .newgroup { padding: 12px; font-size: 14px; }
+  /* the top bar of a chat: back, title (tap to rename) with its status under it, Terminal, and ⋯ for the rest */
+  #top { padding: calc(4px + env(safe-area-inset-top)) 6px 4px; min-height: 52px; gap: 4px; }
+  body.athome #top { display: none; } /* Home has its own big heading */
+  #top .btn { min-width: 40px; height: 40px; padding: 0 10px; font-size: 14px; border-radius: 12px; display: inline-grid; place-items: center; }
+  #top .grow { flex-direction: column; align-items: flex-start; gap: 0; }
+  #top .t { font-size: 16px; max-width: 100%; flex: none; }
+  #top .sub { display: block; font-size: 12px; max-width: 100%; }
+  #menu { display: inline-grid; border: 0 !important; background: none !important; box-shadow: none !important; padding: 0 !important; min-width: 34px !important; }
+  #menu .hb { display: none; } #menu .bk { display: block; width: 24px; height: 24px; stroke-width: 2.2; }
+  #movebtn, #peoplebtn, #sharebtn, #resume, #pinbtn, #bugbtn { display: none !important; }
+  #morebtn { display: inline-grid; } #morebtn .ic { width: 20px; height: 20px; }
+  /* the chat */
+  #scroll { overscroll-behavior: contain; }
+  #chat { padding: 12px 14px 8px; } #pending, #held, #live { padding-left: 14px; padding-right: 14px; }
+  .msg.user > div, .user .bubble { max-width: 88%; } .msg.user > div > .bubble { max-width: 100%; }
+  .bubble .thumb { max-width: 100%; }
+  .pinb { padding: 6px; } .msg.asst > .pinb { right: -12px; top: -6px; } .msg.asst.pinned { margin-left: -8px; padding-left: 6px; }
+  .steps > summary { padding: 9px 12px; } .step > summary { padding: 9px 12px 9px 14px; } .detail { padding-left: 14px; }
+  .ask .opt { padding: 11px 12px; } .ask .ah .btn, .ask .amode .btn { padding: 5px 12px; }
+  .copy { padding: 5px 10px; }
+  #jump { width: 42px; height: 42px; }
+  /* the composer: round attach and send buttons either side of the text, the status line in one sliding row */
+  #composer { padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+  body.kb #composer { padding-bottom: 6px; }
+  .box { padding: 3px 3px 3px 4px; border-radius: 23px; gap: 2px; }
+  #attach { width: 40px; height: 40px; display: grid; place-items: center; font-size: 19px; padding: 0; }
+  #input, #inhl { padding: 8px 0; } #input { min-height: 40px; max-height: 38vh; }
+  #send, #stop { width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  #send .sl, #stop .sl { display: none; } #send .sa, #stop .sa { display: block; width: 20px; height: 20px; stroke-width: 2.4; } #stop .sa { fill: currentColor; }
+  #statusbar { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; margin-top: 6px; gap: 14px; font-size: 11.5px; padding: 0 8px; }
+  #statusbar > * { flex: none; }
+  body.kb #statusbar { display: none; } /* more room while typing */
+  #quotes, #atts { margin-bottom: 6px; }
+  /* the live terminal: keys in one sliding row, big enough for a thumb */
+  .termhead { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 6px 8px; gap: 6px; }
+  .termhead > * { flex: none; }
+  .k { height: 36px; padding: 0 12px; font-size: 13px; border-radius: 9px; }
+  .termtype input { width: 160px; height: 36px; }
+  #screen { font-size: 10px; max-height: 36vh; }
+  /* Home: two tiles a row, room for the tab bar */
+  #chat.home { padding-top: calc(10px + env(safe-area-inset-top)); }
+  body.athome #scroll { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .tile { padding: 10px 12px; } .tile .tv { font-size: 22px; }
+  .cards { grid-template-columns: 1fr; } .card { padding: 12px; }
+  .hh h2 { font-size: 26px; } .hh .ranges { margin-left: 0; overflow-x: auto; max-width: 100%; scrollbar-width: none; } .hh .ranges .btn, .hh .ranges .chip { flex: none; }
+  .streak { gap: 10px; padding: 12px 14px; } .streak .side { margin-left: 0; gap: 14px; }
+  /* the tab bar */
+  #tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 2px 6px env(safe-area-inset-bottom);
+    background: color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter: blur(22px) saturate(180%); -webkit-backdrop-filter: blur(22px) saturate(180%); border-top: 1px solid color-mix(in srgb, var(--line) 80%, transparent); }
+  body.inchat:not(.nav) #tabbar, body.scenic #tabbar, body.signin #tabbar, body.kb #tabbar { display: none; }
+  #tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: none; padding: 7px 0 5px; min-height: 52px; font-size: 10.5px; font-weight: 600; color: var(--muted); cursor: pointer; }
+  #tabbar .ic { width: 24px; height: 24px; stroke-width: 1.7; } #tabbar button.on { color: var(--accent); }
+  /* bottom sheets: menus, dialogs and the pinned list rise from the bottom, with a grabber you can pull down to close */
+  #pop { left: 8px !important; right: 8px !important; top: auto !important; bottom: calc(8px + var(--kb, 0px) + env(safe-area-inset-bottom)) !important; width: auto; min-width: 0; max-width: none; max-height: calc(var(--vvh, 100dvh) - 60px); overflow: auto; border-radius: 18px; padding: 6px 8px 8px; animation: cv-sheet .26s cubic-bezier(.2, .8, .2, 1); }
+  #pop .ptitle { text-align: center; font-size: 13px; padding: 6px 8px 8px; }
+  #pop .pi { display: flex; align-items: center; gap: 12px; padding: 12px; font-size: 16px; border-radius: 11px; white-space: normal; }
+  #pop .pi .ic { width: 20px; height: 20px; color: var(--muted); }
+  #pop .psep { padding: 10px 12px 4px; } #pop .prow .btn { padding: 9px 16px; font-size: 15px; } #pop .phint { font-size: 12.5px; padding: 4px 8px 6px; }
+  body.popopen::after { content: ''; position: fixed; inset: 0; z-index: 44; background: rgba(0,0,0,.32); animation: cv-fade .2s; }
+  #appdlg, #movedlg, #peopledlg, #sharedlg, #bugdlg, #newdlg { place-items: end stretch; padding: 0 0 var(--kb, 0px); }
+  #appdlg .dlg, #movedlg .dlg, #peopledlg .dlg, #sharedlg .dlg, #bugdlg .dlg, #newdlg .dlg { width: 100% !important; max-height: calc(var(--vvh, 100dvh) - 28px - env(safe-area-inset-top)); border-radius: 22px 22px 0 0; border-width: 1px 0 0;
+    padding: 6px 16px calc(16px + env(safe-area-inset-bottom)); overscroll-behavior: contain; animation: cv-sheet .3s cubic-bezier(.2, .8, .2, 1); }
+  .dlg .dh .btn { min-width: 36px; height: 36px; }
+  .dlg .btn, .frm .btn { padding: 9px 14px; font-size: 14.5px; }
+  .modal .dlg::before, #peopledlg .dlg::before, #bugdlg .dlg::before, #pop::before, #pinpanel::before { content: ''; display: block; width: 38px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text) 28%, transparent); margin: 2px auto 10px; }
+  #pinpanel { position: fixed; left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 72dvh; z-index: 46; border-radius: 22px 22px 0 0; padding: 6px 10px calc(14px + env(safe-area-inset-bottom)); font-size: 15px;
+    box-shadow: 0 0 0 100vmax rgba(0,0,0,.32); animation: cv-sheet .3s cubic-bezier(.2, .8, .2, 1); }
+  #pinpanel, body.wall.lg #pinpanel { background: var(--card); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  #pinpanel .pi { padding: 10px 8px; } #pinpanel .pi .pa { opacity: .8; padding: 6px 8px; font-size: 14px; } #pinpanel .ph .btn { min-width: 34px; height: 34px; }
   body.drop #main::after { inset: 0; }
-  body.nav #main { pointer-events: none; } body.nav #side { pointer-events: auto; } #composer { padding: 8px 12px 12px; }
+  .toast { left: 16px; right: 16px; bottom: calc(80px + env(safe-area-inset-bottom)); text-align: center; border-radius: 12px; padding: 10px 14px; font-size: 14px; }
+  body.inchat .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
+  #upd { top: calc(60px + env(safe-area-inset-top)); }
+  body.kb #face { opacity: 0; pointer-events: none; } /* Sunny steps aside while you type */
+  #signin .dlg { padding: 22px 18px 20px; }
 }
+@keyframes cv-push { from { transform: translateX(30px); opacity: 0; } }
+@keyframes cv-pop { from { transform: translateX(-30px); opacity: 0; } }
+@keyframes cv-sheet { from { transform: translateY(100%); } }
+@keyframes cv-fade { from { opacity: 0; } }
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) { #main, body.nav #side, #pop, .dlg, #pinpanel { animation: none !important; } }
 </style>
 </head>
 <body>
@@ -727,7 +836,8 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
 <aside id="side">
   <header>
     <h1><button class="btn homebtn" id="homebtn" title="Home: your stats, nothing to type into" aria-label="Home"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg></button><button class="btn appbtn" id="scenebtn" hidden aria-label="Show just the background" title="Show just the background (move the mouse to come back)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg></button><button class="btn appbtn" id="pausebg" hidden aria-label="Pause the scene"></button><button class="btn appbtn" id="favbg" hidden aria-label="Favourite this scene"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></button><button class="btn appbtn" id="nextbg" hidden aria-label="Next background"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg></button><button class="btn appbtn" id="appbtn" title="Appearance: fonts, text size, theme, background">Aa</button></h1>
-    <input id="search" placeholder="Search sessions…" autocomplete="off">
+    <div id="mhead"><h2>Chats</h2><button class="btn owner-only" id="mnew" aria-label="New chat" title="New chat"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/></svg></button></div>
+    <input id="search" type="search" enterkeyhint="search" placeholder="Search sessions…" autocomplete="off">
     <div id="filters"></div>
     <button class="btn owner-only" id="newbtn" style="display:none" title="Start Claude or Gemini in a new tmux session">＋ New chat</button>
   </header>
@@ -735,7 +845,7 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
 </aside>
 <main id="main">
   <div id="top">
-    <button class="btn" id="menu" title="Show or hide the chat list (⌘B)">☰</button>
+    <button class="btn" id="menu" title="Show or hide the chat list (⌘B)" aria-label="Chats"><span class="hb">☰</span><svg class="ic bk" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
     <div class="grow"><div class="t" id="ttl">Pick a session</div><div class="sub" id="sub">Your terminal Claude Code sessions, across all accounts</div></div>
     <button class="btn" id="termbtn" style="display:none" title="Show the live terminal screen">Terminal</button>
     <button class="btn owner-only" id="movebtn" style="display:none" title="Move this chat to another Claude account, or to Gemini">Move</button>
@@ -744,6 +854,7 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
     <button class="btn owner-only" id="resume" style="display:none" title="Copy the command to resume this chat in a terminal">Copy resume</button>
     <button class="btn" id="pinbtn" title="Pinned messages in this chat (P)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></button>
     <button class="btn" id="bugbtn" title="Report a bug" aria-label="Report a bug"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2l1.9 1.9M16 2l-1.9 1.9M9 7.1V6a3 3 0 0 1 6 0v1.1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6M12 20v-9M6.5 9C4.6 8.8 3 7.1 3 5M6 13H2M3 21c0-2.1 1.7-3.9 3.8-4M20.97 5c0 2.1-1.6 3.8-3.5 4M22 13h-4M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg></button>
+    <button class="btn" id="morebtn" aria-label="More actions for this chat" title="More"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button>
   </div>
   <div id="mainwrap">
     <div id="scroll"><div id="chat"><div class="empty"><b>No session open</b>Choose one on the left. Live sessions update as Claude replies.</div></div><div id="pending"></div><div id="held"></div><div id="live"></div></div>
@@ -780,14 +891,20 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
         <button id="attach" title="Attach images or files (you can also paste or drag them in)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
         <input type="file" id="file" multiple hidden>
         <div class="inwrap"><div id="inhl" aria-hidden="true"></div><textarea id="input" rows="1" placeholder="Message Claude…"></textarea></div>
-        <button class="btn" id="stop" style="display:none" title="Interrupt Claude (Esc)">Stop</button>
-        <button class="btn" id="send">Send</button>
+        <button class="btn" id="stop" style="display:none" title="Interrupt Claude (Esc)" aria-label="Stop"><span class="sl">Stop</span><svg class="ic sa" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button>
+        <button class="btn" id="send" aria-label="Send"><span class="sl">Send</span><svg class="ic sa" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
       </div>
       <div id="note" style="display:none"></div>
       <div id="statusbar"></div>
     </div>
   </div>
 </main>
+<nav id="tabbar" aria-label="Sections">
+  <button data-tab="chats"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Chats</span></button>
+  <button data-tab="home"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg><span>Home</span></button>
+  <button data-tab="look"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="13.5" cy="6.5" r="1.2"/><circle cx="17.5" cy="10.5" r="1.2"/><circle cx="8.5" cy="7.5" r="1.2"/><circle cx="6.5" cy="12.5" r="1.2"/><path d="M12 2a10 10 0 0 0 0 20c.9 0 1.7-.8 1.7-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.8-1.7 1.7-1.7h2A5.6 5.6 0 0 0 22 10.8C22 6 17.5 2 12 2z"/></svg><span>Look</span></button>
+  <button data-tab="more"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg><span>More</span></button>
+</nav>
 <div class="toast" id="toast"></div>
 <div id="face" hidden aria-hidden="true"><!-- decorative and always moving: kept out of the accessibility tree so screen readers and dictation apps (which watch every change) are not flooded -->
   <span class="say"></span>
@@ -1173,6 +1290,7 @@ function applyAppearance() {
   st.setProperty('--glass-card', (ap.glass <= 80 ? ap.glass * .7 : 56 + (ap.glass - 80) * 2.2) + '%');
   // over the last 20% the frost, colour boost and sheen fade out too, so 100 is fully clear: only the lit rims stay
   const clear = ap.glass <= 80 ? 0 : (ap.glass - 80) / 20;
+  themeColor();
   st.setProperty('--gblur', 14 * (1 - clear) + 'px'); st.setProperty('--gsat', 185 - 85 * clear + '%'); st.setProperty('--gbri', 1.06 - .06 * clear); st.setProperty('--gsheen', 1 - clear); // and the frosting fades out, so 100 shows the background as it is
 }
 // ----- Video background (scenes added with scripts/add-video.sh; your own Mac's files, owner only) -----
@@ -1495,7 +1613,7 @@ function renderList() {
   const map = new Map(shown.map(s => [skey(s), s]));
   const pinned = new Set(org.pins), grouped = new Set(org.groups.flatMap(g => g.items));
   const own = me.owner;
-  const row = s => `<button class="item ${current && current.acct === s.acct && current.id === s.id ? 'sel' : ''}" data-k="${skey(s)}" ${own ? 'draggable="true"' : ''} title="${esc(s.last || s.first)}">
+  const row = s => `<button class="item ${current && current.acct === s.acct && current.id === s.id ? 'sel' : ''}" data-k="${skey(s)}" ${own && wide() ? 'draggable="true"' : ''} title="${esc(s.last || s.first)}">
       <div class="row1"><span class="acct ${s.acct}">${s.acct}</span><span class="title">${esc(s.title)}</span>${pinned.has(skey(s)) ? `<span class="pin" title="Pinned">${ic('pin')}</span>` : ''}${s.shared ? `<span class="lnk" title="Shared with ${s.shared} ${s.shared > 1 ? 'people' : 'person'}">${ic('link')}</span>` : ''}${s.access === 'view' || s.access === 'chat' ? `<span class="badge">${s.access === 'view' ? 'view' : 'chat'}</span>` : ''}${s.live ? `<span class="dot ${s.status === 'busy' ? 'busy' : ''}" title="${s.status === 'busy' ? 'Working' : 'Running, idle'}"></span>` : ''}${own ? `<span class="more" data-more="${skey(s)}" title="Pin, group, rename">⋯</span>` : ''}</div>
       <div class="row2">${s.tmux ? `<span class="tmux" title="Running in tmux session “${esc(s.tmux)}”">${ic('term')} ${esc(s.tmux)}</span>` : s.live ? `<span title="Running outside tmux">${esc(s.where || 'terminal')}</span>` : ''}<span class="folder" title="Folder: ${esc(short(s.cwd))}">${ic('folder')} ${esc(base(s.cwd))}</span><span style="margin-left:auto">${ago(s.updated)}</span></div>
     </button>`;
@@ -1635,9 +1753,11 @@ function toggleSide() {
   else document.body.classList.toggle('nav');
 }
 if (LS.get('collapsed', false)) document.body.classList.add('collapsed');
-$('#menu').onclick = e => { e.stopPropagation(); toggleSide(); };
+$('#menu').onclick = e => { e.stopPropagation(); if (!wide()) return goChats(); toggleSide(); };
+// back to the list: a real step back when you came from it, so the browser's back swipe and this button agree
+function goChats() { if (backToList) { backToList = false; history.back(); } else location.hash = 'chats'; }
 document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleSide(); } });
-document.addEventListener('click', e => { if (document.body.classList.contains('nav') && !e.target.closest('#side, #menu')) document.body.classList.remove('nav'); });
+document.addEventListener('click', e => { if (wide() && document.body.classList.contains('nav') && !e.target.closest('#side, #menu')) document.body.classList.remove('nav'); });
 
 // When the page file changes on the server, reload: straight away at Home (nothing to lose), otherwise offer a button
 let pageVer = '';
@@ -1998,7 +2118,7 @@ function termKey(e) {
   if (!(me.owner || (curSession() || {}).access === 'chat')) return false;
   e.preventDefault(); key(TERMKEYS[e.key]); return true;
 }
-input.addEventListener('keydown', e => { if (slashKey(e)) return; if (!input.value && termKey(e)) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMsg(); } });
+input.addEventListener('keydown', e => { if (slashKey(e)) return; if (!input.value && termKey(e)) return; if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !touchTyping()) { e.preventDefault(); sendMsg(); } });
 document.addEventListener('keydown', e => { const t = e.target; if (t && t !== document.body && t.closest && !t.closest('#term')) return; if (t && t.matches && t.matches('input, textarea')) return; termKey(e); });
 
 // ----- slash commands: suggestions as you type, and a pill around a real command -----
@@ -2690,7 +2810,7 @@ function renderPinPanel() {
   const list = [...pins].sort((a, b) => (order.has(a.key) ? order.get(a.key) : 1e9) - (order.has(b.key) ? order.get(b.key) : 1e9));
   const row = (key, k, label, opts = {}) => `<div class="pi${opts.gone ? ' gone' : ''}" data-go="${esc(key)}" title="${esc(label)}${opts.gone ? ' (not in this chat any more)' : ''}"><span class="pk">${k === 'user' ? '›' : '✳'}</span><span class="pl">${esc(label)}</span>${opts.pinned != null ? `<button class="pa${opts.pinned ? ' on' : ''}" data-pt="${esc(key)}" title="${opts.pinned ? 'Unpin' : 'Pin'}">📌</button>` : `<button class="pa" data-pr="${esc(key)}" title="Rename">✎</button><button class="pa" data-pt="${esc(key)}" title="Unpin">✕</button>`}</div>`;
   $('#pinlist').innerHTML = list.length ? list.map(p => row(p.key, p.k, p.name || p.label, { gone: !order.has(p.key) })).join('')
-    : '<div class="none">Nothing pinned yet. Hover a prompt or a reply and click the pin to keep it here.</div>';
+    : `<div class="none">Nothing pinned yet. ${matchMedia('(hover: none)').matches ? 'Tap the pin beside' : 'Hover'} a prompt or a reply${matchMedia('(hover: none)').matches ? '' : ' and click the pin'} to keep it here.</div>`;
   const mine = [...$('#chat').querySelectorAll('.msg.user[data-pin]:not([data-sys])')];
   $('#pinall').querySelector('summary').textContent = `All your messages (${mine.length})`;
   if ($('#pinall').open) $('#pinalllist').innerHTML = mine.map(el => row(el.dataset.pin, 'user', el.dataset.pl, { pinned: pins.some(p => p.key === el.dataset.pin) })).join('');
@@ -2804,10 +2924,17 @@ scroller.addEventListener('scroll', updateJump);
 new ResizeObserver(updateJump).observe(scroller);
 document.addEventListener('keydown', e => { if (e.key === 'End' && document.activeElement !== input) { e.preventDefault(); $('#jump').click(); } });
 
+let lastRoute = '', backToList = false, listY = 0;
 function route() {
-  const m = location.hash.slice(1).match(/^([a-z0-9]{1,12})\/([0-9a-f-]{36})$/);
-  if (m) { if (!(current && current.acct === m[1] && current.id === m[2])) openSession(m[1], m[2]); }
+  const h = location.hash.slice(1), m = h.match(/^([a-z0-9]{1,12})\/([0-9a-f-]{36})$/);
+  const list = h === 'chats' && !wide(), was = document.body.classList.contains('nav');
+  if (was && !list) listY = $('#list').scrollTop;
+  document.body.classList.toggle('nav', list); // phones: the list screen
+  if (list && !was) requestAnimationFrame(() => { $('#list').scrollTop = listY; });
+  if (m) { if (lastRoute === 'chats') backToList = true; else if (lastRoute !== h) backToList = false; if (!(current && current.acct === m[1] && current.id === m[2])) openSession(m[1], m[2]); }
+  else if (h === 'chats') { if (current || !document.body.classList.contains('athome')) showHome(); }
   else showHome();
+  lastRoute = h; tabState();
 }
 
 // ---------------- Home: a resting page with your stats (nothing here can type into a chat) ----------------
@@ -2826,7 +2953,7 @@ function showHome() {
   ['#termbtn', '#resume', '#sharebtn', '#movebtn'].forEach(x => $(x).style.display = 'none');
   if (me.owner) { $('#sharebtn').style.display = ''; $('#sharebtn').title = 'Let someone on Tailscale see this dashboard'; }
   document.title = 'Home · Claude Viewer';
-  $('#chat').className = 'home';
+  $('#chat').className = 'home'; scroller.scrollTop = 0;
   renderList();
   loadHome();
   clearInterval(homeTimer); homeTimer = setInterval(() => { if (!current) loadHome(true); }, 60000);
@@ -3076,10 +3203,12 @@ const FACES = {
 };
 FACES.bored.say = 'Whistling…';
 let faceNow = '', faceSay = 0, faceBlinkT = 0, faceLoved = 0, faceDrag = null;
+// Chrome and Firefox animate the CSS d property; Safari doesn't support it, so the attribute is set too and Safari draws that
+function setD(el, d) { el.style.d = `path("${d}")`; el.setAttribute('d', d); }
 function faceParts() { return { el: faceEl.querySelector('.el'), er: faceEl.querySelector('.er'), mo: faceEl.querySelector('.mo'), bl: faceEl.querySelector('.bl'), br: faceEl.querySelector('.br'), eyes: faceEl.querySelector('.eyes') }; }
 const ROUND = new Set(['open', 'wide', 'soft', 'sad', 'big', 'dot']); // eyes that catch the light
 function faceEyes(l, r) {
-  r = r || l; const p = faceParts(), a = E[l], b = E[r]; p.el.style.d = `path("${fEye(24, 28, ...a)}")`; p.er.style.d = `path("${fEye(40, 28, ...b)}")`;
+  r = r || l; const p = faceParts(), a = E[l], b = E[r]; setD(p.el, fEye(24, 28, ...a)); setD(p.er, fEye(40, 28, ...b));
   faceEl.querySelector('.gl').style.opacity = ROUND.has(l) ? 1 : 0; faceEl.querySelector('.gr').style.opacity = ROUND.has(r) ? 1 : 0;
 }
 // how Sunny holds itself for each feeling: [head tilt°, head drop px, petal spread, leaves (-1 down … 1 up), wilt 0-1]
@@ -3104,8 +3233,8 @@ function facePose(name) {
 }
 function faceDraw(name) {
   const f = FACES[name] || FACES.calm, p = faceParts();
-  faceEyes(f.eyes[0], f.eyes[1]); p.mo.style.d = `path("${f.mouth}")`;
-  const br = f.brow || B.flat; p.bl.style.d = `path("${br[0]}")`; p.br.style.d = `path("${br[1]}")`; p.bl.style.opacity = p.br.style.opacity = f.brow ? '1' : '0';
+  faceEyes(f.eyes[0], f.eyes[1]); setD(p.mo, f.mouth);
+  const br = f.brow || B.flat; setD(p.bl, br[0]); setD(p.br, br[1]); p.bl.style.opacity = p.br.style.opacity = f.brow ? '1' : '0';
   faceEl.dataset.f = name; faceEl.dataset.x = f.x; faceEl.querySelector('.say').textContent = f.say;
   facePose(name); faceAim();
 }
@@ -3217,8 +3346,9 @@ function faceBlink() {
 }
 // position: kept as a share of the window so it stays put when the window changes size
 function facePlace() {
-  const pos = ap.face || { x: .955, y: .8 }, w = faceEl.offsetWidth || 92, h = faceEl.offsetHeight || 124;
-  const x = Math.max(6, Math.min(innerWidth - w - 6, pos.x * innerWidth - w / 2)), y = Math.max(6, Math.min(innerHeight - h - 6, pos.y * innerHeight - h / 2));
+  // a phone keeps its own spot (a wide screen's spot lands on the tab bar or the send button) and stays clear of the bottom bars
+  const ph = !wide(), pos = (ph ? ap.facePhone : ap.face) || (ph ? { x: .9, y: .6 } : { x: .955, y: .8 }), w = faceEl.offsetWidth || 92, h = faceEl.offsetHeight || 124;
+  const x = Math.max(6, Math.min(innerWidth - w - 6, pos.x * innerWidth - w / 2)), y = Math.max(ph ? 56 : 6, Math.min(innerHeight - h - (ph ? 120 : 6), pos.y * innerHeight - h / 2));
   faceEl.style.left = x + 'px'; faceEl.style.top = y + 'px'; faceEl.classList.toggle('left', x < innerWidth / 2);
 }
 function faceShow() {
@@ -3235,7 +3365,7 @@ faceEl.addEventListener('pointermove', e => {
 });
 faceEl.addEventListener('pointerup', () => {
   if (!faceDrag) return; const moved = faceDrag.moved; faceDrag = null; faceEl.classList.remove('drag');
-  if (moved) { const w = faceEl.offsetWidth, h = faceEl.offsetHeight; ap.face = { x: (faceEl.offsetLeft + w / 2) / innerWidth, y: (faceEl.offsetTop + h / 2) / innerHeight }; LS.set('appearance', ap); facePlace(); return; }
+  if (moved) { const w = faceEl.offsetWidth, h = faceEl.offsetHeight; ap[wide() ? 'face' : 'facePhone'] = { x: (faceEl.offsetLeft + w / 2) / innerWidth, y: (faceEl.offsetTop + h / 2) / innerHeight }; LS.set('appearance', ap); facePlace(); return; }
   if (['calm', 'sleepy', 'bored', 'look', 'yawn'].includes(faceNow)) { faceLoved = Date.now() + 1800; faceUpdate(); setTimeout(faceUpdate, 1900); } // a little pat: a wink back
   faceTalk(2200);
 });
@@ -3287,6 +3417,131 @@ $('#signinf').addEventListener('submit', async e => {
   } catch { $('#sierr').textContent = 'Could not reach the viewer. Try again.'; }
   finally { $('#sibtn').disabled = false; }
 });
+// ---------------- Phones (see the phone CSS for the design) ----------------
+function touchTyping() { return !wide() && matchMedia('(pointer: coarse)').matches; }
+function themeColor() { // the browser's bar and the status bar take the page's colour
+  const m = document.querySelector('meta[name="theme-color"]'); if (!m) return;
+  const c = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(); if (c) m.content = c;
+}
+Object.assign(IC, {
+  people: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>',
+  move: '<path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>',
+  copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', pen: '<path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+});
+// tab bar: Chats, Home, Look (Appearance), More
+function tabState() {
+  const t = document.body.classList.contains('nav') ? 'chats' : document.body.classList.contains('athome') ? 'home' : '';
+  $('#tabbar').querySelectorAll('[data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === t); if (b.dataset.tab === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+}
+$('#tabbar').addEventListener('click', e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return; const t = b.dataset.tab;
+  if (t === 'chats') { if (location.hash === '#chats') $('#list').scrollTo({ top: 0, behavior: 'smooth' }); else location.hash = 'chats'; }
+  else if (t === 'home') { if (document.body.classList.contains('athome') && !document.body.classList.contains('nav') && !homeAs) $('#scroll').scrollTo({ top: 0, behavior: 'smooth' }); else $('#homebtn').click(); }
+  else if (t === 'look') $('#appbtn').click();
+  else if (t === 'more') moreSheet(b);
+});
+$('#mnew').onclick = () => $('#newbtn').click();
+// sheets of actions. Each item presses the real button, so a phone does exactly what the wide page does
+const usable = sel => { const el = $(sel); return !!el && !el.hidden && el.style.display !== 'none' && !(el.classList.contains('owner-only') && !me.owner); };
+const sheetItems = list => list.filter(Boolean).map(([sel, icon, label, extra]) => `<button class="pi" data-proxy="${sel}"${extra || ''}>${ic(icon)}<span>${esc(label)}</span></button>`).join('');
+function moreSheet(anchor) {
+  const fav = $('#favbg').classList.contains('on');
+  openPop(anchor, `<div class="ptitle">${esc(me.login ? `Signed in as ${me.login}` : 'Claude Viewer')}</div>` + sheetItems([
+    me.owner && ['#newbtn', 'plus', 'New chat'],
+    usable('#peoplebtn') && ['#peoplebtn', 'people', 'People and passwords'],
+    usable('#sharebtn') && ['#sharebtn', 'share', 'Share this dashboard'],
+    usable('#scenebtn') && ['#scenebtn', 'mountain', 'Show just the background'],
+    usable('#pausebg') && ['#pausebg', ap.paused ? 'play' : 'pause', ap.paused ? 'Play the scene' : 'Pause the scene'],
+    usable('#favbg') && ['#favbg', 'heart', fav ? 'Remove scene from favourites' : 'Add scene to favourites'],
+    usable('#nextbg') && ['#nextbg', 'skip', 'Next scene'],
+    ['#bugbtn', 'bug', 'Report a bug'],
+    $('#signout') && ['#signout', 'power', 'Sign out'],
+  ]));
+}
+$('#morebtn').onclick = e => {
+  e.stopPropagation(); if (!current) return;
+  const s = curSession() || {}, canName = me.owner || s.access === 'chat';
+  openPop($('#morebtn'), `<div class="ptitle">${esc(s.title || 'This chat')}</div>` + sheetItems([
+    ['#pinbtn', 'pin', pinsOpen ? 'Hide pinned messages' : 'Pinned messages and your prompts'],
+    canName && ['#ttl', 'pen', 'Rename'],
+    me.owner && ['chatopts', 'list', 'Pin to top, group…'],
+    usable('#movebtn') && ['#movebtn', 'move', 'Move to another account'],
+    usable('#sharebtn') && ['#sharebtn', 'share', 'Share this chat'],
+    usable('#resume') && ['#resume', 'copy', 'Copy the resume command'],
+    ['#bugbtn', 'bug', 'Report a bug'],
+  ]));
+};
+pop.addEventListener('click', e => {
+  const b = e.target.closest('[data-proxy]'); if (!b) return;
+  e.stopPropagation(); const sel = b.dataset.proxy; closePop();
+  if (sel === 'chatopts') { if (current) chatMenu($('#morebtn'), current.acct + '/' + current.id); return; }
+  const t = $(sel); if (t) t.click();
+});
+new MutationObserver(() => document.body.classList.toggle('popopen', !pop.hidden)).observe(pop, { attributes: true, attributeFilter: ['hidden'] });
+// Tapping outside a sheet closes it, and that tap does nothing else (as with a sheet's dimmed backdrop on iOS and Android)
+let swallowTap = 0;
+document.addEventListener('click', e => { if (Date.now() < swallowTap) { swallowTap = 0; e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener('pointerdown', e => {
+  if (wide()) return;
+  if (!pop.hidden && !pop.contains(e.target)) { closePop(); swallowTap = Date.now() + 700; return; }
+  const pp = $('#pinpanel');
+  if (pp.getClientRects().length && !pp.contains(e.target) && !e.target.closest('#morebtn')) { pinsOpen = false; pinsChanged(); swallowTap = Date.now() + 700; }
+}, true);
+// A long press on a chat (or a group) opens its menu: the phone's way to reach what the ⋯ and dragging do on a wide screen
+let lp = null;
+$('#list').addEventListener('touchstart', e => {
+  const it = e.target.closest('.item, .ghead'), m = it && it.querySelector('[data-more], [data-gmore]'); if (!m || e.touches.length > 1) return;
+  const t = e.touches[0];
+  lp = { x: t.clientX, y: t.clientY, fired: false };
+  lp.h = setTimeout(() => { lp.fired = true; if (navigator.vibrate) navigator.vibrate(12); m.dataset.more ? chatMenu(m, m.dataset.more) : groupMenu(m, m.dataset.gmore); }, 480);
+}, { passive: true });
+$('#list').addEventListener('touchmove', e => { if (!lp) return; const t = e.touches[0]; if (Math.hypot(t.clientX - lp.x, t.clientY - lp.y) > 10) { clearTimeout(lp.h); lp = null; } }, { passive: true });
+$('#list').addEventListener('touchend', e => { if (!lp) return; clearTimeout(lp.h); if (lp.fired) e.preventDefault(); lp = null; }); // no tap after the menu opens
+$('#list').addEventListener('touchcancel', () => { if (lp) { clearTimeout(lp.h); lp = null; } });
+$('#list').addEventListener('contextmenu', e => { if (!wide() && e.target.closest('.item, .ghead')) e.preventDefault(); });
+// Pull a sheet down by its top (or anywhere, when it's scrolled to the top) to close it
+function sheetDrag(el, close) {
+  let y0 = null, x0 = 0, dy = 0;
+  el.addEventListener('touchstart', e => {
+    if (wide() || e.touches.length > 1 || e.target.closest('input, textarea, select, pre, .walls, .swatches, .fonts, .dots')) return;
+    const t = e.touches[0]; if (el.scrollTop > 0 && t.clientY - el.getBoundingClientRect().top > 40) return;
+    y0 = t.clientY; x0 = t.clientX; dy = 0;
+  }, { passive: true });
+  el.addEventListener('touchmove', e => {
+    if (y0 == null) return; const t = e.touches[0];
+    if (Math.abs(t.clientX - x0) > Math.abs(t.clientY - y0) + 6) { y0 = null; el.style.transform = ''; return; }
+    dy = Math.max(0, t.clientY - y0); el.style.transition = 'none'; el.style.transform = dy ? `translateY(${dy}px)` : '';
+  }, { passive: true });
+  el.addEventListener('touchend', () => {
+    if (y0 == null) return; y0 = null; el.style.transition = 'transform .2s ease';
+    if (dy > 90) { el.style.transform = 'translateY(110%)'; setTimeout(() => { el.style.transform = el.style.transition = ''; close(); }, 190); }
+    else el.style.transform = '';
+  });
+}
+sheetDrag(pop, closePop);
+sheetDrag($('#pinpanel'), () => { pinsOpen = false; pinsChanged(); });
+for (const id of ['appdlg', 'movedlg', 'peopledlg', 'sharedlg', 'bugdlg', 'newdlg']) { const w = document.getElementById(id); sheetDrag(w.querySelector('.dlg'), () => { w.hidden = true; }); }
+// The keyboard. iOS Safari doesn't shrink the page when the keyboard opens and Samsung Internet may not either, so the page is
+// sized to the visible area itself (--vvh), keeps the chat at its latest message, and hides the tab bar and status line meanwhile
+if (window.visualViewport) {
+  const vv = visualViewport, rs = document.documentElement.style; let full = 0, stick = false;
+  const fit = () => {
+    full = Math.max(full, vv.height);
+    rs.setProperty('--vvh', vv.height + 'px');
+    rs.setProperty('--kb', Math.max(0, innerHeight - vv.height - vv.offsetTop) + 'px');
+    const kb = !wide() && full - vv.height > 140; document.body.classList.toggle('kb', kb);
+    if (document.scrollingElement && document.scrollingElement.scrollTop) window.scrollTo(0, 0); // iOS slides the whole page up; the page already fits
+    if (stick) requestAnimationFrame(() => { scroller.scrollTop = scroller.scrollHeight; });
+  };
+  vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
+  addEventListener('orientationchange', () => { full = 0; setTimeout(fit, 300); });
+  input.addEventListener('focus', () => { stick = !!current && nearBottom(); setTimeout(() => { stick = false; }, 900); });
+  fit();
+}
+addEventListener('resize', () => { if (wide() && document.body.classList.contains('nav')) route(); });
 fetch('/api/me').then(r => r.json()).then(j => {
   if (j.signin) { showSignin(); return; }
   me = j; document.body.classList.toggle('guest', !me.owner); loadPrefs();
@@ -3299,7 +3554,7 @@ fetch('/api/me').then(r => r.json()).then(j => {
   if (agyAccts().length) { const st = document.createElement('style'); st.textContent = agyAccts().map(x => `.acct.${x.id}`).join(', ') + ' { background: linear-gradient(135deg, #4285f4, #9b72cb 60%, #d96570); }'; document.head.appendChild(st); }
   if (me.owner) $('#newbtn').style.display = '';
   if (!me.owner) { $('#side h1 .logo').nextElementSibling.textContent = 'Shared with you'; $('#sub').textContent = `Signed in as ${me.login}`; }
-}).catch(() => {}).finally(() => !signedOut && refreshList().then(() => { route(); if (innerWidth < 760 && !location.hash) document.body.classList.add('nav'); }));
+}).catch(() => {}).finally(() => !signedOut && refreshList().then(() => { if (!wide() && !location.hash) history.replaceState(null, '', '#chats'); route(); }));
 setInterval(refreshList, 4000);
 $('#upd').addEventListener('click', () => location.reload());
 setInterval(() => poll(false), 1000);
