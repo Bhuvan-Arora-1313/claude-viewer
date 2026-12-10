@@ -536,8 +536,8 @@ body.athome #composer, body.athome #jump { display: none !important; }
 #face .disk { transition: filter .8s ease; } #face .flush { fill: #ff2d1a; opacity: 0; transition: opacity .8s ease; pointer-events: none; }
 #face svg { transition: filter .8s ease, transform .55s ease-in; transform-origin: 50% 95%; }
 /* poked too often: red petals, a red face, a hot glow, a shake */
-#face[data-f="mad"] .pf { fill: #f2452e; } #face[data-f="mad"] .pb { fill: #c92a17; } /* fills, not a filter: Safari ignores CSS filters inside SVG */
-#face[data-f="mad"] .flush { opacity: .42; }
+#face[data-f="mad"] .pf, #face[data-f="rage"] .pf { fill: #f2452e; } #face[data-f="mad"] .pb, #face[data-f="rage"] .pb { fill: #c92a17; } /* fills, not a filter: Safari ignores CSS filters inside SVG */
+#face[data-f="mad"] .flush, #face[data-f="rage"] .flush { opacity: .42; }
 #face[data-f="annoyed"] .flush { opacity: .16; }
 #face .steam circle { fill: rgba(255,255,255,.85); transform-box: fill-box; transform-origin: center; animation: f-steam 1.1s ease-out infinite; } #face .steam circle:nth-child(odd) { animation-delay: .55s; }
 @keyframes f-steam { 0% { opacity: .9; transform: translateY(2px) scale(.5); } 100% { opacity: 0; transform: translateY(-9px) scale(1.4); } }
@@ -548,8 +548,8 @@ body.athome #composer, body.athome #jump { display: none !important; }
 #face[data-f="dizzy"] .bob { animation: f-wobble 1.1s ease-in-out infinite; } @keyframes f-wobble { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
 #face .stars path { fill: #ffe35a; } #face .stars .orbit { transform-origin: 60px 12px; animation: f-spin 1.4s linear infinite; }
 
-#face[data-f="mad"] .bob { animation: f-shake .32s ease-in-out 6; } #face[data-f="annoyed"] .bob { animation: f-shake .4s ease-in-out 2; }
-#face[data-f="mad"] .vein { animation: f-throb .6s ease-in-out infinite; }
+#face[data-f="mad"] .bob, #face[data-f="rage"] .bob { animation: f-shake .32s ease-in-out 6; } #face[data-f="rage"] .say { font-weight: 800; } #face[data-f="annoyed"] .bob { animation: f-shake .4s ease-in-out 2; }
+#face[data-f="mad"] .vein, #face[data-f="rage"] .vein { animation: f-throb .6s ease-in-out infinite; }
 @keyframes f-throb { 50% { transform: scale(1.25); } } #face .vein { transform-origin: 100px 14px; }
 /* stroked: hearts, then asleep */
 #face[data-f="pet"] .bob { animation: f-nuzzle 1.4s ease-in-out infinite; }
@@ -567,8 +567,24 @@ body.athome #composer, body.athome #jump { display: none !important; }
 #face[data-prop="pc"] .pc, #face[data-prop="books"] .books, #face[data-prop="board"] .board { display: inline; animation: f-pop .4s cubic-bezier(.34, 1.4, .5, 1); }
 @keyframes f-pop { from { opacity: 0; transform: translateY(8px); } }
 #face .chalk text { font: 600 7.6px ui-monospace, Menlo, monospace; fill: #f3f0e6; } #face .chalk .sm { font-size: 6.4px; opacity: .8; } #face .chalk path { fill: none; stroke: #f3f0e6; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-#face .pc .code { font: 700 10px ui-monospace, Menlo, monospace; fill: #7fd3ff; animation: f-z 2.8s ease-in-out infinite; } #face .pc .code + .code { animation-delay: .9s; } #face .pc .code + .code + .code { animation-delay: 1.8s; }
-#face .screenlight { fill: #7fd3ff; opacity: 0; transition: opacity .6s ease; pointer-events: none; } #face[data-prop="pc"] .screenlight { opacity: .16; }
+#face .pc .codes { animation: f-scroll 16s linear infinite; } @keyframes f-scroll { to { transform: translateY(-104px); } }
+#face .pc .cur { animation: f-boil 1s steps(1) infinite; }
+#face .pc .mon { pointer-events: auto; cursor: pointer; transform-box: fill-box; transform-origin: 50% 100%; }
+/* hitting the PC: the screen dies, then cracks, sparks and smokes */
+#face .pc .off, #face .pc .crk, #face .pc .sparks, #face .pc .pcsmoke { opacity: 0; }
+#face .pc .crk path { fill: none; stroke: #e8eef5; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+#face[data-dmg] .pc .off { opacity: 1; animation: f-tvoff .3s ease-out; } @keyframes f-tvoff { 0% { opacity: 0; } 40% { opacity: 1; fill: #e8eef5; } }
+#face[data-dmg="2"] .pc .c1, #face[data-dmg="3"] .pc .c1, #face[data-dmg="3"] .pc .c2 { opacity: 1; }
+#face[data-dmg="3"] .pc .pcsmoke { opacity: 1; } #face .pcsmoke circle { fill: rgba(110, 105, 100, .8); transform-box: fill-box; transform-origin: center; animation: f-steam 1.6s ease-out infinite; } #face .pcsmoke circle:nth-child(2) { animation-delay: .5s; } #face .pcsmoke circle:nth-child(3) { animation-delay: 1s; }
+#face .pc .sparks path { fill: none; stroke: #ffe14d; stroke-width: 2; stroke-linejoin: round; }
+#face.zap .pc .sparks { animation: f-zap .45s steps(3) forwards; } @keyframes f-zap { 0%, 66% { opacity: 1; } 100% { opacity: 0; } }
+#face.zap .pc .mon { animation: f-jolt .3s ease-out; } @keyframes f-jolt { 25% { transform: translate(-3px, 1px) rotate(-2deg); } 60% { transform: translate(2px, 0) rotate(1.4deg); } }
+/* coding: Sunny turns its back to you to face the screen (a quick spin), and types with its leaves */
+#face .backside { display: none; } #face.back .backside { display: inline; }
+#face.back .gaze, #face.back .seeds, #face.back .flush, #face.back .acc, #face.back .disk, #face.back .say { display: none; }
+#face.back .leaf { animation: f-type .22s ease-in-out infinite alternate; } #face.back .leafR { animation-delay: -.11s; } @keyframes f-type { to { translate: 0 -1.5px; } }
+#face.turning .turn { animation: f-flip .36s ease-in-out; } @keyframes f-flip { 50% { scale: .05 1; } }
+#face .screenlight { fill: #7fd3ff; opacity: 0; transition: opacity .6s ease; pointer-events: none; } 
 #face.docked[data-prop="board"] .say { top: -34px; }
 /* poked without end: a mushroom cloud, then a burnt brown Sunny with smoke, until you water it (triple tap) */
 #face .pf, #face .pb, #face .disk, #face .leaf { transition: fill 2.4s ease; } #face .stem { transition: d .7s ease, stroke 2.4s ease; }
@@ -577,11 +593,31 @@ body.athome #composer, body.athome #jump { display: none !important; }
 #face .smoke circle { fill: rgba(125, 115, 105, .75); transform-box: fill-box; transform-origin: center; animation: f-steam 2s ease-out infinite; } #face .smoke circle:nth-child(2) { animation-delay: .7s; } #face .smoke circle:nth-child(3) { animation-delay: 1.3s; }
 #face[data-x~="smoke"] .smoke { opacity: 1; }
 #face .boom { opacity: 0; } #face.booming .boom { opacity: 1; transition: none; }
-#face .boom .flash { fill: #fff3b0; opacity: 0; transform-box: fill-box; transform-origin: center; } #face.booming .flash { animation: f-flash .55s ease-out forwards; }
+#face .boom .flash { fill: #fffbe6; opacity: 0; transform-box: fill-box; transform-origin: center; } #face.booming .flash { animation: f-flash .22s ease-out forwards; }
 @keyframes f-flash { 0% { opacity: 1; transform: scale(.2); } 100% { opacity: 0; transform: scale(1.5); } }
-#face .cloud circle { fill: #ff7a2f; } #face .cloud .hot { fill: #ffd23f; } #face .cloud .col { fill: #ff9a3c; } #face .cloud .ring { fill: #ffb347; }
-#face.booming .cloud { transform-origin: 60px 152px; animation: f-cloud 2.3s cubic-bezier(.2, .8, .3, 1) forwards; }
-@keyframes f-cloud { 0% { transform: scale(.1); opacity: 1; } 22% { transform: scale(1.15) translateY(-6px); opacity: 1; } 70% { transform: scale(1.3) translateY(-16px); opacity: .9; } 100% { transform: scale(1.4) translateY(-26px); opacity: 0; } }
+#face .boom .bz { transform-box: view-box; }
+#face .burst path { stroke: #1b1b1b; stroke-width: 2.6; stroke-linejoin: round; transform-box: fill-box; transform-origin: center; }
+#face .b1 { fill: #ffe14d; } #face .b2 { fill: #ff8a1f; } #face .b3 { fill: #e8401c; }
+#face.booming .burst { animation: f-burst 1.7s cubic-bezier(.2, .9, .3, 1) forwards; transform-box: fill-box; transform-origin: center; }
+#face.booming .ba { animation: f-boil .16s steps(1) infinite; } #face.booming .bb { animation: f-boil .16s steps(1) -.08s infinite; }
+@keyframes f-boil { 50% { opacity: 0; } }
+@keyframes f-burst { 0% { transform: scale(.1) rotate(-25deg); } 16% { transform: scale(1.25) rotate(5deg); } 28% { transform: scale(1) rotate(0); } 62% { transform: scale(1.06); opacity: 1; } 100% { transform: scale(.4); opacity: 0; } }
+#face .blines path { stroke: #1b1b1b; stroke-width: 2.4; stroke-linecap: round; }
+#face .blines { opacity: 0; transform-box: fill-box; transform-origin: center; } #face.booming .blines { animation: f-blines .9s ease-out forwards; }
+@keyframes f-blines { 0% { opacity: 0; transform: scale(.5); } 12% { opacity: 1; transform: scale(1); } 60% { opacity: 1; } 100% { opacity: 0; transform: scale(1.35); } }
+#face .puffs circle { fill: #c9c4bd; stroke: #1b1b1b; stroke-width: 2.2; opacity: 0; transform-box: fill-box; transform-origin: center; }
+#face.booming .puffs circle { animation: f-puff 1.5s ease-out .55s forwards; }
+@keyframes f-puff { 0% { opacity: 1; transform: translate(0, 0) scale(.3); } 40% { opacity: 1; transform: translate(var(--px), var(--py)) scale(1.1); } 100% { opacity: 0; transform: translate(calc(var(--px) * 1.3), calc(var(--py) * 1.3 - 14px)) scale(1.35); } }
+#face .debris > g { opacity: 0; } #face .debris path, #face .debris rect { stroke: #1b1b1b; stroke-width: 1.2; }
+#face.booming .debris > g { animation: f-debris 1.1s cubic-bezier(.2, .7, .5, 1) .05s forwards; }
+@keyframes f-debris { 0% { opacity: 1; transform: translate(0, 0) rotate(0); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(540deg); } }
+#face .kb { font: 900 21px Impact, "Arial Black", "Helvetica Neue", system-ui, sans-serif; letter-spacing: -.5px; text-anchor: middle; fill: #ffe14d; stroke: #1b1b1b; stroke-width: 3.2px; paint-order: stroke; opacity: 0; transform-box: fill-box; transform-origin: center; }
+#face.booming .kb { animation: f-word 2.1s cubic-bezier(.3, 1.5, .5, 1) .12s forwards; }
+@keyframes f-word { 0% { opacity: 1; transform: scale(0) rotate(-30deg); } 18% { opacity: 1; transform: scale(1.35) rotate(-6deg); } 28% { transform: scale(1) rotate(-9deg); } 75% { opacity: 1; transform: scale(1.05) rotate(-9deg); } 100% { opacity: 0; transform: translateY(-14px) scale(1) rotate(-9deg); } }
+/* on fire: cartoon flames flicker on its head and it panics */
+#face.onfire .fire { opacity: 1; transition: none; } #face .fire .fl { transform-box: fill-box; transform-origin: 50% 100%; animation: f-flick .2s steps(2) infinite alternate; }
+@keyframes f-flick { 0% { transform: scale(1, 1) skewX(0); } 100% { transform: scale(.92, 1.2) skewX(-7deg); } }
+#face.onfire svg { animation: f-panic .24s ease-in-out infinite alternate; } @keyframes f-panic { 0% { translate: -5px 0; rotate: -4deg; } 100% { translate: 5px -2px; rotate: 4deg; } }
 #face.booming svg { animation: f-quake .07s linear 10; } @keyframes f-quake { 25% { translate: -3px 1px; } 75% { translate: 3px -1px; } }
 #face[data-f="water"] .can { opacity: 1; } #face .drops circle { fill: #7fc8ff; animation: f-drop .7s linear infinite; } #face .drops circle:nth-child(2) { animation-delay: .14s; } #face .drops circle:nth-child(3) { animation-delay: .28s; } #face .drops circle:nth-child(4) { animation-delay: .42s; } #face .drops circle:nth-child(5) { animation-delay: .56s; }
 @keyframes f-drop { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(24px); opacity: 0; } }
@@ -1081,7 +1117,7 @@ body.wall.lg #updcard { background: color-mix(in srgb, var(--card) 82%, transpar
   <span class="say"></span>
   <svg viewBox="0 0 120 160" aria-hidden="true"><defs>
     <clipPath id="sf-cl" clipPathUnits="userSpaceOnUse"><path class="fp cl"/></clipPath><clipPath id="sf-cr" clipPathUnits="userSpaceOnUse"><path class="fp cr"/></clipPath>
-    <clipPath id="sf-mc" clipPathUnits="userSpaceOnUse"><path class="fp mc"/></clipPath>
+    <clipPath id="sf-mc" clipPathUnits="userSpaceOnUse"><path class="fp mc"/></clipPath><clipPath id="sf-scr" clipPathUnits="userSpaceOnUse"><rect x="-7" y="-33" width="134" height="89"/></clipPath>
   </defs>
   <ellipse cx="60" cy="153" rx="30" ry="5" fill="rgba(0,0,0,.22)"/>
   <path class="stem" d="M60 74C58 98 62 122 60 150" stroke="#4caf47" stroke-width="5" fill="none" stroke-linecap="round"/>
@@ -1092,11 +1128,24 @@ body.wall.lg #updcard { background: color-mix(in srgb, var(--card) 82%, transpar
     <g class="chalk"><text x="-1" y="-17">f(x) = Σ wᵢxᵢ</text><text x="78" y="-17">O(n log n)</text><path d="M57 -20h13m-3-3 3 3-3 3"/><text x="-1" y="-3" class="sm">∴ ship it</text>
       <path d="M-1 62V36M-1 62h20M3 62V52M8 62V44M13 62V48M18 62V40"/><path d="M101 60C107 58 109 40 114 36S120 30 123 28M101 62h23M101 62V30"/></g>
     <rect x="-10" y="72" width="140" height="4" fill="#6b4a33"/><path class="stick" d="M88 104L124 22" stroke="#c98b59" stroke-width="2.4" stroke-linecap="round"/></g>
+  <g class="prop pc"><path d="M50 60h20l3 40H47z" fill="#2a2f3b"/><path d="M34 100h52l4 6H30z" fill="#2a2f3b"/>
+    <g class="mon"><rect x="-12" y="-46" width="144" height="108" rx="8" fill="#2a2f3b"/><rect x="-12" y="-46" width="144" height="3" rx="1.5" fill="#465068"/>
+      <rect x="-7" y="-41" width="134" height="97" rx="3" fill="#1b1f2a"/><rect x="-7" y="-41" width="134" height="8" rx="3" fill="#2b3142"/>
+      <circle cx="-2" cy="-37" r="1.5" fill="#ff5f57"/><circle cx="3" cy="-37" r="1.5" fill="#febc2e"/><circle cx="8" cy="-37" r="1.5" fill="#28c840"/><rect x="40" y="-38.4" width="40" height="2.8" rx="1.4" fill="#3c4458"/>
+      <g clip-path="url(#sf-scr)"><g class="codes"><rect x="-6" y="-27" width="10" height="2.6" rx="1.3" fill="#f78c6c"/><rect x="7" y="-27" width="26" height="2.6" rx="1.3" fill="#c792ea"/><rect x="-6" y="-21.8" width="9" height="2.6" rx="1.3" fill="#c3e88d"/><rect x="6" y="-21.8" width="24" height="2.6" rx="1.3" fill="#c792ea"/><rect x="33" y="-21.8" width="22" height="2.6" rx="1.3" fill="#82aaff"/><rect x="-6" y="-16.6" width="19" height="2.6" rx="1.3" fill="#f78c6c"/><rect x="-6" y="-11.4" width="8" height="2.6" rx="1.3" fill="#89ddff"/><rect x="0" y="-6.2" width="24" height="2.6" rx="1.3" fill="#c792ea"/><rect x="0" y="-1" width="26" height="2.6" rx="1.3" fill="#89ddff"/><rect x="29" y="-1" width="7" height="2.6" rx="1.3" fill="#89ddff"/><rect x="39" y="-1" width="24" height="2.6" rx="1.3" fill="#f78c6c"/><rect x="-6" y="4.2" width="7" height="2.6" rx="1.3" fill="#89ddff"/><rect x="-6" y="9.4" width="19" height="2.6" rx="1.3" fill="#82aaff"/><rect x="16" y="9.4" width="23" height="2.6" rx="1.3" fill="#c792ea"/><rect x="-6" y="14.6" width="11" height="2.6" rx="1.3" fill="#c792ea"/><rect x="8" y="14.6" width="24" height="2.6" rx="1.3" fill="#89ddff"/><rect x="35" y="14.6" width="26" height="2.6" rx="1.3" fill="#82aaff"/><rect x="-6" y="19.8" width="23" height="2.6" rx="1.3" fill="#ffcb6b"/><rect x="-6" y="25" width="7" height="2.6" rx="1.3" fill="#89ddff"/><rect x="4" y="25" width="12" height="2.6" rx="1.3" fill="#f78c6c"/><rect x="19" y="25" width="23" height="2.6" rx="1.3" fill="#f78c6c"/><rect x="-6" y="30.2" width="24" height="2.6" rx="1.3" fill="#f78c6c"/><rect x="21" y="30.2" width="17" height="2.6" rx="1.3" fill="#c3e88d"/><rect x="-6" y="35.4" width="13" height="2.6" rx="1.3" fill="#c792ea"/><rect x="-6" y="40.6" width="21" height="2.6" rx="1.3" fill="#c3e88d"/><rect x="18" y="40.6" width="20" height="2.6" rx="1.3" fill="#c3e88d"/><rect x="41" y="40.6" width="25" height="2.6" rx="1.3" fill="#c792ea"/><rect x="-6" y="45.8" width="19" height="2.6" rx="1.3" fill="#82aaff"/><rect x="16" y="45.8" width="16" height="2.6" rx="1.3" fill="#82aaff"/><rect x="35" y="45.8" width="21" height="2.6" rx="1.3" fill="#f78c6c"/><rect x="-6" y="51" width="8" height="2.6" rx="1.3" fill="#7a869a"/><rect x="5" y="51" width="23" height="2.6" rx="1.3" fill="#89ddff"/><rect x="31" y="51" width="16" height="2.6" rx="1.3" fill="#c3e88d"/><rect x="-6" y="56.2" width="21" height="2.6" rx="1.3" fill="#89ddff"/><rect x="18" y="56.2" width="20" height="2.6" rx="1.3" fill="#c792ea"/><rect x="41" y="56.2" width="8" height="2.6" rx="1.3" fill="#c3e88d"/><rect x="0" y="61.4" width="8" height="2.6" rx="1.3" fill="#c792ea"/><rect x="11" y="61.4" width="15" height="2.6" rx="1.3" fill="#ffcb6b"/><rect x="29" y="61.4" width="24" height="2.6" rx="1.3" fill="#ffcb6b"/><rect x="6" y="66.6" width="18" height="2.6" rx="1.3" fill="#ffcb6b"/><rect x="27" y="66.6" width="17" height="2.6" rx="1.3" fill="#c792ea"/><rect x="12" y="71.8" width="11" height="2.6" rx="1.3" fill="#89ddff"/><rect x="26" y="71.8" width="9" height="2.6" rx="1.3" fill="#f78c6c"/><g transform="translate(0 104)"><rect x="-6" y="-27" width="10" height="2.6" rx="1.3" fill="#f78c6c"/><rect x="7" y="-27" width="26" height="2.6" rx="1.3" fill="#c792ea"/><rect x="-6" y="-21.8" width="9" height="2.6" rx="1.3" fill="#c3e88d"/><rect x="6" y="-21.8" width="24" height="2.6" rx="1.3" fill="#c792ea"/><rect x="33" y="-21.8" width="22" height="2.6" rx="1.3" fill="#82aaff"/><rect x="-6" y="-16.6" width="19" height="2.6" rx="1.3" fill="#f78c6c"/><rect x="-6" y="-11.4" width="8" height="2.6" rx="1.3" fill="#89ddff"/><rect x="0" y="-6.2" width="24" height="2.6" rx="1.3" fill="#c792ea"/><rect x="0" y="-1" width="26" height="2.6" rx="1.3" fill="#89ddff"/><rect x="29" y="-1" width="7" height="2.6" rx="1.3" fill="#89ddff"/><rect x="39" y="-1" width="24" height="2.6" rx="1.3" fill="#f78c6c"/><rect x="-6" y="4.2" width="7" height="2.6" rx="1.3" fill="#89ddff"/><rect x="-6" y="9.4" width="19" height="2.6" rx="1.3" fill="#82aaff"/><rect x="16" y="9.4" width="23" height="2.6" rx="1.3" fill="#c792ea"/><rect x="-6" y="14.6" width="11" height="2.6" rx="1.3" fill="#c792ea"/><rect x="8" y="14.6" width="24" height="2.6" rx="1.3" fill="#89ddff"/><rect x="35" y="14.6" width="26" height="2.6" rx="1.3" fill="#82aaff"/><rect x="-6" y="19.8" width="23" height="2.6" rx="1.3" fill="#ffcb6b"/><rect x="-6" y="25" width="7" height="2.6" rx="1.3" fill="#89ddff"/><rect x="4" y="25" width="12" height="2.6" rx="1.3" fill="#f78c6c"/><rect x="19" y="25" width="23" height="2.6" rx="1.3" fill="#f78c6c"/><rect x="-6" y="30.2" width="24" height="2.6" rx="1.3" fill="#f78c6c"/><rect x="21" y="30.2" width="17" height="2.6" rx="1.3" fill="#c3e88d"/><rect x="-6" y="35.4" width="13" height="2.6" rx="1.3" fill="#c792ea"/><rect x="-6" y="40.6" width="21" height="2.6" rx="1.3" fill="#c3e88d"/><rect x="18" y="40.6" width="20" height="2.6" rx="1.3" fill="#c3e88d"/><rect x="41" y="40.6" width="25" height="2.6" rx="1.3" fill="#c792ea"/><rect x="-6" y="45.8" width="19" height="2.6" rx="1.3" fill="#82aaff"/><rect x="16" y="45.8" width="16" height="2.6" rx="1.3" fill="#82aaff"/><rect x="35" y="45.8" width="21" height="2.6" rx="1.3" fill="#f78c6c"/><rect x="-6" y="51" width="8" height="2.6" rx="1.3" fill="#7a869a"/><rect x="5" y="51" width="23" height="2.6" rx="1.3" fill="#89ddff"/><rect x="31" y="51" width="16" height="2.6" rx="1.3" fill="#c3e88d"/><rect x="-6" y="56.2" width="21" height="2.6" rx="1.3" fill="#89ddff"/><rect x="18" y="56.2" width="20" height="2.6" rx="1.3" fill="#c792ea"/><rect x="41" y="56.2" width="8" height="2.6" rx="1.3" fill="#c3e88d"/><rect x="0" y="61.4" width="8" height="2.6" rx="1.3" fill="#c792ea"/><rect x="11" y="61.4" width="15" height="2.6" rx="1.3" fill="#ffcb6b"/><rect x="29" y="61.4" width="24" height="2.6" rx="1.3" fill="#ffcb6b"/><rect x="6" y="66.6" width="18" height="2.6" rx="1.3" fill="#ffcb6b"/><rect x="27" y="66.6" width="17" height="2.6" rx="1.3" fill="#c792ea"/><rect x="12" y="71.8" width="11" height="2.6" rx="1.3" fill="#89ddff"/><rect x="26" y="71.8" width="9" height="2.6" rx="1.3" fill="#f78c6c"/></g></g></g>
+      <rect class="cur" x="100" y="-25" width="2" height="4" fill="#ffd01f"/>
+      <rect class="off" x="-7" y="-41" width="134" height="97" rx="3" fill="#07080b"/>
+      <g class="crk c1"><path d="M30 2L18 -14L10 -30M30 2L46 -20L50 -38M30 2L8 6L-6 12M30 2L22 22L14 40M30 2L52 10L66 4"/><path d="M24 -6L34 -4M40 -10L38 4M18 6L20 16M36 10L28 14"/></g>
+      <g class="crk c2"><path d="M96 -10L84 -28L86 -40M96 -10L118 -26M96 -10L124 2M96 -10L106 16L104 40M96 -10L76 -2L66 4M84 -28L72 -30M118 -26L124 -36"/><path d="M-6 -20L10 -30M120 30L104 40"/></g>
+      <g class="sparks"><path d="M30 2l6-8 2 5 6-7M30 2l-7-6 1 6-8-3M30 2l3 9 3-4 3 8"/></g>
+      <circle cx="126" cy="58" r="1.3" fill="#5cf"/></g>
+    <g class="pcsmoke"><circle cx="20" cy="-48" r="5"/><circle cx="34" cy="-54" r="6"/><circle cx="92" cy="-50" r="5"/></g></g>
   <g class="head"><g class="turn"><g class="bob">
     <g class="petals"><g class="spin"><g class="pb" fill="#ffa61a"><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(15 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(45 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(75 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(105 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(135 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(165 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(195 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(225 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(255 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(285 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(315 60 56)"/><path d="M60 42C52 35 52.4 21.5 60 16.6C67.6 21.5 68 35 60 42Z" transform="rotate(345 60 56)"/></g><g class="pf" fill="#ffd01f"><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(0 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(30 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(60 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(90 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(120 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(150 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(180 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(210 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(240 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(270 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(300 60 56)"/><path d="M60 41C52.6 34.5 53 22.5 60 18.4C67 22.5 67.4 34.5 60 41Z" transform="rotate(330 60 56)"/></g></g></g>
     <g class="acc phones"><path class="band" d="M23 60C23 6 97 6 97 60"/><rect x="15.5" y="50" width="11" height="18" rx="5"/><rect x="93.5" y="50" width="11" height="18" rx="5"/></g>
     <circle class="disk" cx="60" cy="56" r="21" fill="#7b4a2a"/><circle class="flush" cx="60" cy="56" r="21"/><circle class="screenlight" cx="60" cy="56" r="21"/>
-    <g fill="#5a341c" opacity=".55"><circle cx="75.5" cy="56.0" r="1"/><circle cx="73.4" cy="63.8" r="1"/><circle cx="67.7" cy="69.4" r="1"/><circle cx="60.0" cy="71.5" r="1"/><circle cx="52.2" cy="69.4" r="1"/><circle cx="46.6" cy="63.7" r="1"/><circle cx="44.5" cy="56.0" r="1"/><circle cx="46.6" cy="48.2" r="1"/><circle cx="52.3" cy="42.6" r="1"/><circle cx="60.0" cy="40.5" r="1"/><circle cx="67.8" cy="42.6" r="1"/><circle cx="73.4" cy="48.3" r="1"/></g>
+    <g class="backside"><path d="M56.6 39.3L60 28L63.4 39.3ZM64.2 39.5L72.1 30.8L70.3 42.5ZM70.9 43L81.9 38.5L75.1 48.3ZM75.5 49L87.3 49.8L77 55.6ZM77 56.4L87.3 62.2L75.5 63ZM75.1 63.7L81.9 73.5L70.9 69ZM70.3 69.5L72.1 81.2L64.2 72.5ZM63.4 72.7L60 84L56.6 72.7ZM55.8 72.5L47.9 81.2L49.7 69.5ZM49.1 69L38.1 73.5L44.9 63.7ZM44.5 63L32.7 62.2L43 56.4ZM43 55.6L32.7 49.8L44.5 49ZM44.9 48.3L38.1 38.5L49.1 43ZM49.7 42.5L47.9 30.8L55.8 39.5Z" fill="#3f8f3a"/><circle cx="60" cy="56" r="19.5" fill="#4caf47"/><path d="M50 50q10-6 20 0" stroke="#6fd062" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="60" cy="58" r="4.5" fill="#3f8f3a"/></g>
+    <g class="seeds" fill="#5a341c" opacity=".55"><circle cx="75.5" cy="56.0" r="1"/><circle cx="73.4" cy="63.8" r="1"/><circle cx="67.7" cy="69.4" r="1"/><circle cx="60.0" cy="71.5" r="1"/><circle cx="52.2" cy="69.4" r="1"/><circle cx="46.6" cy="63.7" r="1"/><circle cx="44.5" cy="56.0" r="1"/><circle cx="46.6" cy="48.2" r="1"/><circle cx="52.3" cy="42.6" r="1"/><circle cx="60.0" cy="40.5" r="1"/><circle cx="67.8" cy="42.6" r="1"/><circle cx="73.4" cy="48.3" r="1"/></g>
     <g class="gaze"><g transform="translate(36.96 33.6) scale(.72)">
       <g class="brows" transform="matrix(1.22 0 0 1 -7 -5)"><path class="fp brow bl"/><path class="fp brow br"/></g>
       <g class="eyes">
@@ -1110,20 +1159,19 @@ body.wall.lg #updcard { background: color-mix(in srgb, var(--card) 82%, transpar
       <path class="fx tear" d="M47 34c-1.6 2.6-2.4 4.2-2.4 5.3a2.4 2.4 0 0 0 4.8 0c0-1.1-.8-2.7-2.4-5.3z"/>
     </g></g>
     <path class="fx sweat" d="M84 30c-2 3.2-3 5.2-3 6.6a3 3 0 0 0 6 0c0-1.4-1-3.4-3-6.6z"/>
+    <g class="fx fire"><g transform="translate(30 40) scale(0.9)"><g class="fl" style="animation-delay:-0s"><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" fill="#ff5a1a" stroke="#1b1b1b" stroke-width="1.6" stroke-linejoin="round"/><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" transform="translate(0.5 -1) scale(.55)" fill="#ffd23f"/></g></g><g transform="translate(44 24) scale(1.15)"><g class="fl" style="animation-delay:-0.07s"><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" fill="#ff5a1a" stroke="#1b1b1b" stroke-width="1.6" stroke-linejoin="round"/><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" transform="translate(0.5 -1) scale(.55)" fill="#ffd23f"/></g></g><g transform="translate(60 18) scale(1.35)"><g class="fl" style="animation-delay:-0.13s"><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" fill="#ff5a1a" stroke="#1b1b1b" stroke-width="1.6" stroke-linejoin="round"/><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" transform="translate(0.5 -1) scale(.55)" fill="#ffd23f"/></g></g><g transform="translate(76 24) scale(1.15)"><g class="fl" style="animation-delay:-0.05s"><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" fill="#ff5a1a" stroke="#1b1b1b" stroke-width="1.6" stroke-linejoin="round"/><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" transform="translate(0.5 -1) scale(.55)" fill="#ffd23f"/></g></g><g transform="translate(90 40) scale(0.9)"><g class="fl" style="animation-delay:-0.1s"><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" fill="#ff5a1a" stroke="#1b1b1b" stroke-width="1.6" stroke-linejoin="round"/><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" transform="translate(0.5 -1) scale(.55)" fill="#ffd23f"/></g></g></g>
   </g></g></g>
-  <g class="prop pc"><rect x="-14" y="146" width="148" height="7" rx="2" fill="#8a5a36"/><rect x="53" y="130" width="14" height="17" fill="#3a3f4b"/><rect x="40" y="143" width="40" height="4" rx="2" fill="#3a3f4b"/>
-    <rect x="-12" y="82" width="144" height="52" rx="5" fill="#2f3441"/><rect x="-8" y="86" width="136" height="44" rx="3" fill="#3a4050"/><path d="M-9 82.5h138" stroke="#7fd3ff" stroke-width="1.6" stroke-linecap="round"/>
-    <g transform="translate(60 108)"><circle r="6.5" fill="#ffd01f"/><circle r="2.8" fill="#7b4a2a"/></g>
-    <text class="code" x="-10" y="74">{ }</text><text class="code" x="116" y="70">&lt;/&gt;</text><text class="code" x="104" y="50">;</text></g>
   <g class="prop books"><path d="M27 90Q44 85 60 92Q76 85 93 90V117Q76 112 60 119Q44 112 27 117Z" fill="#3b6fd8"/>
     <path d="M30 89Q45 85 60 91V115Q45 109 30 113Z" fill="#fff6e0"/><path d="M90 89Q75 85 60 91V115Q75 109 90 113Z" fill="#fdf0d2"/>
     <path d="M35 95q11-3 20 0M35 100q11-3 20 0M35 105q11-3 20 0M65 95q10-3 20 0M65 100q10-3 20 0M65 105q10-3 20 0" stroke="#c9b48e" stroke-width="1.2" fill="none" stroke-linecap="round"/>
     <rect x="86" y="140" width="34" height="8" rx="1.5" fill="#e4572e"/><rect x="89" y="132" width="30" height="8" rx="1.5" fill="#46a86b"/><rect x="87" y="124" width="31" height="8" rx="1.5" fill="#3b82c4"/>
     <path d="M91 128h22M93 136h20M90 144h24" stroke="rgba(255,255,255,.5)" stroke-width="1"/></g>
-  <g class="fx boom"><circle class="flash" cx="60" cy="62" r="80"/>
-    <g class="cloud"><path class="col" d="M49 152C52 122 47 100 52 66H68C73 100 68 122 71 152Z"/><ellipse class="ring" cx="60" cy="94" rx="27" ry="7"/>
-      <circle cx="60" cy="36" r="28"/><circle cx="33" cy="44" r="20"/><circle cx="87" cy="44" r="20"/><circle cx="45" cy="18" r="20"/><circle cx="75" cy="18" r="20"/><circle cx="60" cy="6" r="18"/>
-      <circle class="hot" cx="60" cy="38" r="16"/><circle class="hot" cx="43" cy="28" r="10"/><circle class="hot" cx="77" cy="28" r="10"/></g></g>
+  <g class="fx boom"><g class="bz"><circle class="flash" cx="60" cy="56" r="90"/>
+    <g class="blines"><path d="M65 6.2L67.6 -19.6"/><path d="M86.1 13.3L99.6 -8.8"/><path d="M102 28.9L123.9 14.8"/><path d="M109.6 49.8L135.4 46.6"/><path d="M107.4 71.9L132 80.2"/><path d="M95.8 90.9L114.4 109.1"/><path d="M77.1 103L86 127.4"/><path d="M55 105.8L52.4 131.6"/><path d="M33.9 98.7L20.4 120.8"/><path d="M18 83.1L-3.9 97.2"/><path d="M10.4 62.2L-15.4 65.4"/><path d="M12.6 40.1L-12 31.8"/><path d="M24.2 21.1L5.6 2.9"/><path d="M42.9 9L34 -15.4"/></g>
+    <g class="puffs"><circle style="--px:10px;--py:-26px" cx="60" cy="56" r="13"/><circle style="--px:30.1px;--py:-12.7px" cx="60" cy="56" r="11"/><circle style="--px:32.5px;--py:8px" cx="60" cy="56" r="14"/><circle style="--px:15.9px;--py:24.1px" cx="60" cy="56" r="12"/><circle style="--px:-10px;--py:26px" cx="60" cy="56" r="13"/><circle style="--px:-30.1px;--py:12.7px" cx="60" cy="56" r="10"/><circle style="--px:-32.5px;--py:-8px" cx="60" cy="56" r="14"/><circle style="--px:-15.9px;--py:-24.1px" cx="60" cy="56" r="12"/></g>
+    <g class="burst"><path class="b1 ba" d="M60 3L69 19.3L90.2 -1.6L80.8 32.5L109.3 22L91.3 44.1L122.5 48.4L96.9 60.5L108.8 74.5L83.8 72.4L104.1 105.7L75.5 85.5L75.6 119.1L60 84.6L45.9 113.2L43.1 88.2L23.7 97L28 78.1L-3.3 80L31.3 59.5L9.5 49.9L27.8 43.8L3.7 17.1L38.3 31.5L34.6 7.7L52.1 23.8Z"/><path class="b1 bb" d="M68.5 -14.5L73.3 20.7L90.2 12.2L81.4 37L120.8 24L94.5 47.5L125.4 55.9L90.1 63.4L116.8 85.7L85.6 78.6L96.2 108.3L70.4 83.5L67.4 116.2L56.2 87.6L36.5 118.1L38.3 87.5L7 103.1L30.4 71.6L0.9 70.6L29.4 56L8.7 43.4L35.2 43L14.1 15.4L42.3 30.4L38.8 0.3L55.5 19.1Z"/><path class="b2" d="M67.6 18.3L70.4 36.3L88.1 27.1L79.8 44.8L102.6 46.1L78.9 57.1L93.4 67.9L79.7 70.3L83.7 86.7L67.3 74.8L64.2 104.5L55.7 77.4L38.3 97.1L44.8 71.7L21.8 77.6L41 60.4L16.3 53.5L36.8 47.7L25.8 31.1L45.5 37.2L43.9 14.7L58.4 37.1Z"/><path class="b3" d="M60 32.2L63.6 46.2L76.2 36.7L69.2 50.7L82.1 52.1L71.4 58L85.5 70.7L68.5 66.1L69.6 82.5L60 66.9L51 80.7L52.8 64.5L39.8 67.6L49.7 57.8L36.7 51.9L48.2 49.2L41.5 34L55.5 43.6Z"/></g>
+    <g class="debris"><g style="--dx:17.3px;--dy:-37.8px"><g transform="translate(60 56)"><path d="M-3 0C-3 -5 3 -5 3 0C3 5 -3 5 -3 0Z" fill="#ffd01f"/></g></g><g style="--dx:64.7px;--dy:-23.6px"><g transform="translate(60 56)"><rect x="-3" y="-2" width="6" height="4" fill="#3a4050"/></g></g><g style="--dx:97.8px;--dy:23.7px"><g transform="translate(60 56)"><path d="M-3 3L0 -4L3 3Z" fill="#9fd8ff"/></g></g><g style="--dx:59.2px;--dy:67.4px"><g transform="translate(60 56)"><rect x="-2" y="-2" width="4" height="4" fill="#ff8a1f"/></g></g><g style="--dx:31px;--dy:108.1px"><g transform="translate(60 56)"><path d="M-3 0C-3 -5 3 -5 3 0C3 5 -3 5 -3 0Z" fill="#ffd01f"/></g></g><g style="--dx:-24.2px;--dy:125px"><g transform="translate(60 56)"><rect x="-3" y="-2" width="6" height="4" fill="#3a4050"/></g></g><g style="--dx:-53.9px;--dy:74.7px"><g transform="translate(60 56)"><path d="M-3 3L0 -4L3 3Z" fill="#9fd8ff"/></g></g><g style="--dx:-83.8px;--dy:35.4px"><g transform="translate(60 56)"><rect x="-2" y="-2" width="4" height="4" fill="#ff8a1f"/></g></g><g style="--dx:-82.8px;--dy:-22.4px"><g transform="translate(60 56)"><path d="M-3 0C-3 -5 3 -5 3 0C3 5 -3 5 -3 0Z" fill="#ffd01f"/></g></g><g style="--dx:-25.9px;--dy:-35.1px"><g transform="translate(60 56)"><rect x="-3" y="-2" width="6" height="4" fill="#3a4050"/></g></g></g>
+    <text class="kb" x="60" y="62">KA-BOOM!</text></g></g>
   <g class="fx smoke"><circle cx="44" cy="18" r="4"/><circle cx="62" cy="12" r="5"/><circle cx="78" cy="18" r="4"/></g>
   <g class="fx can"><g transform="rotate(-28 104 -6)"><rect x="92" y="-16" width="24" height="18" rx="3" fill="#4fa3e3"/><path d="M93 -10L74 -20" stroke="#4fa3e3" stroke-width="4" stroke-linecap="round"/>
       <path d="M116 -13c7 0 7 11 0 11" stroke="#2f7fc0" stroke-width="3" fill="none"/><rect x="95" y="-13" width="18" height="3" rx="1.5" fill="rgba(255,255,255,.35)"/></g>
@@ -3494,6 +3542,8 @@ const FACES = {
   bye:        F(['arc', 'open'], 'smile', 'up', '', ['Into the box! 👋', 'Going to my box 📦', 'Ping me when you need me']),
   hello:      F('big', 'grin', 'high', 'spark', ['Hi! 👋']),
   boom:       F('shock', 'wow', 'high', '', ['💥 KABOOM!', 'Kernel panic!', 'rage.exe → core dumped']),
+  rage:       F('glare', 'grit', 'angry', 'vein steam', ['WHAT THE #@$%?!', 'F*** ME, MY SCREEN!', 'Oh for ****’s sake!']),
+  scream:     F('shock', 'wow', 'high', 'sweat', ['AAAAAAHHH!! 🔥', "I'M ON FIRE!!", 'HOT HOT HOT HOT!', 'WATER!! WATER!!']),
   burnt:      F('dot', 'wavy', 'worry', 'smoke', ["…ow", "I'm toast 🍞", 'Segmentation fault (core dumped)', 'Water… please… (triple-tap me)']),
   water:      F('arc', 'o', null, '', ['Ahh… 💧', 'Glug glug…', 'Hydrating…']),
 };
@@ -3521,7 +3571,7 @@ const POSE = {
   look: [0, 0, 1, 0, 0], yawn: [4, 3, .94, 0, .1], nerd: [-7, -1, 1.04, .3, 0],
   poke: [0, -3, 1.08, .5, 0], annoyed: [0, 0, 1.05, -.4, 0], mad: [0, -2, 1.2, -.8, 0], sulk: [-14, 4, .93, -.6, .1],
   pet: [12, 1, 1.1, .9, 0], doze: [20, 9, .9, -.4, .15], startle: [0, -7, 1.24, 1, 0], twirl: [0, -4, 1.16, 1, 0],
-  dizzy: [-8, 2, 1, -.2, 0], bye: [-6, -2, 1.06, 1, 0], hello: [-6, -5, 1.16, 1, 0], boom: [0, -8, 1.3, 1, 0], burnt: [18, 11, .82, -1, 0], water: [-10, -3, 1.08, .8, 0],
+  dizzy: [-8, 2, 1, -.2, 0], bye: [-6, -2, 1.06, 1, 0], hello: [-6, -5, 1.16, 1, 0], boom: [0, -8, 1.3, 1, 0], rage: [0, -3, 1.25, -.9, 0], scream: [0, -7, 1.3, 1, 0], burnt: [18, 11, .82, -1, 0], water: [-10, -3, 1.08, .8, 0],
 };
 function facePose(name) {
   const [tilt, drop, spread, leaves, wilt] = POSE[name] || POSE.calm;
@@ -3648,8 +3698,8 @@ function faceExplains() {
   const t = last.textContent; return t.length > 900 && last.querySelectorAll('h1, h2, h3, li, pre, table').length >= 3;
 }
 function facePropFor(m) {
-  if (['twirl', 'dizzy', 'bye', 'hello', 'startle', 'boom', 'burnt', 'water'].includes(m) || faceEl.classList.contains('drag')) return '';
-  if (mood === 'work') return faceActivity();
+  if (['twirl', 'dizzy', 'bye', 'hello', 'startle', 'boom', 'burnt', 'water', 'scream'].includes(m) || faceEl.classList.contains('drag')) return '';
+  if (mood === 'work') { const a = faceActivity(); return a === 'pc' && pcDead ? '' : a; }
   if (faceTone && Date.now() - faceToneAt < 20000 && faceExplains()) return 'board';
   return '';
 }
@@ -3662,9 +3712,16 @@ function faceUpdate(force) {
   faceWatch(); facePlace();
   const m = faceMood(), prop = facePropFor(m);
   if (prop !== (faceEl.dataset.prop || '')) { faceEl.dataset.prop = prop; faceAcc(); faceAim(); }
+  faceTurn(prop === 'pc' && !(faceReact && Date.now() < faceReact.until) && !faceBurnt); // coding: its back to you, facing the screen
   if (m === faceNow && force !== true) return;
   faceNow = m; faceDraw(m, faceReact && faceReact.name === m ? faceReact.say : null);
   if (!FACE_QUIET.includes(m)) faceTalk(m === 'nerd' ? 5000 : 2600);
+}
+let faceBackWant = false;
+function faceTurn(back) { // a quick spin, and the face (or the back of its head) shows halfway round
+  if (back === faceBackWant) return; faceBackWant = back;
+  faceEl.classList.remove('turning'); void faceEl.offsetWidth; faceEl.classList.add('turning');
+  setTimeout(() => faceEl.classList.toggle('back', faceBackWant), 170); setTimeout(() => faceEl.classList.remove('turning'), 380);
 }
 function faceTalk(ms) { faceEl.classList.add('saying'); clearTimeout(faceSay); faceSay = setTimeout(() => faceEl.classList.remove('saying'), ms); }
 function faceBlink() {
@@ -3746,14 +3803,41 @@ function faceShow() {
 // Hold it down: it waves goodbye and goes away (Appearance, or Look on a phone, brings it back).
 let faceTaps = [], faceHold = 0, faceHoldT = 0, faceBurnt = !!LS.get('sunnyBurnt', false);
 faceEl.classList.toggle('burnt', faceBurnt);
-function faceBoom() { // a mushroom cloud, and it comes out of it burnt
-  faceTaps = []; faceEl.classList.remove('booming'); void faceEl.offsetWidth; faceEl.classList.add('booming');
+function boomAt(dy) { // the cartoon blast, centred on Sunny's head (0) or higher up on the PC's screen
+  fq('.boom .bz').setAttribute('transform', `translate(0 ${dy})`);
+  faceEl.classList.remove('booming'); void faceEl.offsetWidth; faceEl.classList.add('booming');
+  clearTimeout(boomAt.t); boomAt.t = setTimeout(() => faceEl.classList.remove('booming'), 2400);
+}
+function faceBoom() { // poked without end: it blows up, and comes out of it burnt
+  faceTaps = []; boomAt(0);
   faceFeel('boom', 2300);
   setTimeout(() => { faceBurnt = true; LS.set('sunnyBurnt', true); faceEl.classList.add('burnt'); }, 450);
-  setTimeout(() => { faceEl.classList.remove('booming'); faceUpdate(true); }, 2400);
+  setTimeout(() => faceUpdate(true), 2400);
 }
-function faceWater() { // a watering can pours over it; a burnt Sunny turns back to yellow as it drinks
-  faceTaps = []; const was = faceBurnt;
+// Hitting its PC while it codes: the first hit kills the screen and Sunny loses it (starred-out swearing); then the screen
+// cracks, sparks and smokes; the fourth hit blows the PC up and sets Sunny on fire. Left alone for 30 s, the PC reboots.
+let pcDmg = 0, pcDead = false, pcT = 0;
+const PC_SWEAR = [
+  ['WHAT THE #@$%?!', 'MY SCREEN!! You absolute ****!', 'F***! My unsaved code!', 'Are you ******* kidding me?!'],
+  ['STOP HITTING MY ******* PC!', '$#!% $#!% $#!%!!', 'That was a $2,000 monitor, you ****!', 'Oh for ****’s sake, it’s CRACKED!'],
+  ["IT'S SMOKING!! @#$%&!", 'ONE MORE AND IT BLOWS! ****!', "Don't you ******* dare…", 'git push --force YOUR FACE! #@$%!'],
+];
+function pcHit() {
+  if (pcDead || faceBurnt || faceEl.dataset.prop !== 'pc') return;
+  pcDmg++; clearTimeout(pcT); faceTaps = [];
+  faceEl.dataset.dmg = Math.min(pcDmg, 3);
+  faceEl.classList.remove('zap'); void faceEl.offsetWidth; faceEl.classList.add('zap'); setTimeout(() => faceEl.classList.remove('zap'), 500);
+  if (pcDmg >= 4) return pcBoom();
+  faceFeel('rage', 5200, PC_SWEAR[pcDmg - 1], 'sulk');
+  pcT = setTimeout(() => { pcDmg = 0; delete faceEl.dataset.dmg; if (faceEl.dataset.prop === 'pc') faceFeel('relieved', 2800, ['Phew… it rebooted', "Back online. Don't. Touch. It."]); }, 30000);
+}
+function pcBoom() {
+  clearTimeout(pcT); pcDead = true; pcDmg = 0; boomAt(-48);
+  setTimeout(() => { delete faceEl.dataset.dmg; faceBurnt = true; LS.set('sunnyBurnt', true); faceEl.classList.add('burnt', 'onfire'); faceFeel('scream', 4400); }, 300);
+  setTimeout(() => { faceEl.classList.remove('onfire'); faceUpdate(true); }, 4700);
+}
+function faceWater() { // a watering can pours over it; a burnt Sunny turns back to yellow as it drinks (and gets a new PC)
+  faceTaps = []; const was = faceBurnt; pcDead = false; pcDmg = 0; clearTimeout(pcT); delete faceEl.dataset.dmg;
   faceFeel('water', 2800);
   setTimeout(() => { faceBurnt = false; LS.set('sunnyBurnt', false); faceEl.classList.remove('burnt'); }, 700);
   setTimeout(() => faceFeel('happy', 3200, was ? ['Fully restored ✨', 'git checkout -- sunny 🌻', 'Back from the dead! Thanks!'] : ['Ahh, refreshing!', 'Thanks for the water 💧']), 2900);
@@ -3796,7 +3880,7 @@ function faceGoodbye() {
 faceEl.addEventListener('contextmenu', e => e.preventDefault());
 faceEl.addEventListener('pointerdown', e => {
   if (e.button > 0) return;
-  faceDrag = { x: e.clientX, y: e.clientY, l: faceEl.offsetLeft, t: faceEl.offsetTop, moved: false, mode: '', head: faceOnHead(e.clientX, e.clientY), touch: e.pointerType !== 'mouse', px: e.clientX, dir: 0, flips: [] };
+  faceDrag = { x: e.clientX, y: e.clientY, l: faceEl.offsetLeft, t: faceEl.offsetTop, moved: false, mode: '', pc: !!e.target.closest('.pc'), head: !e.target.closest('.pc') && faceOnHead(e.clientX, e.clientY), touch: e.pointerType !== 'mouse', px: e.clientX, dir: 0, flips: [] };
   faceEl.setPointerCapture(e.pointerId);
   clearTimeout(faceHold); clearTimeout(faceHoldT);
   faceHoldT = setTimeout(() => { if (faceDrag && !faceDrag.moved) faceEl.classList.add('holding'); }, 260);
@@ -3839,6 +3923,7 @@ function faceRelease(tap, e) {
     ap[wide() ? 'face' : 'facePhone'] = { x: cx / innerWidth, y: cy / innerHeight }; LS.set('appearance', ap); facePlace(); return;
   }
   if (D.moved || !tap) return; // a stroke, or a cancelled touch
+  if (D.pc) return pcHit();
   faceTap();
 }
 faceEl.addEventListener('pointerup', () => faceRelease(true));

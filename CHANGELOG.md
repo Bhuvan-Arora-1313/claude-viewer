@@ -8,6 +8,13 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.9.0 — Sunny's PC (2026-12-10)
+
+- **A real PC.** While Claude writes code, Sunny sits at a big monitor with a code editor on it: colourful lines scroll as it types and a cursor blinks.
+- **Its back to you.** Sunny turns round to face the screen while it codes. Tap Sunny and it spins back round, irritated, then returns to the screen.
+- **Don't touch the PC.** The first tap on the monitor kills the screen and Sunny loses it, turning red and swearing (starred out). More taps crack the screen, throw sparks and make it smoke. The fourth blows the PC up and sets Sunny on fire; it screams and ends up burnt. Leave the PC alone for 30 seconds and it reboots instead. A triple tap (watering) brings back Sunny and a new PC.
+- **Cartoon explosions.** The mushroom cloud is gone. Explosions are now a cartoon blast: a jagged burst with thick outlines that flickers, a KA-BOOM!, impact lines, outlined smoke puffs and flying debris.
+
 ## 1.8.0 — Moving scenes on the phone (2026-12-10)
 
 - **The video wallpapers now move on a phone too.** Before, a phone only ever showed a still picture of each scene. Each scene now also has a phone copy: a 40-second portrait loop of about 10 MB that loops seamlessly. A phone shows the scene's picture straight away, downloads the loop in the background, and then fades into the moving scene. It plays from the phone's memory, so slow Wi-Fi can't make it stutter.
