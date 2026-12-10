@@ -708,6 +708,32 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
 .toast { position: fixed; bottom: 20px; right: 20px; background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.on { opacity: 1; }
 
+/* Settings: accounts and updates */
+#setdlg { position: fixed; inset: 0; z-index: 41; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 16px; }
+#setdlg[hidden], #updcard[hidden] { display: none; }
+#setdlg .dlg { width: min(620px, 100%); }
+#setwelcome { margin: 0 0 4px; } .sethint { margin: 0 0 8px; line-height: 1.5; } .sethint code { font: 11.5px var(--mono); }
+.accrow { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; background: color-mix(in srgb, var(--card) 70%, transparent); display: grid; grid-template-columns: auto 1fr auto; gap: 8px 10px; align-items: center; }
+.accrow .acct { font-size: 11px; padding: 4px 6px; }
+.accrow input { width: 100%; font: inherit; font-size: 13.5px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; outline: none; min-width: 0; }
+.accrow input:focus { border-color: var(--accent); } .accrow input.mono { font: 12.5px var(--mono); }
+.accrow label { grid-column: 1 / -1; display: grid; gap: 3px; font-size: 11.5px; color: var(--muted); }
+.accrow .rm { color: var(--err); padding: 4px 9px; } .accrow .miss { color: var(--err); font-size: 11.5px; }
+#agbox { margin-top: 14px; } #agbox summary { cursor: pointer; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+.setfoot { display: flex; gap: 8px; align-items: center; margin-top: 16px; position: sticky; bottom: -16px; padding: 10px 0 2px; background: inherit; }
+#setmsg { flex: 1; font-size: 12.5px; color: var(--muted); } #setmsg.err { color: var(--err); }
+.updst { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13.5px; }
+.updst .grow { flex: 1; min-width: 160px; } .updst small { display: block; color: var(--faint); font-size: 12px; }
+.relnotes { margin: 8px 0 0; max-height: 260px; overflow: auto; font-size: 13px; }
+.relnotes h4 { margin: 10px 0 4px; font-size: 13px; } .relnotes h4:first-child { margin-top: 0; } .relnotes h4 span { color: var(--faint); font-weight: 400; margin-left: 6px; }
+.relnotes ul { margin: 0; padding-left: 1.2em; } .relnotes li { margin: 2px 0; color: var(--muted); } .relnotes li b { color: var(--text); }
+#updbox details summary { cursor: pointer; font-size: 12.5px; color: var(--muted); margin-top: 8px; }
+#updcard { position: fixed; left: 16px; bottom: 16px; z-index: 39; /* under every sheet and dialog */ width: min(380px, calc(100vw - 32px)); background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px 14px; box-shadow: 0 18px 50px rgba(0,0,0,.35); animation: cv-sheet .35s cubic-bezier(.2, .8, .2, 1); }
+#updcard h3 { margin: 0; font-size: 15px; display: flex; gap: 8px; align-items: center; } #updcard h3 .ic { color: var(--accent); }
+#updcard .uv { color: var(--muted); font-size: 13px; margin: 2px 0 0; }
+#updcard .relnotes { max-height: min(300px, 40vh); }
+#updcard .ub { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; align-items: center; } #updcard .ub .why { flex: 1 1 100%; font-size: 12px; color: var(--muted); }
+body.wall.lg #updcard { background: color-mix(in srgb, var(--card) 82%, transparent); border-color: rgba(255,255,255,.18); backdrop-filter: blur(26px) saturate(180%); -webkit-backdrop-filter: blur(26px) saturate(180%); box-shadow: inset 0 1px 0 rgba(255,255,255,.32), 0 16px 44px rgba(0,0,0,.35); }
 #newdlg { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 16px; }
 #newdlg[hidden] { display: none; }
 #newdlg .dlg { width: min(560px, 100%); }
@@ -807,8 +833,11 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
   #pop .pi .ic { width: 20px; height: 20px; color: var(--muted); }
   #pop .psep { padding: 10px 12px 4px; } #pop .prow .btn { padding: 9px 16px; font-size: 15px; } #pop .phint { font-size: 12.5px; padding: 4px 8px 6px; }
   body.popopen::after { content: ''; position: fixed; inset: 0; z-index: 44; background: rgba(0,0,0,.32); animation: cv-fade .2s; }
-  #appdlg, #movedlg, #peopledlg, #sharedlg, #bugdlg, #newdlg { place-items: end stretch; padding: 0 0 var(--kb, 0px); }
-  #appdlg .dlg, #movedlg .dlg, #peopledlg .dlg, #sharedlg .dlg, #bugdlg .dlg, #newdlg .dlg { width: 100% !important; max-height: calc(var(--vvh, 100dvh) - 28px - env(safe-area-inset-top)); border-radius: 22px 22px 0 0; border-width: 1px 0 0;
+  #appdlg, #movedlg, #peopledlg, #sharedlg, #bugdlg, #newdlg, #setdlg { place-items: end stretch; padding: 0 0 var(--kb, 0px); }
+  #updcard { left: 8px; right: 8px; width: auto; bottom: calc(66px + env(safe-area-inset-bottom)); border-radius: 18px; }
+  body.inchat #updcard { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .accrow input { font-size: 16px; }
+  #appdlg .dlg, #movedlg .dlg, #peopledlg .dlg, #sharedlg .dlg, #bugdlg .dlg, #newdlg .dlg, #setdlg .dlg { width: 100% !important; max-height: calc(var(--vvh, 100dvh) - 28px - env(safe-area-inset-top)); border-radius: 22px 22px 0 0; border-width: 1px 0 0;
     padding: 6px 16px calc(16px + env(safe-area-inset-bottom)); overscroll-behavior: contain; animation: cv-sheet .3s cubic-bezier(.2, .8, .2, 1); }
   .dlg .dh .btn { min-width: 36px; height: 36px; }
   .dlg .btn, .frm .btn { padding: 9px 14px; font-size: 14.5px; }
@@ -835,7 +864,7 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
 <div id="bg" aria-hidden="true"></div><div id="bgdim" aria-hidden="true"></div>
 <aside id="side">
   <header>
-    <h1><button class="btn homebtn" id="homebtn" title="Home: your stats, nothing to type into" aria-label="Home"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg></button><button class="btn appbtn" id="scenebtn" hidden aria-label="Show just the background" title="Show just the background (move the mouse to come back)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg></button><button class="btn appbtn" id="pausebg" hidden aria-label="Pause the scene"></button><button class="btn appbtn" id="favbg" hidden aria-label="Favourite this scene"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></button><button class="btn appbtn" id="nextbg" hidden aria-label="Next background"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg></button><button class="btn appbtn" id="appbtn" title="Appearance: fonts, text size, theme, background">Aa</button></h1>
+    <h1><button class="btn homebtn" id="homebtn" title="Home: your stats, nothing to type into" aria-label="Home"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg></button><button class="btn appbtn" id="scenebtn" hidden aria-label="Show just the background" title="Show just the background (move the mouse to come back)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 3 4 8 5-5 5 15H2L8 3z"/></svg></button><button class="btn appbtn" id="pausebg" hidden aria-label="Pause the scene"></button><button class="btn appbtn" id="favbg" hidden aria-label="Favourite this scene"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></button><button class="btn appbtn" id="nextbg" hidden aria-label="Next background"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg></button><button class="btn appbtn" id="appbtn" title="Appearance: fonts, text size, theme, background">Aa</button><button class="btn appbtn owner-only" id="setbtn" title="Settings: your accounts and updates" aria-label="Settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button></h1>
     <div id="mhead"><h2>Chats</h2><button class="btn owner-only" id="mnew" aria-label="New chat" title="New chat"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/></svg></button></div>
     <input id="search" type="search" enterkeyhint="search" placeholder="Search sessions…" autocomplete="off">
     <div id="filters"></div>
@@ -899,6 +928,26 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
     </div>
   </div>
 </main>
+<div id="setdlg" class="modal" hidden>
+  <div class="dlg" role="dialog" aria-label="Settings">
+    <div class="dh"><b>Settings</b><span class="dsub" id="setver"></span><button class="btn" id="setclose" title="Close">✕</button></div>
+    <div id="setwelcome" class="warn" hidden><b>Welcome to Claude Viewer.</b> These are the Claude Code accounts found on this computer. Name them, add any that are missing, remove the ones you don't use, then save. You can come back here any time with ⚙.</div>
+    <div class="lbl">Updates</div>
+    <div id="updbox"><div class="none">Checking…</div></div>
+    <div class="lbl">Claude accounts</div>
+    <div class="hint sethint">Each account is a Claude Code config folder (<code>~/.claude</code>, or the folder you set in <code>CLAUDE_CONFIG_DIR</code>) and the command that starts Claude on it, as you'd type it in a terminal. If you use an alias like <code>claude-work</code>, put that in.</div>
+    <div id="acclist"></div>
+    <button class="btn" id="accadd">＋ Add a Claude account</button>
+    <details id="agbox"><summary>Antigravity (Gemini) accounts</summary>
+      <div class="hint sethint">Google's <code>agy</code>. The first one can use your normal sign-in (leave its folder empty); each extra one keeps its own sign-in in a folder of its own.</div>
+      <div id="aglist"></div>
+      <button class="btn" id="agadd">＋ Add an Antigravity account</button>
+    </details>
+    <datalist id="acccands"></datalist>
+    <div class="setfoot"><span id="setmsg"></span><button class="btn" id="setcancel">Cancel</button><button class="btn primary" id="setsave">Save and restart</button></div>
+  </div>
+</div>
+<div id="updcard" hidden role="dialog" aria-label="Update available"></div>
 <nav id="tabbar" aria-label="Sections">
   <button data-tab="chats"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Chats</span></button>
   <button data-tab="home"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg><span>Home</span></button>
@@ -1559,7 +1608,7 @@ function videoPicker() {
 }
 function renderAp() {
   const box = document.getElementById('appdlg'); if (!box || box.hidden) return;
-  $('#apver').textContent = 'version ' + (pageVer ? new Date(+pageVer).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '?');
+  $('#apver').textContent = me.version ? 'v' + me.version : 'version ' + (pageVer ? new Date(+pageVer).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '?');
   $('#ap-theme').innerHTML = THEMES.map(([id, name, cols]) => `<button data-theme="${id}" class="${ap.theme === id ? 'on' : ''}"><span class="sw">${cols.map(c => `<i style="background:${c}"></i>`).join('')}</span><span>${name}</span></button>`).join('');
   $('#ap-accent').innerHTML = Object.entries(ACCENTS).map(([id, [name, c]]) => `<button data-accent="${id}" title="${name}" class="${ap.accent === id ? 'on' : ''}" style="background:${c ? c[1] : 'conic-gradient(#e07b52 0 50%, #c2562f 0)'}"></button>`).join('');
   $('#ap-wall').innerHTML = Object.entries(WALLS).map(([id, [name, fn]]) => {
@@ -1779,7 +1828,7 @@ function followWindow() {
 }
 async function refreshList() {
   if (signedOut) return;
-  try { const r = await fetch('/api/sessions'); const j = await r.json(); sessions = j.sessions; checkVersion(j.ver); if (j.org && pop.hidden && !dragging) org = j.org; if (!dragging) { renderFilters(); renderList(); } updateTop(); computeMood(); followWindow(); } catch {}
+  try { const r = await fetch('/api/sessions'); const j = await r.json(); sessions = j.sessions; checkVersion(j.ver); if (me.owner && (j.upd || '') !== lastUpd) { lastUpd = j.upd || ''; if (lastUpd) getUpd(false).catch(() => { }); } if (j.org && pop.hidden && !dragging) org = j.org; if (!dragging) { renderFilters(); renderList(); } updateTop(); computeMood(); followWindow(); } catch {}
 }
 
 // ---------------- conversation ----------------
@@ -3417,6 +3466,107 @@ $('#signinf').addEventListener('submit', async e => {
   } catch { $('#sierr').textContent = 'Could not reach the viewer. Try again.'; }
   finally { $('#sibtn').disabled = false; }
 });
+// ---------------- Settings: your accounts, and updates from GitHub (owner) ----------------
+let setData = null, upd = null, lastUpd = '';
+const relNotes = list => `<div class="relnotes">${list.map(r => `<h4>v${esc(r.version)}${r.name ? ' · ' + esc(r.name) : ''}${r.date ? `<span>${esc(r.date)}</span>` : ''}</h4><ul>${r.items.map(i => `<li>${esc(i).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')}</li>`).join('') || '<li>No notes for this version.</li>'}</ul>`).join('')}</div>`;
+async function getUpd(fresh) {
+  upd = fresh ? await api('/api/update', { action: 'check' }) : await fetch('/api/update').then(r => r.json());
+  renderUpdBox(); updCard(); return upd;
+}
+function renderUpdBox() {
+  const box = $('#updbox'); if (!box || !upd) return;
+  $('#setver').textContent = `v${upd.version}${upd.current && upd.current.name ? ' · ' + upd.current.name : ''}`;
+  const from = upd.source ? `<small>From ${esc(upd.source.replace(/^https?:\/\//, ''))}</small>` : '';
+  let st;
+  if (upd.behind) st = `<div class="grow"><b>v${esc(upd.latest)} is available</b>${from}</div>${upd.canUpdate ? '<button class="btn primary" data-upd="apply">Update now</button>' : ''}`;
+  else if (upd.reason) st = `<div class="grow">${esc(upd.reasonText || upd.reason)}${from}</div>`;
+  else st = `<div class="grow">${upd.error ? `Couldn't check: ${esc(upd.error)}` : `Up to date${upd.checkedAt ? ` · checked ${ago(upd.checkedAt) === 'now' ? 'just now' : ago(upd.checkedAt) + ' ago'}` : ''}`}${from}</div>`;
+  box.innerHTML = `<div class="updst">${st}<button class="btn" data-upd="check">Check now</button></div>`
+    + (upd.behind ? (upd.reason ? `<div class="warn">${esc(upd.reasonText)}</div>` : '') + relNotes(upd.notes)
+      : upd.current && upd.current.items.length ? `<details><summary>What's in v${esc(upd.version)}</summary>${relNotes([upd.current])}</details>` : '');
+}
+// the card that says an update is out; "Later" hides it for a day
+function updCard() {
+  const c = $('#updcard'); if (!me.owner || !upd || !upd.behind) { c.hidden = true; return; }
+  const later = LS.get('updLater', {}); if (later.v === upd.latest && Date.now() < later.until) { c.hidden = true; return; }
+  if (!c.hidden && c.dataset.v === upd.latest) return;
+  c.dataset.v = upd.latest;
+  c.innerHTML = `<h3>${ic('dl')}Update available</h3><div class="uv">v${esc(upd.version)} → <b>v${esc(upd.latest)}</b>${upd.notes[0] && upd.notes[0].name ? ' · ' + esc(upd.notes[0].name) : ''}</div>${relNotes(upd.notes)}
+    <div class="ub">${upd.canUpdate ? '' : `<span class="why">${esc(upd.reasonText)}</span>`}<button class="btn" data-upd="later">Later</button>${upd.canUpdate ? '<button class="btn primary" data-upd="apply">Update now</button>' : '<button class="btn" data-upd="settings">Settings</button>'}</div>`;
+  c.hidden = false;
+}
+// wait for the viewer to come back after a restart, then load the new page
+async function afterRestart(msg, want) {
+  const t0 = Date.now(); toast(msg); await new Promise(r => setTimeout(r, 1500));
+  while (Date.now() - t0 < 120000) {
+    try { const j = await fetch('/api/me', { cache: 'no-store' }).then(r => r.json()); if (!want || j.version === want) { location.reload(); return; } } catch { }
+    await new Promise(r => setTimeout(r, 1200));
+  }
+  toast('The viewer is taking a while to come back. Reload the page in a moment.');
+}
+async function updAction(a, b) {
+  if (a === 'check') { b.disabled = true; b.textContent = 'Checking…'; try { await getUpd(true); } catch (e) { toast(e.message); } b.disabled = false; b.textContent = 'Check now'; return; }
+  if (a === 'later') { LS.set('updLater', { v: upd.latest, until: Date.now() + 864e5 }); $('#updcard').hidden = true; return; }
+  if (a === 'settings') { $('#updcard').hidden = true; openSettings(); return; }
+  if (a === 'apply') {
+    document.querySelectorAll('[data-upd="apply"]').forEach(x => { x.disabled = true; x.textContent = 'Updating…'; });
+    try { const r = await api('/api/update', { action: 'apply' }); $('#updcard').hidden = true; afterRestart(`Updated to v${r.version}. Restarting…`, r.version); }
+    catch (e) { toast(e.message); document.querySelectorAll('[data-upd="apply"]').forEach(x => { x.disabled = false; x.textContent = 'Update now'; }); getUpd(false).catch(() => { }); }
+  }
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-upd]'); if (b) updAction(b.dataset.upd, b); });
+// accounts
+const autoCmd = dir => /^~\/\.claude\/?$/.test(dir.trim()) || dir.trim() === me.home + '/.claude' ? 'env -u CLAUDE_CONFIG_DIR claude' : dir.trim() ? `CLAUDE_CONFIG_DIR=${dir.trim()} claude` : '';
+const freeId = () => { const used = new Set([...setData.accounts, ...setData.antigravity].map(a => a.id)); return [...'abcdefghijklmnopqrstuvwxyz'].find(c => !used.has(c)) || 'x' + Date.now() % 1000; };
+function renderAccounts() {
+  $('#acclist').innerHTML = setData.accounts.map((a, i) => `<div class="accrow" data-i="${i}">
+    <span class="acct">${esc(a.id)}</span><input data-k="label" value="${esc(a.label)}" placeholder="A name, like Personal or Work" aria-label="Name">
+    <button class="btn rm" data-rm="${i}" title="Remove this account from the viewer (nothing is deleted)" aria-label="Remove">✕</button>
+    <label>Config folder ${a.found === false ? '<span class="miss">· not found on this computer</span>' : ''}<input class="mono" data-k="dir" value="${esc(a.dir)}" list="acccands" placeholder="~/.claude-account-b" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>Command that starts Claude on it<input class="mono" data-k="command" value="${esc(a.command)}" placeholder="claude" autocapitalize="off" autocorrect="off" spellcheck="false"></label></div>`).join('');
+  $('#aglist').innerHTML = setData.antigravity.map((a, i) => `<div class="accrow" data-g="${i}">
+    <span class="acct">${esc(a.id)}</span><input data-k="label" value="${esc(a.label)}" placeholder="A name, like Antigravity" aria-label="Name">
+    <button class="btn rm" data-rmg="${i}" title="Remove" aria-label="Remove">✕</button>
+    <label>Sign-in folder (empty for your normal sign-in)<input class="mono" data-k="home" value="${esc(a.home)}" placeholder="~/.agy-homes/h" autocapitalize="off" autocorrect="off" spellcheck="false"></label></div>`).join('');
+  $('#acccands').innerHTML = setData.candidates.map(d => `<option value="${esc(d)}">`).join('');
+}
+async function openSettings() {
+  $('#setdlg').hidden = false; $('#updcard').hidden = true; $('#setmsg').textContent = ''; $('#setmsg').className = ''; $('#setsave').disabled = false;
+  $('#acclist').innerHTML = '<div class="none">Loading…</div>';
+  getUpd(false).catch(() => { $('#updbox').innerHTML = '<div class="none">Couldn\'t load the update status.</div>'; });
+  try {
+    const j = await fetch('/api/setup').then(r => r.json());
+    setData = { accounts: j.accounts.map(a => ({ ...a, auto: a.command === autoCmd(a.dir) })), antigravity: j.antigravity, candidates: j.candidates };
+    $('#setwelcome').hidden = j.hasConfig; $('#agbox').open = setData.antigravity.length > 0;
+    renderAccounts();
+  } catch { $('#acclist').innerHTML = '<div class="none">Couldn\'t load your accounts.</div>'; }
+}
+$('#setbtn').onclick = openSettings;
+const closeSettings = () => { $('#setdlg').hidden = true; LS.set('setupSeen', true); const c = $('#updcard'); c.dataset.v = ''; updCard(); };
+$('#setclose').onclick = $('#setcancel').onclick = closeSettings;
+$('#setdlg').addEventListener('click', e => {
+  if (e.target.id === 'setdlg') return closeSettings();
+  const r = e.target.closest('[data-rm]'), rg = e.target.closest('[data-rmg]');
+  if (r) { if (setData.accounts.length < 2) return toast('Keep at least one Claude account'); setData.accounts.splice(+r.dataset.rm, 1); renderAccounts(); }
+  else if (rg) { setData.antigravity.splice(+rg.dataset.rmg, 1); renderAccounts(); }
+  else if (e.target.id === 'accadd') { const dir = setData.candidates.find(d => !setData.accounts.some(a => a.dir === d)) || ''; setData.accounts.push({ id: freeId(), label: '', dir, command: autoCmd(dir), auto: true }); renderAccounts(); $('#acclist').lastElementChild.querySelector('input').focus(); }
+  else if (e.target.id === 'agadd') { setData.antigravity.push({ id: freeId(), label: '', home: setData.antigravity.length ? `~/.agy-homes/${freeId()}` : '' }); renderAccounts(); }
+});
+$('#setdlg').addEventListener('input', e => {
+  const k = e.target.dataset.k, row = e.target.closest('[data-i], [data-g]'); if (!k || !row) return;
+  const a = row.dataset.i !== undefined ? setData.accounts[+row.dataset.i] : setData.antigravity[+row.dataset.g];
+  a[k] = e.target.value;
+  if (k === 'command') a.auto = false;
+  if (k === 'dir' && a.auto) { a.command = autoCmd(e.target.value); row.querySelector('[data-k="command"]').value = a.command; }
+});
+$('#setdlg').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closeSettings(); });
+$('#setsave').onclick = async () => {
+  const m = $('#setmsg'); m.className = ''; m.textContent = 'Saving…'; $('#setsave').disabled = true;
+  try {
+    await api('/api/setup', { accounts: setData.accounts.map(({ id, label, dir, command }) => ({ id, label, dir, command })), antigravity: setData.antigravity.map(({ id, label, home }) => ({ id, label, home })) });
+    LS.set('setupSeen', true); m.textContent = 'Saved. The viewer is restarting…'; afterRestart('Accounts saved. Restarting…');
+  } catch (e) { m.className = 'err'; m.textContent = e.message; $('#setsave').disabled = false; }
+};
 // ---------------- Phones (see the phone CSS for the design) ----------------
 function touchTyping() { return !wide() && matchMedia('(pointer: coarse)').matches; }
 function themeColor() { // the browser's bar and the status bar take the page's colour
@@ -3430,6 +3580,8 @@ Object.assign(IC, {
   copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', pen: '<path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  dl: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
 });
 // tab bar: Chats, Home, Look (Appearance), More
 function tabState() {
@@ -3449,8 +3601,9 @@ const usable = sel => { const el = $(sel); return !!el && !el.hidden && el.style
 const sheetItems = list => list.filter(Boolean).map(([sel, icon, label, extra]) => `<button class="pi" data-proxy="${sel}"${extra || ''}>${ic(icon)}<span>${esc(label)}</span></button>`).join('');
 function moreSheet(anchor) {
   const fav = $('#favbg').classList.contains('on');
-  openPop(anchor, `<div class="ptitle">${esc(me.login ? `Signed in as ${me.login}` : 'Claude Viewer')}</div>` + sheetItems([
+  openPop(anchor, `<div class="ptitle">${esc(me.login && me.login !== 'local' ? `Signed in as ${me.login}` : 'Claude Viewer')}</div>` + sheetItems([
     me.owner && ['#newbtn', 'plus', 'New chat'],
+    me.owner && ['#setbtn', 'gear', 'Settings: accounts and updates'],
     usable('#peoplebtn') && ['#peoplebtn', 'people', 'People and passwords'],
     usable('#sharebtn') && ['#sharebtn', 'share', 'Share this dashboard'],
     usable('#scenebtn') && ['#scenebtn', 'mountain', 'Show just the background'],
@@ -3523,7 +3676,7 @@ function sheetDrag(el, close) {
 }
 sheetDrag(pop, closePop);
 sheetDrag($('#pinpanel'), () => { pinsOpen = false; pinsChanged(); });
-for (const id of ['appdlg', 'movedlg', 'peopledlg', 'sharedlg', 'bugdlg', 'newdlg']) { const w = document.getElementById(id); sheetDrag(w.querySelector('.dlg'), () => { w.hidden = true; }); }
+for (const id of ['appdlg', 'movedlg', 'peopledlg', 'sharedlg', 'bugdlg', 'newdlg', 'setdlg']) { const w = document.getElementById(id); sheetDrag(w.querySelector('.dlg'), () => { w.hidden = true; }); }
 // The keyboard. iOS Safari doesn't shrink the page when the keyboard opens and Samsung Internet may not either, so the page is
 // sized to the visible area itself (--vvh), keeps the chat at its latest message, and hides the tab bar and status line meanwhile
 if (window.visualViewport) {
@@ -3553,6 +3706,7 @@ fetch('/api/me').then(r => r.json()).then(j => {
   if (me.uploads) UP_RE = new RegExp('\\S*' + me.uploads.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '/(\\S+)', 'g'); document.body.classList.toggle('owner', !!me.owner);
   if (agyAccts().length) { const st = document.createElement('style'); st.textContent = agyAccts().map(x => `.acct.${x.id}`).join(', ') + ' { background: linear-gradient(135deg, #4285f4, #9b72cb 60%, #d96570); }'; document.head.appendChild(st); }
   if (me.owner) $('#newbtn').style.display = '';
+  if (me.owner) { getUpd(false).catch(() => { }); if (me.firstRun && !LS.get('setupSeen', false)) setTimeout(openSettings, 800); }
   if (!me.owner) { $('#side h1 .logo').nextElementSibling.textContent = 'Shared with you'; $('#sub').textContent = `Signed in as ${me.login}`; }
 }).catch(() => {}).finally(() => !signedOut && refreshList().then(() => { if (!wide() && !location.hash) history.replaceState(null, '', '#chats'); route(); }));
 setInterval(refreshList, 4000);

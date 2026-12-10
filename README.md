@@ -70,7 +70,7 @@ node server.js
 
 Open http://localhost:4545. There's nothing to install from npm.
 
-The viewer finds `~/.claude` on its own, plus any folder named `~/.claude-account-<name>`, which is a common way to run more than one Claude account side by side (set `CLAUDE_CONFIG_DIR` to that folder when you start `claude`). If your layout is different, copy `config.example.json` to `config.json` and list your accounts:
+The viewer finds `~/.claude` on its own, plus any folder named `~/.claude-account-<name>`, which is a common way to run more than one Claude account side by side (set `CLAUDE_CONFIG_DIR` to that folder when you start `claude`). The first time you open it, **Settings** comes up with the accounts it found: give them names, add any it missed (it suggests other `~/.claude…` folders it sees), fix the command that starts Claude on each, remove the ones you don't use, and press **Save and restart**. Settings is ⚙ beside **Aa** (on a phone, More → Settings) whenever you need it again. It writes `config.json` for you and keeps the previous one as `config.json.bak`. You can also write it by hand: copy `config.example.json` to `config.json` and list your accounts:
 
 ```json
 {
@@ -84,6 +84,12 @@ The viewer finds `~/.claude` on its own, plus any folder named `~/.claude-accoun
 `command` is what the viewer types into a shell to start Claude on that account. If you have shell aliases like `claude-work`, put those in.
 
 Chats you want to type into need to be running inside tmux. Chats in VS Code or a plain terminal still show up, read only.
+
+### Updates
+
+Every update to the viewer has a version number and release notes in [CHANGELOG.md](CHANGELOG.md). If you cloned it with git, the viewer checks the repo you cloned from every few hours. When a newer version is out, a card shows what changed, and **Update now** pulls it in (`git pull --ff-only`) and restarts the viewer; the page reloads by itself. It never merges or overwrites anything: if you've edited the viewer's files or made commits of your own, it says so and leaves the update to you. Settings → Updates shows your version and has **Check now**. To turn the checks off, put `"updates": false` in `config.json`.
+
+The restart works whether the viewer runs as the Mac background service (below) or from a terminal with `node server.js`; in a terminal, the new copy carries on in the background and writes to `logs/server.log`. Copies older than 1.1.0 don't have the updater yet: run `git pull` once and restart.
 
 ### Usage meters
 
@@ -147,6 +153,16 @@ How it reads Antigravity: every conversation has a readable log at `~/.gemini/an
 
 Only you can write in Gemini chats. If you share one, the guest gets view only, because `guard.js` can't watch Antigravity.
 
+## Releasing a version
+
+For whoever maintains the repo: every push to GitHub should be a numbered version, so everyone running a copy knows what changed. Add a section at the top of `CHANGELOG.md`, like `## 1.2.0 — Short name (2026-12-24)`, with a line for each change in plain words. Then run
+
+```sh
+sh scripts/release.sh 1.2.0
+```
+
+It sets the version in `package.json`, commits, tags `v1.2.0`, pushes, and publishes a GitHub release with the same notes (if the `gh` CLI is installed). Use a patch number (1.2.1) for fixes, minor (1.3.0) for new features, and major (2.0.0) when people have to change something they set up.
+
 ## How it works
 
 Claude Code writes every conversation to a JSONL file under `<config dir>/projects/`. The server tails those files and turns them into chat bubbles, tool steps and titles. For each running session it finds the tmux pane that owns the Claude process, sends your messages with `tmux paste-buffer`, and reads the pane with `capture-pane` to pick up the spinner, queued messages, status line and any question Claude is asking. Stats come from the same files, crunched in a worker thread and cached, so my 3.8 GB of history took 14 seconds the first time and well under a second after that.
@@ -160,6 +176,8 @@ Out of the box the server listens on 127.0.0.1 only. It checks the Host header s
 Remote access goes through a second port that only Tailscale Serve talks to. Tailscale stamps each request with the visitor's login and strips any copy the visitor tries to send, and the viewer uses that login to decide what they can see. Your own login gets full access. Anyone else gets only what you shared with them.
 
 The public port is stricter. It never gives owner rights, ignores Tailscale headers, and lets people in only with a username and password you made, and then only to what you shared with that username. Passwords are random, stored as scrypt hashes, and the sign-in cookie is HttpOnly, Secure and SameSite=Strict, scoped to the viewer's path. After 6 wrong passwords for one username, or 20 from one address, sign-ins stop for 15 minutes. Making a new password ends every sign-in for that username. To turn the public link off, run `tailscale funnel --https=443 --set-path /viewer off`.
+
+Settings and updates are owner-only: guests and the public link can't see your accounts, change them, or start an update. Checking for updates runs `git fetch` against the repo you cloned from, and an update only fast-forwards to what that repo has, so only pull from a repo you trust.
 
 Keep one thing in mind: giving someone **Can chat** on a session means they can ask Claude to do anything that session is allowed to do on your machine, and approve its permission prompts too.
 

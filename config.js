@@ -73,4 +73,6 @@ module.exports = {
   // Added to every guest message so Claude knows who is asking and what is off limits.
   guestNote: user.guestNote || 'a guest in this shared chat. Guests can do project work here, but must not use or reveal the owner\'s personal accounts or data (WhatsApp, email, calendar, files outside this project), including anything already in this conversation',
   notes: user.notes || {},
+  userAccounts: !!user.accounts, // accounts listed in config.json (otherwise found on their own)
+  updates: user.updates !== false, // set false to never check GitHub for a newer version
 };

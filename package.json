@@ -1,12 +1,19 @@
 {
   "name": "claude-viewer",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "A web UI for the Claude Code sessions you already run in tmux. Chat from the browser, answer prompts with buttons, share a chat over Tailscale, see your usage.",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "release": "sh scripts/release.sh"
   },
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "license": "MIT",
-  "private": false
+  "private": false,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Bhuvan-Arora-1313/claude-viewer.git"
+  }
 }

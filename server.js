@@ -19,6 +19,7 @@ const HOST = '127.0.0.1'; // never bind beyond loopback; remote access goes thro
 const ACCOUNTS = Object.fromEntries(Object.entries(C.accounts).map(([id, a]) => [id, a.dir])); // id -> config dir
 for (const [id, a] of Object.entries(C.agy)) ACCOUNTS[id] = a.dir; // Antigravity: chats are read from its own logs (agy.js)
 const AGY = require('./agy')({ C });
+const SETUP = require('./setup')({ C }); // version, updates from GitHub, the accounts list
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const RECENT_LIMIT = 60;
 const MAX_TEXT = 20000; // truncate huge tool inputs/outputs
@@ -1262,7 +1263,7 @@ async function handle(req, res, via) {
       const t = tsInfo();
       return send(res, 200, { login: user.login, name: user.name, owner: user.owner, remote: via !== 'local', pw: !!user.pw, publicUrl: user.owner || user.pw ? publicUrl() : '', url: user.pw ? publicUrl() : t.host ? `https://${t.host}${TS_PORT === 443 ? '' : ':' + TS_PORT}/` : '',
         accounts: [...Object.entries(C.accounts).map(([id, x]) => ({ id, label: x.label, ...(user.owner ? { command: x.command } : {}) })),
-          ...Object.entries(C.agy).map(([id, x]) => ({ id, label: x.label, kind: 'agy', ...(user.owner ? { command: AGY.command(id) } : {}) }))], uploads: user.owner ? UPLOADS : '', home: user.owner ? C.HOME : '', dash: canDash(user) });
+          ...Object.entries(C.agy).map(([id, x]) => ({ id, label: x.label, kind: 'agy', ...(user.owner ? { command: AGY.command(id) } : {}) }))], uploads: user.owner ? UPLOADS : '', home: user.owner ? C.HOME : '', dash: canDash(user), version: SETUP.VERSION, ...(user.owner ? { firstRun: !SETUP.hasConfig() } : {}) });
     }
     if (write && u.pathname === '/api/upload') {
       if (!user.owner) {
@@ -1275,6 +1276,19 @@ async function handle(req, res, via) {
     }
     if (write) {
       const body = await readBody(req, u.pathname === '/api/prefs' ? 4e6 : u.pathname === '/api/bug' ? 1e6 : 3e5);
+      if (u.pathname === '/api/update' || u.pathname === '/api/setup') { // owner: check for or apply an update; save the accounts
+        if (!user.owner) return send(res, 403, { error: 'owner only' });
+        if (u.pathname === '/api/setup') {
+          try { SETUP.saveAccounts(body); } catch (e) { return send(res, 400, { error: e.message }); }
+          send(res, 200, { ok: true, restarting: true }); return SETUP.restart();
+        }
+        if (body.action === 'check') return send(res, 200, await SETUP.check());
+        if (body.action === 'apply') {
+          try { const v = await SETUP.apply(); send(res, 200, { ok: true, version: v, restarting: true }); return SETUP.restart(); }
+          catch (e) { return send(res, 409, { error: e.message }); }
+        }
+        return send(res, 400, { error: 'unknown action' });
+      }
       if (u.pathname === '/api/prefs') { // appearance, kept per login so it follows you to any device
         const ap = body.appearance;
         if (!ap || typeof ap !== 'object' || Array.isArray(ap)) return send(res, 400, { error: 'bad prefs' });
@@ -1511,6 +1525,8 @@ async function handle(req, res, via) {
       // guests with dashboard access: folder names instead of full paths, chat titles without links
       return send(res, 200, { ...st, projects: (st.projects || []).map(p => ({ ...p, project: base(p.project) })), topChats: (st.topChats || []).map(({ id, ...c }) => c) });
     }
+    if (u.pathname === '/api/update') return user.owner ? send(res, 200, SETUP.state()) : send(res, 403, { error: 'owner only' });
+    if (u.pathname === '/api/setup') return user.owner ? send(res, 200, SETUP.accounts()) : send(res, 403, { error: 'owner only' });
     if (u.pathname === '/api/usage') {
       if (!canDash(user)) return send(res, 403, { error: 'owner only' });
       return send(res, 200, { usage: usageAll(), now: Date.now() });
@@ -1564,7 +1580,7 @@ async function handle(req, res, via) {
       return serveUpload(res, u.pathname.slice(9));
     }
     if (u.pathname === '/' || u.pathname === '/index.html') return sendIndex(res, via);
-    if (u.pathname === '/api/sessions') return send(res, 200, { sessions: sessionsFor(user), now: Date.now(), ver: pageVer(), ...(user.owner ? { org } : {}) });
+    if (u.pathname === '/api/sessions') return send(res, 200, { sessions: sessionsFor(user), now: Date.now(), ver: pageVer(), ...(user.owner && SETUP.state().behind ? { upd: SETUP.state().latest } : {}), ...(user.owner ? { org } : {}) });
     if (u.pathname === '/api/commands') {
       const acct = u.searchParams.get('acct'), id = u.searchParams.get('id');
       if (!okSession(acct, id)) return send(res, 400, { error: 'bad session' });
@@ -1605,10 +1621,13 @@ async function handle(req, res, via) {
   }
 }
 
-http.createServer((req, res) => handle(req, res, 'local'))
-  .listen(PORT, HOST, () => console.log(`Claude Viewer on http://localhost:${PORT}`));
-http.createServer((req, res) => handle(req, res, 'remote'))
-  .listen(REMOTE_PORT, '127.0.0.1', () => console.log(`Tailscale side on 127.0.0.1:${REMOTE_PORT} (reach it via tailscale serve)`));
-http.createServer((req, res) => handle(req, res, 'public'))
-  .listen(PUBLIC_PORT, '127.0.0.1', () => console.log(`Public sign-in side on 127.0.0.1:${PUBLIC_PORT} (point Tailscale Funnel at it)`));
+// After an update or a settings change the new copy can start a moment before the old one lets go of its ports: wait for them
+function listen(via, port, host, msg, tries = 40) {
+  const srv = http.createServer((req, res) => handle(req, res, via));
+  srv.on('error', e => { if (e.code === 'EADDRINUSE' && tries > 0) setTimeout(() => srv.listen(port, host), 250, tries--); else { console.error(e.message); process.exit(1); } });
+  srv.listen(port, host, () => console.log(msg));
+}
+listen('local', PORT, HOST, `Claude Viewer ${SETUP.VERSION} on http://localhost:${PORT}`);
+listen('remote', REMOTE_PORT, '127.0.0.1', `Tailscale side on 127.0.0.1:${REMOTE_PORT} (reach it via tailscale serve)`);
+listen('public', PUBLIC_PORT, '127.0.0.1', `Public sign-in side on 127.0.0.1:${PUBLIC_PORT} (point Tailscale Funnel at it)`);
 tsInfo();
