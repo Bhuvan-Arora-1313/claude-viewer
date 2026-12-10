@@ -671,7 +671,6 @@ body.wall.lg #pop, body.wall.lg #slash, body.wall.lg .dlg, body.wall.lg #pinpane
 body.wall.lg #gtip, body.wall.lg #tip { color: var(--text); background: color-mix(in srgb, var(--card) 45%, transparent); border: 1px solid rgba(255,255,255,.2);
   backdrop-filter: blur(18px) saturate(180%) brightness(1.05); -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.05);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 10px 30px rgba(0,0,0,.30); }
-@media (max-width: 760px) { body.wall.lg #side, body.wall.lg #main { border-radius: 0; box-shadow: none; } body.wall.lg #side::after, body.wall.lg #main::after, body.wall.lg #side::before, body.wall.lg #main::before { display: none; } }
 /* Live background: soft colour fields that drift; colour and pace follow what Claude is doing */
 @property --c { syntax: '<color>'; inherits: false; initial-value: transparent; }
 #aura { position: absolute; inset: -20%; overflow: hidden; opacity: .82; background-color: #070b16; transition: background-color 2.5s ease; }
@@ -942,40 +941,41 @@ body.wall.lg #updcard { background: color-mix(in srgb, var(--card) 82%, transpar
   body.kb #face { opacity: 0; pointer-events: none; } /* Sunny steps aside while you type */
   #signin .dlg { padding: 22px 18px 20px; }
 }
-@keyframes cv-push { from { transform: translateX(30px); opacity: 0; } }
-@keyframes cv-pop { from { transform: translateX(-30px); opacity: 0; } }
+@keyframes cv-push { from { transform: translateX(14%); opacity: 0; } }
+@keyframes cv-pop { from { transform: translateX(-8%); opacity: 0; } }
 @keyframes cv-sheet { from { transform: translateY(100%); } }
-/* Liquid glass on a phone: the bars float over the scene as glass. A capsule tab bar, a glass message box, round glass
-   buttons in a chat's header, glassy rows, and sheets of frosted glass. Each piece has a lit top edge and a soft shadow */
+/* Liquid glass on a phone: the same design as on the laptop. The list, Home and a chat each float as one rounded glass
+   panel with a lit rim over the scene; rows inside are flat, only the open chat is lit; the tab bar is a slim glass capsule */
 @media (max-width: 760px) {
-  body.wall.lg { --lg-fill: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.05)); --lg-edge: inset 0 1px 0 rgba(255,255,255,.38), inset 0 0 0 1px rgba(255,255,255,.13), inset 0 -1px 0 rgba(0,0,0,.14); }
-  body.wall.lg #tabbar { left: 14px; right: 14px; bottom: calc(10px + env(safe-area-inset-bottom)); padding: 4px; border: 0; border-radius: 32px;
-    background: var(--lg-fill), color-mix(in srgb, var(--bg) 30%, transparent); backdrop-filter: blur(22px) saturate(190%) brightness(1.06); -webkit-backdrop-filter: blur(22px) saturate(190%) brightness(1.06);
-    box-shadow: var(--lg-edge), 0 12px 32px rgba(0,0,0,.38); }
-  body.wall.lg #tabbar button { min-height: 52px; border-radius: 28px; transition: background .2s ease; }
-  body.wall.lg #tabbar button.on { background: rgba(255,255,255,.17); box-shadow: inset 0 1px 0 rgba(255,255,255,.32); }
-  body.wall.lg #list { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
-  body.wall.lg.athome #scroll { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
-  body.wall.lg #updcard { bottom: calc(86px + env(safe-area-inset-bottom)); } body.wall.lg .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
-  /* the list: each chat on its own pane of glass */
-  body.wall.lg .item { background: linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), inset 0 0 0 1px rgba(255,255,255,.05); margin-bottom: 6px; border-radius: 16px; }
-  body.wall.lg .item.sel, body.wall.lg .item:active { background: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.07)); }
-  body.wall.lg #search { border-radius: 22px; background: var(--lg-fill); box-shadow: var(--lg-edge); border-color: transparent; }
-  body.wall.lg #mhead .btn { background: var(--lg-fill); box-shadow: var(--lg-edge), 0 4px 12px rgba(0,0,0,.2); border-color: transparent; }
-  /* a chat: the header fades into the scene, its buttons are glass circles and capsules */
-  body.wall.lg #top { background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 55%, transparent), transparent); border-bottom-color: transparent; }
-  body.wall.lg #top .btn, body.wall.lg #top #menu { background: var(--lg-fill), color-mix(in srgb, var(--bg) 25%, transparent) !important; border: 0 !important; border-radius: 22px;
-    box-shadow: var(--lg-edge), 0 4px 14px rgba(0,0,0,.25) !important; backdrop-filter: blur(16px) saturate(180%); -webkit-backdrop-filter: blur(16px) saturate(180%); }
-  body.wall.lg #top #menu { width: 40px; height: 40px; min-width: 40px !important; border-radius: 50%; }
-  body.wall.lg #composer { background: transparent; border-top-color: transparent; }
-  body.wall.lg #composer .box { border-radius: 26px; border-color: transparent; background: var(--lg-fill), color-mix(in srgb, var(--bg) 38%, transparent);
-    backdrop-filter: blur(22px) saturate(190%); -webkit-backdrop-filter: blur(22px) saturate(190%); box-shadow: var(--lg-edge), 0 10px 28px rgba(0,0,0,.32); }
-  body.wall.lg #jump { background: var(--lg-fill), color-mix(in srgb, var(--bg) 30%, transparent); box-shadow: var(--lg-edge), 0 6px 18px rgba(0,0,0,.3); border-color: transparent;
-    backdrop-filter: blur(16px) saturate(180%); -webkit-backdrop-filter: blur(16px) saturate(180%); }
-  /* sheets: frosted glass with a lit edge; the pinned list stays more opaque so long text stays easy to read */
-  body.wall.lg #pop, body.wall.lg .modal .dlg { background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.03)), color-mix(in srgb, var(--card) 66%, transparent);
-    backdrop-filter: blur(30px) saturate(190%); -webkit-backdrop-filter: blur(30px) saturate(190%); border: 0; box-shadow: var(--lg-edge), 0 -6px 40px rgba(0,0,0,.35); }
-  body.wall.lg #pinpanel { background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%); box-shadow: var(--lg-edge), 0 0 0 100vmax rgba(0,0,0,.32); }
+  body.wall.lg { box-sizing: border-box; padding: calc(6px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom)); }
+  body.wall.lg.kb { padding-bottom: 6px; }
+  body.wall.lg #side, body.wall.lg #main { border-radius: 26px !important; overflow: hidden;
+    box-shadow: 0 14px 40px rgba(0,0,0,.32), 0 2px 8px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.28) !important; }
+  body.wall.lg #side { padding-top: 4px; }
+  body.wall.lg #top { padding-top: 6px; }
+  body.wall.lg #composer { padding-bottom: 8px; }
+  /* the list: flat rows, as in the laptop's sidebar */
+  body.wall.lg #list { padding: 2px 6px 84px; }
+  body.wall.lg .item { padding: 10px 12px; border-radius: 14px; }
+  body.wall.lg .item .title { font-size: 15px; } body.wall.lg .item .row2 { font-size: 12.5px; margin-top: 2px; }
+  body.wall.lg .item:active { background: rgba(255,255,255,.08); }
+  body.wall.lg #mhead h2 { font-size: 26px; }
+  body.wall.lg #search { padding: 9px 12px; }
+  /* the tab bar: a slim glass capsule that floats at the bottom of the panel */
+  body.wall.lg #tabbar { left: 18px; right: 18px; bottom: calc(16px + env(safe-area-inset-bottom)); padding: 3px; border: 1px solid rgba(255,255,255,.16); border-radius: 26px;
+    background: color-mix(in srgb, var(--card) 55%, transparent); backdrop-filter: blur(22px) saturate(180%); -webkit-backdrop-filter: blur(22px) saturate(180%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 10px 28px rgba(0,0,0,.32); }
+  body.wall.lg #tabbar button { min-height: 44px; padding: 5px 0 3px; font-size: 10px; border-radius: 22px; transition: background .2s ease, color .2s ease; }
+  body.wall.lg #tabbar .ic { width: 21px; height: 21px; }
+  body.wall.lg #tabbar button.on { background: rgba(255,255,255,.14); box-shadow: inset 0 1px 0 rgba(255,255,255,.28); }
+  body.wall.lg.athome #scroll { padding-bottom: 84px; }
+  body.wall.lg #updcard { bottom: calc(80px + env(safe-area-inset-bottom)); } body.wall.lg .toast { bottom: calc(86px + env(safe-area-inset-bottom)); }
+  body.wall.lg #pinpanel { background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%); }
+}
+/* moving between the list and a chat: a short glide, like iOS */
+@media (max-width: 760px) {
+  #main { animation: cv-push .34s cubic-bezier(.22, 1, .36, 1); }
+  body.nav #side { animation: cv-pop .34s cubic-bezier(.22, 1, .36, 1); }
 }
 @keyframes cv-fade { from { opacity: 0; } }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) { #main, body.nav #side, #pop, .dlg, #pinpanel { animation: none !important; } }

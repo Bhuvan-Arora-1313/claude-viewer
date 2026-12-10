@@ -8,6 +8,12 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.7.0 — The phone looks like the laptop (2026-12-10)
+
+- **Same design as the laptop.** With Liquid glass on, a phone now shows the list, Home and each chat as one rounded glass panel floating over the scene, with the same lit rim and shadow as the laptop's panels. Chats in the list are flat rows again (only the open one is lit), so the list stops looking like a stack of boxes.
+- **Lighter type and bars.** List rows, the big title and the search box are a size closer to the laptop. The tab bar is a slimmer glass capsule. The chat's header and message box use the laptop's glass instead of heavy floating pills.
+- **Smoother.** Going between the list and a chat is a short iOS-style glide. Rows no longer each blur the scene behind them, so scrolling the list does much less work.
+
 ## 1.6.0 — Sunny's box (2026-12-10)
 
 - **A box to put Sunny in.** A small cardboard box sits in a corner: bottom right on a wide screen, bottom left just above the bars on a phone. It stays faint until you need it.
