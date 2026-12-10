@@ -466,7 +466,8 @@ body.athome #composer, body.athome #jump { display: none !important; }
 #face .glint { fill: #fff; transition: opacity .2s ease; }
 #face .mouth, #face .brow { fill: none; stroke: #fff1dc; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 #face .mouth.open { fill: #6e2a22; }
-#face .eyes { transition: transform .5s cubic-bezier(.4, 0, .2, 1); }
+#face .eyes { transition: transform .15s ease-out; }
+#face .turn { transform-origin: 60px 76px; } /* turned towards your pointer, frame by frame */
 #face .cheek { fill: #f59a8a; opacity: .28; transition: opacity .5s ease; }
 #face .head { transform-origin: 60px 76px; transition: transform .7s cubic-bezier(.34, 1.3, .5, 1); }
 #face .bob { transform-origin: 60px 76px; }
@@ -802,20 +803,20 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
   <path class="leaf leafL" d="M60 118Q40 104 29 117Q45 131 60 118Z" fill="url(#sf-leaf)"/>
   <path class="leaf leafR" d="M60 108Q80 92 93 103Q78 119 60 108Z" fill="url(#sf-leaf)"/>
   <ellipse cx="60" cy="151" rx="24" ry="6" fill="url(#sf-soil)"/>
-  <g class="head"><g class="bob">
+  <g class="head"><g class="turn"><g class="bob">
     <g class="petals"><g class="spin"><g fill="url(#sf-petal2)"><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(15 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(45 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(75 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(105 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(135 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(165 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(195 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(225 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(255 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(285 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(315 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(345 60 56)"/></g><g fill="url(#sf-petal)"><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(0 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(30 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(60 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(90 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(120 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(150 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(180 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(210 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(240 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(270 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(300 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(330 60 56)"/></g></g></g>
     <circle cx="60" cy="56" r="20" fill="url(#sf-disk)"/>
     <g fill="#5e3a20" opacity=".35"><circle cx="52" cy="44" r="1"/><circle cx="60" cy="41" r="1"/><circle cx="68" cy="44" r="1"/><circle cx="46" cy="52" r="1"/><circle cx="74" cy="52" r="1"/><circle cx="47" cy="64" r="1"/><circle cx="73" cy="64" r="1"/><circle cx="54" cy="71" r="1"/><circle cx="66" cy="71" r="1"/></g>
     <ellipse cx="52" cy="45" rx="7" ry="3.6" fill="#fff" opacity=".18" transform="rotate(-25 52 45)"/>
-    <g transform="translate(36.96 33.6) scale(.72)">
+    <g class="gaze"><g transform="translate(36.96 33.6) scale(.72)">
       <path class="fp brow bl"/><path class="fp brow br"/>
       <g class="eyes"><path class="fp eye el"/><path class="fp eye er"/><circle class="glint gl" cx="22.4" cy="25.2" r="1.7"/><circle class="glint gr" cx="38.4" cy="25.2" r="1.7"/></g>
       <ellipse class="cheek" cx="15" cy="38" rx="4.4" ry="2.6"/><ellipse class="cheek" cx="49" cy="38" rx="4.4" ry="2.6"/>
       <path class="fp mouth mo"/>
       <path class="fx tear" d="M44 33c-1.6 2.6-2.4 4.2-2.4 5.3a2.4 2.4 0 0 0 4.8 0c0-1.1-.8-2.7-2.4-5.3z"/>
-    </g>
+    </g></g>
     <path class="fx sweat" d="M84 30c-2 3.2-3 5.2-3 6.6a3 3 0 0 0 6 0c0-1.4-1-3.4-3-6.6z"/>
-  </g></g>
+  </g></g></g>
   <g class="dots"><circle cx="92" cy="22" r="2"/><circle cx="99" cy="14" r="2.6"/><circle cx="107" cy="5" r="3.2"/></g>
   <text class="fx zz" x="94" y="22">z</text><text class="fx zz" x="102" y="13">z</text>
   <g class="fx spark"><path d="M14 16l1.68 4.32 4.32 1.68-4.32 1.68-1.68 4.32-1.68-4.32-4.32-1.68 4.32-1.68z"/><path d="M106 9l1.40 3.60 3.60 1.40-3.60 1.40-1.40 3.60-1.40-3.60-3.60-1.40 3.60-1.40z"/><path d="M100 88.4l1.01 2.59 2.59 1.01-2.59 1.01-1.01 2.59-1.01-2.59-2.59-1.01 2.59-1.01z"/></g>
@@ -3074,7 +3075,7 @@ const FACES = {
   yawn:       F('shut', 'yawn', null, '', '*yawn*'),
 };
 FACES.bored.say = 'Whistling…';
-let faceNow = '', faceSay = 0, faceBlinkT = 0, faceLook = [0, 0], faceLoved = 0;
+let faceNow = '', faceSay = 0, faceBlinkT = 0, faceLoved = 0, faceDrag = null;
 function faceParts() { return { el: faceEl.querySelector('.el'), er: faceEl.querySelector('.er'), mo: faceEl.querySelector('.mo'), bl: faceEl.querySelector('.bl'), br: faceEl.querySelector('.br'), eyes: faceEl.querySelector('.eyes') }; }
 const ROUND = new Set(['open', 'wide', 'soft', 'sad', 'big', 'dot']); // eyes that catch the light
 function faceEyes(l, r) {
@@ -3108,14 +3109,26 @@ function faceDraw(name) {
   faceEl.dataset.f = name; faceEl.dataset.x = f.x; faceEl.querySelector('.say').textContent = f.say;
   facePose(name); faceAim();
 }
-// where the eyes point: the feeling's own direction, or towards your pointer when nothing else is going on
+// Sunny follows your pointer like a sunflower follows the sun: the eyes look at it, the face slides across the disk
+// as if the head were turning, the head leans towards it, and it perks up when the pointer comes close.
+// faceTgt is where the pointer is ([x, y] -1..1, nearness 0..1); faceCur eases after it each frame.
+const faceTgt = [0, 0, 0, 1], faceCur = [0, 0, 0, 1]; let faceRaf = 0; // [x, y, near, follow 0..1]
+const FACE_AWAY = ['think', 'look', 'sleepy', 'yawn']; // busy with something else: no following
+function faceFollow() {
+  faceRaf = 0; let moving = false;
+  for (let i = 0; i < 4; i++) { const d = faceTgt[i] - faceCur[i]; if (Math.abs(d) > .003) { faceCur[i] += d * .16; moving = true; } else faceCur[i] = faceTgt[i]; }
+  faceAim(); if (moving) faceRaf = requestAnimationFrame(faceFollow);
+}
 function faceAim() {
   const f = FACES[faceNow] || FACES.calm, p = faceParts();
-  const [x, y] = f.look || (['calm', 'curious', 'ask', 'love', 'wink', 'happy', 'shy'].includes(faceNow) ? faceLook : [0, 0]);
+  faceTgt[3] = FACE_AWAY.includes(faceNow) || faceDrag ? 0 : 1;
+  if (faceTgt[3] !== faceCur[3] && !faceRaf) faceRaf = requestAnimationFrame(faceFollow);
+  const g = faceCur[3] * (calm.matches ? .5 : 1), nx = faceCur[0] * g, ny = faceCur[1] * g, near = faceCur[2] * g;
+  const [x, y] = f.look || [nx * 3.2, ny * 2.6];
   p.eyes.style.transform = ['think', 'look'].includes(faceNow) ? '' : `translate(${x}px, ${y}px)`;
-  // like a sunflower after the sun: the head leans a little towards your pointer
-  const lean = ['calm', 'curious', 'ask', 'love', 'wink', 'happy', 'shy', 'listen'].includes(faceNow) ? faceLook[0] * 2.4 : 0;
-  faceEl.querySelector('.head').style.transform = `rotate(${(+faceEl.dataset.tilt || 0) + lean}deg) translateY(${+faceEl.dataset.drop || 0}px)`;
+  faceEl.querySelector('.gaze').style.transform = `translate(${nx * 4.2}px, ${ny * 3.2}px)`;
+  faceEl.querySelector('.turn').style.transform = `rotate(${nx * 14}deg) translate(${nx * 2}px, ${ny * 2.5}px) scale(${1 + near * .08})`;
+  faceEl.querySelector('.head').style.transform = `rotate(${+faceEl.dataset.tilt || 0}deg) translateY(${+faceEl.dataset.drop || 0}px)`;
 }
 // ----- reading the room -----
 const lastOf = sel => [...$('#chat').querySelectorAll(sel)].pop();
@@ -3214,7 +3227,6 @@ function faceShow() {
   if (faceEl.hidden) return;
   facePlace(); if (!faceNow) { faceNow = faceMood(); faceDraw(faceNow); faceBlink(); }
 }
-let faceDrag = null;
 faceEl.addEventListener('pointerdown', e => { faceDrag = { x: e.clientX, y: e.clientY, l: faceEl.offsetLeft, t: faceEl.offsetTop, moved: false }; faceEl.setPointerCapture(e.pointerId); });
 faceEl.addEventListener('pointermove', e => {
   if (!faceDrag) return; const dx = e.clientX - faceDrag.x, dy = e.clientY - faceDrag.y;
@@ -3229,8 +3241,9 @@ faceEl.addEventListener('pointerup', () => {
 });
 document.addEventListener('mousemove', e => {
   if (faceEl.hidden || faceDrag) return;
-  const r = faceEl.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 300);
-  faceLook = [dx / d * 2.6 * k, dy / d * 2 * k]; faceAim();
+  const r = faceEl.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height * .35), d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 220);
+  faceTgt[0] = dx / d * k; faceTgt[1] = dy / d * k; faceTgt[2] = Math.max(0, 1 - d / 200);
+  if (!faceRaf) faceRaf = requestAnimationFrame(faceFollow);
 }, { passive: true });
 addEventListener('resize', () => { if (!faceEl.hidden) facePlace(); });
 setInterval(faceUpdate, 1000); // typing stops, a question lingers, sleepiness creeps in
