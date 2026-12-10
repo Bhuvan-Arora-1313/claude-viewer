@@ -8,6 +8,11 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.10.2 — Shorter smoke, one blast at a time (2026-12-10)
+
+- The mushroom cloud clears in about 3 seconds instead of 5.
+- Tapping non-stop no longer causes a second explosion. Taps during the blast don't count. Watering now needs a triple tap on its own (with a pause before it), so three taps in the middle of a long burst no longer heal Sunny and line up the next explosion.
+
 ## 1.10.1 — Sunny keeps it clean (2026-12-10)
 
 - Sunny no longer swears, not even censored: the surrounding words made the hidden ones easy to guess. When you wreck its PC it's furious in its own voice instead ("MY SCREEN!!", "That was a $2,000 monitor!!", "sudo rm -rf YOU 😡").
