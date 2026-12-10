@@ -1610,8 +1610,15 @@ async function handle(req, res, via) {
       const c = file && load(file);
       if (!c && (launching.has(acct + '/' + id) || paneFor(acct, id))) return send(res, 200, { items: [], total: 0, agents: [], meta: { title: 'New chat', cwd: '' } });
       if (!c) return send(res, 404, { error: 'not found' });
+      // tail=N: only the last N items, starting at one of your prompts, so a phone isn't sent a whole long chat at once
+      const tail = Math.max(0, parseInt(u.searchParams.get('tail') || '0', 10) || 0);
+      let start = from;
+      if (tail && !from && c.items.length > tail) {
+        start = c.items.length - tail;
+        for (let i = start; i >= 0 && i > start - 800; i--) if (c.items[i].k === 'user') { start = i; break; }
+      }
       return send(res, 200, {
-        items: c.items.slice(from), total: c.items.length, agents: agentsOf(file),
+        items: c.items.slice(start), start, total: c.items.length, agents: agentsOf(file),
         meta: { title: c.meta.custom || c.meta.ai || c.meta.first || 'Untitled', cwd: user.owner ? c.meta.cwd || '' : base(c.meta.cwd) },
       });
     }

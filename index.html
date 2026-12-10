@@ -161,6 +161,8 @@ pre:hover .copy { opacity: 1; }
 .shell pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: 13px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; }
 .shell .p { color: var(--accent); font-weight: 700; }
 
+.earlier { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 4px 0 18px; font-size: 12.5px; color: var(--muted); }
+.earlier span { flex: 1 1 100%; text-align: center; }
 #jump { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: none; box-shadow: 0 4px 14px rgba(0,0,0,.25); z-index: 5;
   width: 36px; height: 36px; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1; }
 #jump.new { width: auto; height: auto; padding: 6px 14px; border-radius: 18px; font-size: 13px; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
@@ -516,6 +518,29 @@ body.athome #composer, body.athome #jump { display: none !important; }
 @keyframes f-nod { 0%, 100% { transform: rotate(0) translateY(0); } 50% { transform: rotate(-3deg) translateY(-2px); } }
 @keyframes f-hop { 0% { transform: translateY(0); } 40% { transform: translateY(-7px) scale(1.04); } 100% { transform: translateY(0); } }
 @keyframes f-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+/* touching Sunny: the head is for taps and strokes (pointer), the stem and pot for dragging (grab) */
+#face .head { cursor: pointer; }
+#face .disk { transition: filter .8s ease; } #face .flush { fill: #ff2d1a; opacity: 0; transition: opacity .8s ease; pointer-events: none; }
+#face svg { transition: filter .8s ease, transform .55s ease-in; transform-origin: 50% 95%; }
+/* poked too often: red petals, a red face, a hot glow, a shake */
+#face[data-f="mad"] .petals { filter: hue-rotate(-44deg) saturate(2) brightness(.96) !important; }
+#face[data-f="mad"] .disk { filter: hue-rotate(-22deg) saturate(1.7); } #face[data-f="mad"] .flush { opacity: .42; }
+#face[data-f="mad"] .cheek { opacity: .9; } #face[data-f="annoyed"] .cheek { opacity: .6; }
+#face[data-f="mad"] svg { filter: drop-shadow(0 0 12px rgba(255, 50, 30, .65)) drop-shadow(0 6px 10px rgba(0,0,0,.28)); }
+#face[data-f="mad"] .bob { animation: f-shake .32s ease-in-out 6; } #face[data-f="annoyed"] .bob { animation: f-shake .4s ease-in-out 2; }
+#face[data-f="mad"] .vein { animation: f-throb .6s ease-in-out infinite; }
+@keyframes f-throb { 50% { transform: scale(1.25); } } #face .vein { transform-origin: 100px 14px; }
+/* stroked: hearts, then asleep */
+#face[data-f="pet"] .bob { animation: f-nuzzle 1.4s ease-in-out infinite; }
+@keyframes f-nuzzle { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(5deg); } }
+#face[data-f="doze"] .zz { opacity: 1; animation: f-z 3s ease-in-out infinite; } #face[data-f="doze"] .zz + .zz { animation-delay: 1.5s; }
+#face[data-f="doze"] .bob { animation: f-breathe 4s ease-in-out infinite; } @keyframes f-breathe { 50% { transform: translateY(1.5px) scale(1.015); } }
+/* a long press: shrinks while you hold, waves, then sinks into its pot */
+#face.holding svg { transform: scale(.8); } #face.leaving svg { transform: scale(0); transition: transform .7s cubic-bezier(.5, 0, .75, 0); }
+#face[data-f="bye"] .leafR { animation: f-wave .5s ease-in-out 3; } @keyframes f-wave { 50% { transform: rotate(-28deg); } }
+/* beside the Send button: follows it as the box grows; its words go above it, off the buttons */
+#face.docked { transition: opacity .6s ease, left .35s ease, top .35s ease; }
+#face.docked .say { right: auto; left: 50%; top: -6px; transform: translate(-50%, -100%); }
 @keyframes f-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
 @keyframes f-spin { to { transform: rotate(360deg); } }
 @keyframes f-look { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-9deg); } 70% { transform: rotate(9deg); } }
@@ -971,7 +996,7 @@ body.wall.lg #updcard { background: color-mix(in srgb, var(--card) 82%, transpar
   <ellipse cx="60" cy="151" rx="24" ry="6" fill="url(#sf-soil)"/>
   <g class="head"><g class="turn"><g class="bob">
     <g class="petals"><g class="spin"><g fill="url(#sf-petal2)"><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(15 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(45 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(75 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(105 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(135 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(165 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(195 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(225 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(255 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(285 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(315 60 56)"/><ellipse cx="60" cy="33" rx="7.4" ry="13.5" transform="rotate(345 60 56)"/></g><g fill="url(#sf-petal)"><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(0 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(30 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(60 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(90 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(120 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(150 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(180 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(210 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(240 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(270 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(300 60 56)"/><ellipse cx="60" cy="32" rx="7" ry="13.5" transform="rotate(330 60 56)"/></g></g></g>
-    <circle cx="60" cy="56" r="20" fill="url(#sf-disk)"/>
+    <circle class="disk" cx="60" cy="56" r="20" fill="url(#sf-disk)"/><circle class="flush" cx="60" cy="56" r="20"/>
     <g fill="#5e3a20" opacity=".35"><circle cx="52" cy="44" r="1"/><circle cx="60" cy="41" r="1"/><circle cx="68" cy="44" r="1"/><circle cx="46" cy="52" r="1"/><circle cx="74" cy="52" r="1"/><circle cx="47" cy="64" r="1"/><circle cx="73" cy="64" r="1"/><circle cx="54" cy="71" r="1"/><circle cx="66" cy="71" r="1"/></g>
     <ellipse cx="52" cy="45" rx="7" ry="3.6" fill="#fff" opacity=".18" transform="rotate(-25 52 45)"/>
     <g class="gaze"><g transform="translate(36.96 33.6) scale(.72)">
@@ -1975,7 +2000,7 @@ async function poll(first) {
   loading = true;
   const my = token;
   try {
-    const r = await fetch(`/api/session?acct=${current.acct}&id=${current.id}&from=${total}`);
+    const r = await fetch(`/api/session?acct=${current.acct}&id=${current.id}&from=${total}${first && chatTail() ? '&tail=' + chatTail() : ''}`);
     if (my !== token) return;
     if (!r.ok) { if (first) $('#chat').innerHTML = '<div class="empty"><b>Session not found</b>It may have been deleted.</div>'; return; }
     const data = await r.json();
@@ -1983,13 +2008,36 @@ async function poll(first) {
     if (data.agents) { agents = data.agents; updateAgents(); }
     if (!data.items.length) return;
     const stick = first || nearBottom();
-    if (first) { $('#chat').innerHTML = ''; current.title = data.meta.title; current.cwd = data.meta.cwd; updateTop(); }
+    if (first) { $('#chat').innerHTML = ''; current.title = data.meta.title; current.cwd = data.meta.cwd; updateTop(); chatStart = data.start || 0; earlierBar(); }
     data.items.forEach(render);
     total = data.total;
     pinsChanged();
     if (stick) scroller.scrollTop = scroller.scrollHeight; else { hasNew = true; updateJump(); }
   } catch {} finally { loading = false; }
 }
+
+// A long chat on a phone or another device opens with just its recent part (the whole of one ran to 20 MB);
+// earlier messages load when you ask. Your own Mac loads everything, so the browser's find searches the whole chat.
+let chatStart = 0;
+const chatTail = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && wide() ? 0 : wide() ? 1500 : 600;
+function earlierBar() {
+  if (chatStart > 0) $('#chat').insertAdjacentHTML('afterbegin', `<div class="earlier"><span>Showing the latest part of this chat</span><button class="btn" data-earlier="more">Show earlier messages</button><button class="btn" data-earlier="all">Show the whole chat</button></div>`);
+}
+async function loadEarlier(all) {
+  if (!current || loading) return false;
+  loading = true; const my = token;
+  try {
+    const want = all ? total : Math.min(total, total - chatStart + chatTail());
+    const r = await fetch(`/api/session?acct=${current.acct}&id=${current.id}&from=0${all ? '' : '&tail=' + want}`);
+    const data = await r.json(); if (my !== token || !data.items) return false;
+    const keep = scroller.scrollHeight - scroller.scrollTop; // stay on the same message
+    rows = {}; lastGroup = null; $('#chat').innerHTML = '';
+    chatStart = data.start || 0; earlierBar(); data.items.forEach(render); total = data.total; pinsChanged();
+    scroller.scrollTop = scroller.scrollHeight - keep;
+    return true;
+  } catch { return false; } finally { loading = false; }
+}
+$('#chat').addEventListener('click', e => { const b = e.target.closest('[data-earlier]'); if (!b) return; b.disabled = true; b.textContent = 'Loading…'; loadEarlier(b.dataset.earlier === 'all'); });
 
 // ---------------- two-way: composer, terminal panel ----------------
 const api = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Claude-Viewer': '1' }, body: JSON.stringify(body) })
@@ -2012,6 +2060,7 @@ function updateComposer() {
   const agy = isAgy(current.acct);
   $('#termbtn').style.display = can ? '' : 'none';
   input.placeholder = agy && can ? (asking ? 'Answer Gemini in the terminal view above first' : busy ? 'Gemini is working · your message goes in when it finishes' : `Message Gemini in ${s.tmux} · Enter to send · Shift+Enter for a new line`) : !can ? 'View only' : s.status === 'starting' && !asking ? 'Claude is starting…' : asking ? (liveState.panel ? 'Close Claude\'s panel above first' : 'Answer Claude\'s question above first') : busy ? 'Claude is working · your message will go in when it finishes' : `Message Claude in ${s.tmux} · Enter to send · Shift+Enter for a new line`;
+  if (touchTyping()) input.placeholder = input.placeholder.replace(/ · Enter to send · Shift\+Enter for a new line/, ''); // on a phone Enter is a new line; the arrow sends
   let note = '';
   if (!me.owner) { note = !s ? '' : s.access === 'view' ? 'Shared with you · view only' : !s.live ? "Shared with you · this chat isn't running right now" : !can ? 'Shared with you · this chat is running outside tmux, so it is view-only' : ''; }
   else if (!s || !s.live) note = `This chat isn't running right now. <button class="btn" id="openbtn">Open in tmux</button> <span>starts it on account ${current.acct.toUpperCase()} so you can chat here.</span>`;
@@ -2917,7 +2966,9 @@ addEventListener('resize', () => { clearTimeout(prBuildT); prBuildT = setTimeout
 let prScrollT = 0;
 scroller.addEventListener('scroll', () => { if (!prScrollT) prScrollT = requestAnimationFrame(() => { prScrollT = 0; markRail(); }); });
 function goPin(key) {
-  const el = pinEl(key); if (!el) { toast('That message is not in this chat any more'); return; }
+  const el = pinEl(key);
+  if (!el && chatStart > 0) { toast('Loading the whole chat…'); loadEarlier(true).then(ok => { if (ok) goPin(key); }); return; }
+  if (!el) { toast('That message is not in this chat any more'); return; }
   el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
   if (innerWidth <= 760) { pinsOpen = false; pinsChanged(); }
@@ -2950,7 +3001,7 @@ document.addEventListener('keydown', e => {
 function openSession(acct, id) {
   token++;
   document.body.classList.remove('athome'); $('#chat').className = ''; clearInterval(homeTimer); tip.hidden = true;
-  current = { acct, id }; total = 0; lastGroup = null; rows = {};
+  current = { acct, id }; total = 0; lastGroup = null; rows = {}; chatStart = 0;
   termOpen = false; termAuto = false; $('#term').hidden = true; $('#pending').innerHTML = ''; askOpen = null; setTimeout(renderHeld, 0); quotes = []; renderQuotes(); liveState = null; renderLive(); pollScreen(); atts = []; renderAtts();
   input.value = LS.get(`draft:${acct}/${id}`, ''); autosize();
   $('#chat').innerHTML = '<div class="empty">Loading…</div>';
