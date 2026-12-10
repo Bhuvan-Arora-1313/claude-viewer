@@ -8,6 +8,13 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.6.0 — Sunny's box (2026-12-10)
+
+- **A box to put Sunny in.** A small cardboard box sits in a corner: bottom right on a wide screen, bottom left just above the bars on a phone. It stays faint until you need it.
+- **Packing it away:** drag Sunny onto the box, or hold Sunny down; it waves and shrinks into the box. The closed box shows a petal peeking out.
+- **Bringing it back:** tap the box and Sunny springs back out to its spot. The box remembers, across reloads and devices.
+- Holding Sunny down now packs it into the box instead of switching it off. Appearance → Sunny still turns Sunny and its box off altogether.
+
 ## 1.5.0 — Glass phone, kaboom (2026-12-10)
 
 - **Liquid glass on phones.** With a background and Liquid glass on, the phone gets a floating glass tab bar, a glass message box, round glass buttons in a chat's header, chats on panes of glass, and frosted-glass sheets.
