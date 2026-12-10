@@ -501,7 +501,15 @@ body.athome #composer, body.athome #jump { display: none !important; }
 #face .fx { opacity: 0; transition: opacity .35s ease; pointer-events: none; }
 #face .dots circle { fill: #fff; opacity: 0; }
 #face .zz, #face .qm, #face .ex { font: 700 13px system-ui, sans-serif; fill: var(--text); }
-#face .tear { fill: #8fc3ff; } #face .sweat { fill: #a9d4ff; }
+#face .tear { fill: #8fc3ff; }
+#face .cry path { fill: none; stroke: #7fc8ff; stroke-width: 3.6; stroke-linecap: round; stroke-dasharray: 5 4; }
+#face[data-x~="cry"] .cry { opacity: 1; } #face[data-x~="cry"] .cry path { animation: f-flow .3s linear infinite; } @keyframes f-flow { to { stroke-dashoffset: -9; } }
+#face[data-f="terror"] .eyes { scale: 1.12; transform-box: fill-box; transform-origin: center; } #face[data-f="terror"] .bob { animation: f-shake .14s ease-in-out infinite; }
+/* the scream it leaves behind as you shake it: A's that pop out of its mouth and hang in the air, fading */
+.aaa { position: fixed; z-index: 39; pointer-events: none; font: 900 18px system-ui, -apple-system, sans-serif; color: #fff; -webkit-text-stroke: 1.2px rgba(0,0,0,.6); text-shadow: 0 2px 5px rgba(0,0,0,.35);
+  transform: translate(-50%, -50%) rotate(var(--r)); animation: f-aaa 1.5s ease-out forwards; }
+@keyframes f-aaa { 0% { opacity: 1; transform: translate(-50%, -50%) rotate(var(--r)) scale(.3); } 14% { transform: translate(-50%, -50%) rotate(var(--r)) scale(1.2); } 60% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -90%) rotate(var(--r)) scale(.85); } }
+@media (prefers-reduced-motion: reduce) { .aaa { display: none; } } #face .sweat { fill: #a9d4ff; }
 #face .spark path, #face .heart { fill: #ffd25e; } #face .heart { fill: #ff8fa3; }
 #face .vein path { fill: none; stroke: #ff7a59; stroke-width: 1.8; stroke-linecap: round; }
 #face .note path { fill: none; stroke: var(--text); stroke-width: 1.4; } #face .note circle { fill: var(--text); }
@@ -1186,6 +1194,7 @@ body.wall.lg #updcard { background: color-mix(in srgb, var(--card) 82%, transpar
       <g class="acc glasses"><circle cx="21" cy="27" r="9.6"/><circle cx="43" cy="27" r="9.6"/><path d="M30.6 26Q32 24.6 33.4 26M11.4 25.4L5 23.2M52.6 25.4L59 23.2"/></g>
       <g class="acc shades"><path class="lens" d="M8 20.5h23v6c-.6 5.2-4 8-10 8s-12.3-2.8-13-8zM33 20.5h23l-.1 6c-.6 5.2-7 8-13 8s-9.3-2.8-9.9-8z"/><path class="bar" d="M5 21h54"/><path class="glare" d="M12 30.5l5.5-6.5M37 30.5l5.5-6.5"/></g>
       <path class="fx tear" d="M47 34c-1.6 2.6-2.4 4.2-2.4 5.3a2.4 2.4 0 0 0 4.8 0c0-1.1-.8-2.7-2.4-5.3z"/>
+      <g class="fx cry"><path d="M15 35C12 42 11 50 12 60"/><path d="M49 35C52 42 53 50 52 60"/></g>
     </g></g>
     <path class="fx sweat" d="M84 30c-2 3.2-3 5.2-3 6.6a3 3 0 0 0 6 0c0-1.4-1-3.4-3-6.6z"/>
     <g class="fx fire"><g transform="translate(30 40) scale(0.9)"><g class="fl" style="animation-delay:-0s"><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" fill="#ff5a1a" stroke="#1b1b1b" stroke-width="1.6" stroke-linejoin="round"/><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" transform="translate(0.5 -1) scale(.55)" fill="#ffd23f"/></g></g><g transform="translate(44 24) scale(1.15)"><g class="fl" style="animation-delay:-0.07s"><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" fill="#ff5a1a" stroke="#1b1b1b" stroke-width="1.6" stroke-linejoin="round"/><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" transform="translate(0.5 -1) scale(.55)" fill="#ffd23f"/></g></g><g transform="translate(60 18) scale(1.35)"><g class="fl" style="animation-delay:-0.13s"><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" fill="#ff5a1a" stroke="#1b1b1b" stroke-width="1.6" stroke-linejoin="round"/><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" transform="translate(0.5 -1) scale(.55)" fill="#ffd23f"/></g></g><g transform="translate(76 24) scale(1.15)"><g class="fl" style="animation-delay:-0.05s"><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" fill="#ff5a1a" stroke="#1b1b1b" stroke-width="1.6" stroke-linejoin="round"/><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" transform="translate(0.5 -1) scale(.55)" fill="#ffd23f"/></g></g><g transform="translate(90 40) scale(0.9)"><g class="fl" style="animation-delay:-0.1s"><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" fill="#ff5a1a" stroke="#1b1b1b" stroke-width="1.6" stroke-linejoin="round"/><path d="M0 0C-7 -2 -8 -10 -3 -17C-3 -12 0 -12 0 -12C0 -17 3 -21 1 -27C8 -21 9 -10 7 -4C6 -1 3 0 0 0Z" transform="translate(0.5 -1) scale(.55)" fill="#ffd23f"/></g></g></g>
@@ -3488,7 +3497,7 @@ const fBrow = (x1, y1, cx, cy, x2, y2) => `M${x1} ${y1}C${cx} ${cy} ${cx} ${cy} 
 // eyes: [half-width, top bulge, bottom bulge, slant, pupil size, ink: a closed or happy eye, drawn as a dark line with no pupil]
 const E = {
   open: [5, 6.2, 6.2, 0, 1], wide: [5.4, 7.4, 7.4, 0, .9], big: [5.8, 8.2, 8.2, 0, 1.2], soft: [5, 5.4, 5.4, 0, 1.12],
-  shock: [5.6, 8.4, 8.4, 0, .48], sad: [5, 5, 6.2, -1.8, 1.18], half: [5.2, 1.4, 5.4, 0, 1], down: [5, 2.8, 5.6, -.7, 1],
+  shock: [5.6, 8.4, 8.4, 0, .48], terror: [7, 10.6, 10.6, 0, .3], sad: [5, 5, 6.2, -1.8, 1.18], half: [5.2, 1.4, 5.4, 0, 1], down: [5, 2.8, 5.6, -.7, 1],
   narrow: [5.2, 2.2, 3.4, 1.4, .85], glare: [5.4, 2.2, 3.8, 2.8, .6], side: [5, 4.4, 5.6, 0, 1], dot: [3.4, 3.6, 3.6, 0, .55],
   shut: [5, .6, .6, 0, 0, 1], arc: [5.2, 5, -2.2, 0, 0, 1], sleepy: [5, -.8, 3, 0, 0, 1], squeeze: [5, 1.4, -.8, 2.4, 0, 1],
 };
@@ -3568,6 +3577,7 @@ const FACES = {
   doze:       F('sleepy', 'small', null, '', ['Zzz…', 'Dreaming in TypeScript', 'Zzz… 0110… Zzz']),
   startle:    F('shock', 'wow', 'high', 'ex', ["Huh?! I'm up! I'm up!", "Wasn't sleeping. Just… compiling"]),
   twirl:      F('arc', 'laugh', 'high', 'spark', ['Wheee!', 'Do a barrel roll!', '360° deploy!']),
+  terror:     F('terror', 'wow', 'worry', 'cry sweat', ['AAAAAAAAAAAAAAAH!!', 'AAAAAAAAAAAAAAAAAAAAAA!!', 'HELP!! AAAAAAAAAAH!!', 'PUT ME DOWN!! AAAAAH!!']),
   dizzy:      F('dot', 'wavy', 'tilt', 'stars', ["Whoa… everything's spinning", 'Stack overflow…', 'Too much recursion']),
   bye:        F(['arc', 'open'], 'smile', 'up', '', ['Into the box! 👋', 'Going to my box 📦', 'Ping me when you need me']),
   hello:      F('big', 'grin', 'high', 'spark', ['Hi! 👋']),
@@ -3602,7 +3612,7 @@ const POSE = {
   look: [0, 0, 1, 0, 0], yawn: [4, 3, .94, 0, .1], nerd: [-7, -1, 1.04, .3, 0],
   poke: [0, -3, 1.08, .5, 0], annoyed: [0, 0, 1.05, -.4, 0], mad: [0, -2, 1.2, -.8, 0], sulk: [-14, 4, .93, -.6, .1],
   pet: [12, 1, 1.1, .9, 0], doze: [20, 9, .9, -.4, .15], startle: [0, -7, 1.24, 1, 0], twirl: [0, -4, 1.16, 1, 0],
-  dizzy: [-8, 2, 1, -.2, 0], bye: [-6, -2, 1.06, 1, 0], hello: [-6, -5, 1.16, 1, 0], boom: [0, -8, 1.3, 1, 0], rage: [0, -3, 1.25, -.9, 0], fix: [0, 1, 1, .3, 0], scream: [0, -7, 1.3, 1, 0], burnt: [18, 11, .82, -1, 0], water: [-10, -3, 1.08, .8, 0],
+  dizzy: [-8, 2, 1, -.2, 0], terror: [0, -6, 1.32, 1, 0], bye: [-6, -2, 1.06, 1, 0], hello: [-6, -5, 1.16, 1, 0], boom: [0, -8, 1.3, 1, 0], rage: [0, -3, 1.25, -.9, 0], fix: [0, 1, 1, .3, 0], scream: [0, -7, 1.3, 1, 0], burnt: [18, 11, .82, -1, 0], water: [-10, -3, 1.08, .8, 0],
 };
 function facePose(name) {
   const [tilt, drop, spread, leaves, wilt] = POSE[name] || POSE.calm;
@@ -3951,12 +3961,26 @@ faceEl.addEventListener('pointermove', e => {
   if (D.mode === 'stroke') return faceStrokeAt(e.clientX, e.clientY);
   faceEl.style.left = Math.max(0, Math.min(innerWidth - faceEl.offsetWidth, D.l + dx)) + 'px'; faceEl.style.top = Math.max(0, Math.min(innerHeight - faceEl.offsetHeight, D.t + dy)) + 'px';
   sunBox.classList.toggle('target', overBox(e.clientX, e.clientY));
+  if (faceNow === 'terror') screamTrail();
   // shaken: count quick changes of direction
   const step = e.clientX - D.px; if (Math.abs(step) < 4) return; D.px = e.clientX;
   const dir = Math.sign(step), now = Date.now();
-  if (D.dir && dir !== D.dir) { D.flips = D.flips.filter(t => now - t < 1200); D.flips.push(now); if (D.flips.length >= 5 && faceNow !== 'dizzy') { D.flips = []; faceFeel('dizzy', 3800); } }
+  if (D.dir && dir !== D.dir) { D.flips = D.flips.filter(t => now - t < 1200); D.flips.push(now); D.shook = (D.shook || 0) + 1; if (D.flips.length >= 2) faceTerror(D.shook >= 6); }
   D.dir = dir;
 });
+// Shaken: it screams its head off (huge eyes, tears streaming) for as long as you shake it, and goes dizzy after a hard shake
+function faceTerror(dizzyAfter) {
+  if (faceNow === 'terror' && faceReact && faceReact.name === 'terror') { faceReact.until = Date.now() + 700; if (dizzyAfter) faceReact.then = 'dizzy'; return; }
+  faceFeel('terror', 700, null, dizzyAfter ? 'dizzy' : null);
+}
+let screamT = 0;
+function screamTrail() { // an A out of its mouth every few frames, left hanging where it was
+  const now = performance.now(); if (now - screamT < 28 || document.querySelectorAll('.aaa').length > 70) return; screamT = now;
+  const svg = faceEl.querySelector('svg'), pt = svg.createSVGPoint(); pt.x = 60; pt.y = 66; const q = pt.matrixTransform(svg.getScreenCTM());
+  const el = document.createElement('span'); el.className = 'aaa'; el.textContent = Math.random() < .08 ? '!' : 'A'; el.setAttribute('aria-hidden', 'true');
+  el.style.left = q.x + 'px'; el.style.top = q.y + 'px'; el.style.fontSize = (20 + Math.random() * 14) + 'px'; el.style.setProperty('--r', (Math.random() * 44 - 22) + 'deg');
+  document.body.appendChild(el); setTimeout(() => el.remove(), 1550);
+}
 const overBox = (x, y) => { if (sunBox.hidden) return false; const b = sunBox.getBoundingClientRect(); return x > b.left - 30 && x < b.right + 30 && y > b.top - 30 && y < b.bottom + 30; };
 function faceRelease(tap, e) {
   clearTimeout(faceHold); clearTimeout(faceHoldT); faceEl.classList.remove('holding');

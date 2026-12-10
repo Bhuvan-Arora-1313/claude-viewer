@@ -8,6 +8,11 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.11.0 — Sunny screams when shaken (2026-12-10)
+
+- **Shake Sunny and it screams its head off.** Drag it back and forth: its eyes go huge with pinprick pupils, its mouth opens wide, tears stream down its face and it shakes ("AAAAAAAAAAAAAAAH!!", "PUT ME DOWN!! AAAAAH!!"). A trail of A's pours out of its mouth and hangs in the air along the path you shake it, tumbling and fading.
+- **Then it's dizzy.** After a hard shake it goes dizzy once you stop. A short shake just ends the scream.
+
 ## 1.10.2 — Shorter smoke, one blast at a time (2026-12-10)
 
 - The mushroom cloud clears in about 3 seconds instead of 5.
