@@ -8,6 +8,11 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.1.1 — Long chats on phones (2026-12-10)
+
+- **Long chats open on phones again.** A phone or another device now gets just the recent part of a chat (about 600 items on a phone, 1,500 on a laptop), starting at one of your prompts, instead of the whole history at once. A long chat had grown to 20 MB, which phone browsers gave up on, especially over mobile data. **Show earlier messages** at the top brings in the part before, and **Show the whole chat** loads all of it. Jumping to a pinned message that isn't loaded yet loads the rest first. Your own Mac still loads everything, so the browser's find searches the whole chat.
+- On a phone, the text box no longer says "Enter to send", since Enter starts a new line there and the arrow sends.
+
 ## 1.1.0 — Accounts and updates (2026-12-10)
 
 - **Set up your accounts in the page.** ⚙ beside Aa (More → Settings on a phone) lists your Claude Code accounts. Name them, add ones it didn't find, change the command that starts Claude on each, or remove them, without editing config.json by hand. A fresh copy opens Settings by itself the first time.
