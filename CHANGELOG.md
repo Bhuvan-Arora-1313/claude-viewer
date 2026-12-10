@@ -8,6 +8,13 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.5.0 — Glass phone, kaboom (2026-12-10)
+
+- **Liquid glass on phones.** With a background and Liquid glass on, the phone gets a floating glass tab bar, a glass message box, round glass buttons in a chat's header, chats on panes of glass, and frosted-glass sheets.
+- **Several wallpapers that take turns.** At the top of Background there's now **One wallpaper** / **Several, taking turns**. In Several, tap scenes to tick them; the ticked ones take turns (on a phone or tablet a new picture every 3 minutes, on the Mac a new clip after each one). This is the same "Your mix" as before, now easy to find.
+- **Sunny can blow up.** Keep tapping it past red rage (about ten quick taps) and it goes off in a mushroom cloud, then sits there burnt brown and smoking, even after a reload.
+- **Water it.** A quick triple tap brings out a watering can. A burnt Sunny turns back to yellow as it drinks; a healthy one just enjoys it.
+
 ## 1.4.0 — Sunny at work (2026-12-10)
 
 - **Flat colours.** Sunny is drawn in flat tones, with no gradients, glow or blush.

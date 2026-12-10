@@ -570,6 +570,21 @@ body.athome #composer, body.athome #jump { display: none !important; }
 #face .pc .code { font: 700 10px ui-monospace, Menlo, monospace; fill: #7fd3ff; animation: f-z 2.8s ease-in-out infinite; } #face .pc .code + .code { animation-delay: .9s; } #face .pc .code + .code + .code { animation-delay: 1.8s; }
 #face .screenlight { fill: #7fd3ff; opacity: 0; transition: opacity .6s ease; pointer-events: none; } #face[data-prop="pc"] .screenlight { opacity: .16; }
 #face.docked[data-prop="board"] .say { top: -34px; }
+/* poked without end: a mushroom cloud, then a burnt brown Sunny with smoke, until you water it (triple tap) */
+#face .pf, #face .pb, #face .disk, #face .leaf { transition: fill 2.4s ease; } #face .stem { transition: d .7s ease, stroke 2.4s ease; }
+#face.burnt .pf { fill: #6b4528; } #face.burnt .pb { fill: #3e2716; } #face.burnt .disk { fill: #33231a; } #face.burnt .leaf { fill: #7a7040; } #face.burnt .stem { stroke: #6e6238; }
+#face.burnt .eye:not(.ink) { fill: #e6dfd2; } #face.burnt .flush { opacity: 0 !important; }
+#face .smoke circle { fill: rgba(125, 115, 105, .75); transform-box: fill-box; transform-origin: center; animation: f-steam 2s ease-out infinite; } #face .smoke circle:nth-child(2) { animation-delay: .7s; } #face .smoke circle:nth-child(3) { animation-delay: 1.3s; }
+#face[data-x~="smoke"] .smoke { opacity: 1; }
+#face .boom { opacity: 0; } #face.booming .boom { opacity: 1; transition: none; }
+#face .boom .flash { fill: #fff3b0; opacity: 0; transform-box: fill-box; transform-origin: center; } #face.booming .flash { animation: f-flash .55s ease-out forwards; }
+@keyframes f-flash { 0% { opacity: 1; transform: scale(.2); } 100% { opacity: 0; transform: scale(1.5); } }
+#face .cloud circle { fill: #ff7a2f; } #face .cloud .hot { fill: #ffd23f; } #face .cloud .col { fill: #ff9a3c; } #face .cloud .ring { fill: #ffb347; }
+#face.booming .cloud { transform-origin: 60px 152px; animation: f-cloud 2.3s cubic-bezier(.2, .8, .3, 1) forwards; }
+@keyframes f-cloud { 0% { transform: scale(.1); opacity: 1; } 22% { transform: scale(1.15) translateY(-6px); opacity: 1; } 70% { transform: scale(1.3) translateY(-16px); opacity: .9; } 100% { transform: scale(1.4) translateY(-26px); opacity: 0; } }
+#face.booming svg { animation: f-quake .07s linear 10; } @keyframes f-quake { 25% { translate: -3px 1px; } 75% { translate: 3px -1px; } }
+#face[data-f="water"] .can { opacity: 1; } #face .drops circle { fill: #7fc8ff; animation: f-drop .7s linear infinite; } #face .drops circle:nth-child(2) { animation-delay: .14s; } #face .drops circle:nth-child(3) { animation-delay: .28s; } #face .drops circle:nth-child(4) { animation-delay: .42s; } #face .drops circle:nth-child(5) { animation-delay: .56s; }
+@keyframes f-drop { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(24px); opacity: 0; } }
 @keyframes f-shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
 @keyframes f-spin { to { transform: rotate(360deg); } }
 @keyframes f-look { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-9deg); } 70% { transform: rotate(9deg); } }
@@ -745,6 +760,12 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
 .walls button i.fav .ic { width: 15px; height: 15px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
 .walls .wsub { grid-column: 1 / -1; font-size: 12px; color: var(--muted); margin: 6px 0 -2px; }
 .walls button.mixt:not([style*="url"]) { background: var(--card); border-style: dashed; } .walls button.mixt:not([style*="url"]) span { color: var(--text); background: none; }
+.walls .wmode { grid-column: 1 / -1; display: flex; gap: 4px; padding: 3px; border-radius: 12px; background: color-mix(in srgb, var(--text) 8%, transparent); margin-bottom: 4px; }
+.walls .wmode button { flex: 1; height: 34px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; }
+.walls .wmode button.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.walls .wsub.wmany { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); }
+.walls button.pick { opacity: .5; transition: opacity .15s ease; } .walls button.pick.on { opacity: 1; box-shadow: 0 0 0 2.5px var(--accent); }
+.walls button.pick.on::after { content: '✓'; position: absolute; top: 4px; right: 6px; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; }
 .walls .mixbox { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; padding: 8px; border: 1px dashed var(--line); border-radius: 10px; }
 .walls .mixbox .mixhint { grid-column: 1 / -1; font-size: 12px; color: var(--muted); }
 .walls .mixbox button { height: 52px; opacity: .45; }
@@ -910,6 +931,38 @@ body.wall.lg #updcard { background: color-mix(in srgb, var(--card) 82%, transpar
 @keyframes cv-push { from { transform: translateX(30px); opacity: 0; } }
 @keyframes cv-pop { from { transform: translateX(-30px); opacity: 0; } }
 @keyframes cv-sheet { from { transform: translateY(100%); } }
+/* Liquid glass on a phone: the bars float over the scene as glass. A capsule tab bar, a glass message box, round glass
+   buttons in a chat's header, glassy rows, and sheets of frosted glass. Each piece has a lit top edge and a soft shadow */
+@media (max-width: 760px) {
+  body.wall.lg { --lg-fill: linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,.05)); --lg-edge: inset 0 1px 0 rgba(255,255,255,.38), inset 0 0 0 1px rgba(255,255,255,.13), inset 0 -1px 0 rgba(0,0,0,.14); }
+  body.wall.lg #tabbar { left: 14px; right: 14px; bottom: calc(10px + env(safe-area-inset-bottom)); padding: 4px; border: 0; border-radius: 32px;
+    background: var(--lg-fill), color-mix(in srgb, var(--bg) 30%, transparent); backdrop-filter: blur(22px) saturate(190%) brightness(1.06); -webkit-backdrop-filter: blur(22px) saturate(190%) brightness(1.06);
+    box-shadow: var(--lg-edge), 0 12px 32px rgba(0,0,0,.38); }
+  body.wall.lg #tabbar button { min-height: 52px; border-radius: 28px; transition: background .2s ease; }
+  body.wall.lg #tabbar button.on { background: rgba(255,255,255,.17); box-shadow: inset 0 1px 0 rgba(255,255,255,.32); }
+  body.wall.lg #list { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  body.wall.lg.athome #scroll { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  body.wall.lg #updcard { bottom: calc(86px + env(safe-area-inset-bottom)); } body.wall.lg .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
+  /* the list: each chat on its own pane of glass */
+  body.wall.lg .item { background: linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), inset 0 0 0 1px rgba(255,255,255,.05); margin-bottom: 6px; border-radius: 16px; }
+  body.wall.lg .item.sel, body.wall.lg .item:active { background: linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.07)); }
+  body.wall.lg #search { border-radius: 22px; background: var(--lg-fill); box-shadow: var(--lg-edge); border-color: transparent; }
+  body.wall.lg #mhead .btn { background: var(--lg-fill); box-shadow: var(--lg-edge), 0 4px 12px rgba(0,0,0,.2); border-color: transparent; }
+  /* a chat: the header fades into the scene, its buttons are glass circles and capsules */
+  body.wall.lg #top { background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 55%, transparent), transparent); border-bottom-color: transparent; }
+  body.wall.lg #top .btn, body.wall.lg #top #menu { background: var(--lg-fill), color-mix(in srgb, var(--bg) 25%, transparent) !important; border: 0 !important; border-radius: 22px;
+    box-shadow: var(--lg-edge), 0 4px 14px rgba(0,0,0,.25) !important; backdrop-filter: blur(16px) saturate(180%); -webkit-backdrop-filter: blur(16px) saturate(180%); }
+  body.wall.lg #top #menu { width: 40px; height: 40px; min-width: 40px !important; border-radius: 50%; }
+  body.wall.lg #composer { background: transparent; border-top-color: transparent; }
+  body.wall.lg #composer .box { border-radius: 26px; border-color: transparent; background: var(--lg-fill), color-mix(in srgb, var(--bg) 38%, transparent);
+    backdrop-filter: blur(22px) saturate(190%); -webkit-backdrop-filter: blur(22px) saturate(190%); box-shadow: var(--lg-edge), 0 10px 28px rgba(0,0,0,.32); }
+  body.wall.lg #jump { background: var(--lg-fill), color-mix(in srgb, var(--bg) 30%, transparent); box-shadow: var(--lg-edge), 0 6px 18px rgba(0,0,0,.3); border-color: transparent;
+    backdrop-filter: blur(16px) saturate(180%); -webkit-backdrop-filter: blur(16px) saturate(180%); }
+  /* sheets: frosted glass with a lit edge; the pinned list stays more opaque so long text stays easy to read */
+  body.wall.lg #pop, body.wall.lg .modal .dlg { background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.03)), color-mix(in srgb, var(--card) 66%, transparent);
+    backdrop-filter: blur(30px) saturate(190%); -webkit-backdrop-filter: blur(30px) saturate(190%); border: 0; box-shadow: var(--lg-edge), 0 -6px 40px rgba(0,0,0,.35); }
+  body.wall.lg #pinpanel { background: color-mix(in srgb, var(--card) 88%, transparent); backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%); box-shadow: var(--lg-edge), 0 0 0 100vmax rgba(0,0,0,.32); }
+}
 @keyframes cv-fade { from { opacity: 0; } }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) { #main, body.nav #side, #pop, .dlg, #pinpanel { animation: none !important; } }
 </style>
@@ -1053,6 +1106,14 @@ body.wall.lg #updcard { background: color-mix(in srgb, var(--card) 82%, transpar
     <path d="M35 95q11-3 20 0M35 100q11-3 20 0M35 105q11-3 20 0M65 95q10-3 20 0M65 100q10-3 20 0M65 105q10-3 20 0" stroke="#c9b48e" stroke-width="1.2" fill="none" stroke-linecap="round"/>
     <rect x="86" y="140" width="34" height="8" rx="1.5" fill="#e4572e"/><rect x="89" y="132" width="30" height="8" rx="1.5" fill="#46a86b"/><rect x="87" y="124" width="31" height="8" rx="1.5" fill="#3b82c4"/>
     <path d="M91 128h22M93 136h20M90 144h24" stroke="rgba(255,255,255,.5)" stroke-width="1"/></g>
+  <g class="fx boom"><circle class="flash" cx="60" cy="62" r="80"/>
+    <g class="cloud"><path class="col" d="M49 152C52 122 47 100 52 66H68C73 100 68 122 71 152Z"/><ellipse class="ring" cx="60" cy="94" rx="27" ry="7"/>
+      <circle cx="60" cy="36" r="28"/><circle cx="33" cy="44" r="20"/><circle cx="87" cy="44" r="20"/><circle cx="45" cy="18" r="20"/><circle cx="75" cy="18" r="20"/><circle cx="60" cy="6" r="18"/>
+      <circle class="hot" cx="60" cy="38" r="16"/><circle class="hot" cx="43" cy="28" r="10"/><circle class="hot" cx="77" cy="28" r="10"/></g></g>
+  <g class="fx smoke"><circle cx="44" cy="18" r="4"/><circle cx="62" cy="12" r="5"/><circle cx="78" cy="18" r="4"/></g>
+  <g class="fx can"><g transform="rotate(-28 104 -6)"><rect x="92" y="-16" width="24" height="18" rx="3" fill="#4fa3e3"/><path d="M93 -10L74 -20" stroke="#4fa3e3" stroke-width="4" stroke-linecap="round"/>
+      <path d="M116 -13c7 0 7 11 0 11" stroke="#2f7fc0" stroke-width="3" fill="none"/><rect x="95" y="-13" width="18" height="3" rx="1.5" fill="rgba(255,255,255,.35)"/></g>
+    <g class="drops"><circle cx="69" cy="-2" r="1.7"/><circle cx="64" cy="0" r="1.7"/><circle cx="59" cy="-1" r="1.7"/><circle cx="72" cy="1" r="1.7"/><circle cx="55" cy="1" r="1.7"/></g></g>
   <g class="dots"><circle cx="92" cy="22" r="2"/><circle cx="99" cy="14" r="2.6"/><circle cx="107" cy="5" r="3.2"/></g>
   <text class="fx zz" x="94" y="22">z</text><text class="fx zz" x="102" y="13">z</text>
   <g class="fx spark"><path d="M14 16l1.68 4.32 4.32 1.68-4.32 1.68-1.68 4.32-1.68-4.32-4.32-1.68 4.32-1.68z"/><path d="M106 9l1.40 3.60 3.60 1.40-3.60 1.40-1.40 3.60-1.40-3.60-3.60-1.40 3.60-1.40z"/><path d="M100 88.4l1.01 2.59 2.59 1.01-2.59 1.01-1.01 2.59-1.01-2.59-2.59-1.01 2.59-1.01z"/></g>
@@ -1661,19 +1722,27 @@ function computeMood() {
 }
 
 function saveAp() { LS.set('appearance', ap); applyAppearance(); renderAp(); }
-// Background picker, videos part: shuffle tiles (all, each bundle with 2+ scenes, your own mix), then every scene
+// Background picker, videos part: shuffle tiles (all, each bundle with 2+ scenes, your own mix), then every scene.
+// Several: tap scenes to tick them, and the ticked ones take turns (your mix)
+let wallMany = false;
 function videoPicker() {
   if (!VIDEOS.length) return '';
+  const switcher = `<div class="wmode"><button data-wmode="one" class="${wallMany ? '' : 'on'}">One wallpaper</button><button data-wmode="many" class="${wallMany ? 'on' : ''}">Several, taking turns</button></div>`;
+  if (wallMany) {
+    const mine = (ap.mix || []).filter(id => VIDEOS.some(v => v.id === id));
+    return switcher + `<div class="wsub wmany">Tap scenes to add or remove them · ${mine.length ? `${mine.length} chosen` : 'none chosen yet, so all of them play'} · ${BG_STILLS ? 'a new one every 3 minutes' : 'a new one after each clip'}</div>`
+      + VIDEOS.map(v => `<button data-mix="${esc(v.id)}" class="pick ${mine.includes(v.id) ? 'on' : ''}" style="background:url('${BASE}/videos/${esc(v.id)}.jpg') center/cover"><span>${esc(v.name)}</span></button>`).join('');
+  }
   const quad = ids => ids.slice(0, 4).map((id, i) => `url('${BASE}/videos/${esc(id)}.jpg') ${['left top', 'right top', 'left bottom', 'right bottom'][i]} / 50% 50% no-repeat`).join(', ');
   const tile = (mode, label, ids) => `<button data-wall="vid:${esc(mode)}" class="${ap.wall === 'vid:' + mode ? 'on' : ''}" style="background:${ids.length >= 4 ? quad(ids) : `url('${BASE}/videos/${esc(ids[0])}.jpg') center/cover`}"><span>${esc(label)} · ${ids.length}</span></button>`;
-  let h = '';
+  let h = switcher;
   if (VIDEOS.length > 1) {
     h += '<div class="wsub">Shuffle</div>' + tile('*', 'All videos', VIDEOS.map(v => v.id));
     const favs = pool('@fav'); if (favs.length) h += tile('@fav', 'Favourites', favs);
     for (const [tag, label] of BUNDLES) { const ids = pool('#' + tag); if (ids.length > 1) h += tile('#' + tag, label, ids); }
     const mine = (ap.mix || []).filter(id => VIDEOS.some(v => v.id === id));
     h += `<button data-wall="vid:@mix" class="mixt ${ap.wall === 'vid:@mix' ? 'on' : ''}" style="${mine.length ? `background:${mine.length >= 4 ? quad(mine) : `url('${BASE}/videos/${esc(mine[0])}.jpg') center/cover`}` : ''}"><span>Your mix · ${mine.length || 'pick'}</span></button>`;
-    if (ap.wall === 'vid:@mix') h += `<div class="mixbox"><div class="mixhint">Tick the scenes for your mix${mine.length ? '' : ' (until you do, it plays all of them)'}</div>${VIDEOS.map(v => `<button data-mix="${esc(v.id)}" class="${mine.includes(v.id) ? 'on' : ''}" style="background:url('${BASE}/videos/${esc(v.id)}.jpg') center/cover" title="${esc(v.name)}"><span>${esc(v.name)}</span></button>`).join('')}</div>`;
+    if (false) h += `<div class="mixbox"><div class="mixhint">Tick the scenes for your mix${mine.length ? '' : ' (until you do, it plays all of them)'}</div>${VIDEOS.map(v => `<button data-mix="${esc(v.id)}" class="${mine.includes(v.id) ? 'on' : ''}" style="background:url('${BASE}/videos/${esc(v.id)}.jpg') center/cover" title="${esc(v.name)}"><span>${esc(v.name)}</span></button>`).join('')}</div>`;
     h += '<div class="wsub">Scenes</div>';
   }
   return h + VIDEOS.map(v => `<button data-wall="vid:${esc(v.id)}" class="${ap.wall === 'vid:' + v.id ? 'on' : ''}" style="background:url('${BASE}/videos/${esc(v.id)}.jpg') center/cover"><span>${esc(v.name)}</span><i class="fav${(ap.fav || []).includes(v.id) ? ' on' : ''}" data-fav="${esc(v.id)}" title="Favourite">${ic('heart')}</i></button>`).join('');
@@ -1683,7 +1752,7 @@ function renderAp() {
   $('#apver').textContent = me.version ? 'v' + me.version : 'version ' + (pageVer ? new Date(+pageVer).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '?');
   $('#ap-theme').innerHTML = THEMES.map(([id, name, cols]) => `<button data-theme="${id}" class="${ap.theme === id ? 'on' : ''}"><span class="sw">${cols.map(c => `<i style="background:${c}"></i>`).join('')}</span><span>${name}</span></button>`).join('');
   $('#ap-accent').innerHTML = Object.entries(ACCENTS).map(([id, [name, c]]) => `<button data-accent="${id}" title="${name}" class="${ap.accent === id ? 'on' : ''}" style="background:${c ? c[1] : 'conic-gradient(#e07b52 0 50%, #c2562f 0)'}"></button>`).join('');
-  $('#ap-wall').innerHTML = Object.entries(WALLS).map(([id, [name, fn]]) => {
+  $('#ap-wall').innerHTML = (wallMany && VIDEOS.length ? [] : Object.entries(WALLS)).map(([id, [name, fn]]) => {
     const v = id === 'none' || (id === 'own' && !ap.own) ? '' : fn();
     return `<button data-wall="${id}" class="${id === 'none' ? 'none' : ''} ${id === 'own' ? 'own' : ''} ${ap.wall === id ? 'on' : ''}" style="${v ? `background:${v.replace(/"/g, "'")} center/cover` : ''}"><span>${name}</span></button>`;
   }).join('') + videoPicker();
@@ -3389,6 +3458,9 @@ const FACES = {
   dizzy:      F('dot', 'wavy', 'tilt', 'stars', ["Whoa… everything's spinning", 'Stack overflow…', 'Too much recursion']),
   bye:        F(['arc', 'open'], 'smile', 'up', '', ['Bye! 👋', 'Logging off… 🌻', 'See you later!']),
   hello:      F('big', 'grin', 'high', 'spark', ['Hi! 👋']),
+  boom:       F('shock', 'wow', 'high', '', ['💥 KABOOM!', 'Kernel panic!', 'rage.exe → core dumped']),
+  burnt:      F('dot', 'wavy', 'worry', 'smoke', ["…ow", "I'm toast 🍞", 'Segmentation fault (core dumped)', 'Water… please… (triple-tap me)']),
+  water:      F('arc', 'o', null, '', ['Ahh… 💧', 'Glug glug…', 'Hydrating…']),
 };
 let faceNow = '', faceSay = 0, faceBlinkT = 0, faceDrag = null;
 // Chrome and Firefox animate the CSS d property; Safari doesn't support it, so the attribute is set too and Safari draws that
@@ -3414,7 +3486,7 @@ const POSE = {
   look: [0, 0, 1, 0, 0], yawn: [4, 3, .94, 0, .1], nerd: [-7, -1, 1.04, .3, 0],
   poke: [0, -3, 1.08, .5, 0], annoyed: [0, 0, 1.05, -.4, 0], mad: [0, -2, 1.2, -.8, 0], sulk: [-14, 4, .93, -.6, .1],
   pet: [12, 1, 1.1, .9, 0], doze: [20, 9, .9, -.4, .15], startle: [0, -7, 1.24, 1, 0], twirl: [0, -4, 1.16, 1, 0],
-  dizzy: [-8, 2, 1, -.2, 0], bye: [-6, -2, 1.06, 1, 0], hello: [-6, -5, 1.16, 1, 0],
+  dizzy: [-8, 2, 1, -.2, 0], bye: [-6, -2, 1.06, 1, 0], hello: [-6, -5, 1.16, 1, 0], boom: [0, -8, 1.3, 1, 0], burnt: [18, 11, .82, -1, 0], water: [-10, -3, 1.08, .8, 0],
 };
 function facePose(name) {
   const [tilt, drop, spread, leaves, wilt] = POSE[name] || POSE.calm;
@@ -3437,7 +3509,7 @@ function faceDraw(name, say) {
 // as if the head were turning, the head leans towards it, and it perks up when the pointer comes close.
 // faceTgt is where the pointer is ([x, y] -1..1, nearness 0..1); faceCur eases after it each frame.
 const faceTgt = [0, 0, 0, 1], faceCur = [0, 0, 0, 1]; let faceRaf = 0; // [x, y, near, follow 0..1]
-const FACE_AWAY = ['think', 'look', 'sleepy', 'yawn', 'doze', 'sulk', 'dizzy']; // busy with something else: no following
+const FACE_AWAY = ['think', 'look', 'sleepy', 'yawn', 'doze', 'sulk', 'dizzy', 'burnt']; // busy with something else: no following
 function faceFollow() {
   faceRaf = 0; let moving = false;
   for (let i = 0; i < 4; i++) { const d = faceTgt[i] - faceCur[i]; if (Math.abs(d) > .003) { faceCur[i] += d * .16; moving = true; } else faceCur[i] = faceTgt[i]; }
@@ -3496,6 +3568,7 @@ function faceMood() {
   const now = Date.now();
   if (faceReact && now >= faceReact.until && faceReact.then) faceReact = { name: faceReact.then, until: now + 4500 };
   if (faceReact && now < faceReact.until) return faceReact.name;
+  if (faceBurnt) return 'burnt';
   if (performance.now() - (keyTimes[keyTimes.length - 1] || -1e9) < 1800 && mood !== 'ask') return 'listen';
   if (mood === 'start') return 'wake';
   if (mood === 'work') {
@@ -3540,7 +3613,7 @@ function faceExplains() {
   const t = last.textContent; return t.length > 900 && last.querySelectorAll('h1, h2, h3, li, pre, table').length >= 3;
 }
 function facePropFor(m) {
-  if (['twirl', 'dizzy', 'bye', 'hello', 'startle'].includes(m) || faceEl.classList.contains('drag')) return '';
+  if (['twirl', 'dizzy', 'bye', 'hello', 'startle', 'boom', 'burnt', 'water'].includes(m) || faceEl.classList.contains('drag')) return '';
   if (mood === 'work') return faceActivity();
   if (faceTone && Date.now() - faceToneAt < 20000 && faceExplains()) return 'board';
   return '';
@@ -3603,7 +3676,20 @@ function faceShow() {
 // Stroke its head gently (hover the mouse back and forth, or run a finger over it): it purrs, then falls asleep. A tap wakes it.
 // Drag it by the stem on a phone (anywhere with a mouse); shake it while dragging and it gets dizzy.
 // Hold it down: it waves goodbye and goes away (Appearance, or Look on a phone, brings it back).
-let faceTaps = [], faceHold = 0, faceHoldT = 0;
+let faceTaps = [], faceHold = 0, faceHoldT = 0, faceBurnt = !!LS.get('sunnyBurnt', false);
+faceEl.classList.toggle('burnt', faceBurnt);
+function faceBoom() { // a mushroom cloud, and it comes out of it burnt
+  faceTaps = []; faceEl.classList.remove('booming'); void faceEl.offsetWidth; faceEl.classList.add('booming');
+  faceFeel('boom', 2300);
+  setTimeout(() => { faceBurnt = true; LS.set('sunnyBurnt', true); faceEl.classList.add('burnt'); }, 450);
+  setTimeout(() => { faceEl.classList.remove('booming'); faceUpdate(true); }, 2400);
+}
+function faceWater() { // a watering can pours over it; a burnt Sunny turns back to yellow as it drinks
+  faceTaps = []; const was = faceBurnt;
+  faceFeel('water', 2800);
+  setTimeout(() => { faceBurnt = false; LS.set('sunnyBurnt', false); faceEl.classList.remove('burnt'); }, 700);
+  setTimeout(() => faceFeel('happy', 3200, was ? ['Fully restored ✨', 'git checkout -- sunny 🌻', 'Back from the dead! Thanks!'] : ['Ahh, refreshing!', 'Thanks for the water 💧']), 2900);
+}
 const faceStroke = { x: 0, y: 0, t: 0, run: 0, total: 0, last: 0 };
 const faceOnHead = (x, y) => { const r = faceEl.getBoundingClientRect(); return x > r.left + r.width * .08 && x < r.right - r.width * .08 && y > r.top && y < r.top + r.height * .6; };
 function faceStrokeAt(x, y) {
@@ -3617,13 +3703,19 @@ function faceStrokeAt(x, y) {
   if (s.total > 4000) { s.total = 0; faceTaps = []; faceFeel('doze', 40000); faceTalk(2400); return; }
   if (s.run > 100) { if (faceNow === 'pet') faceReact.until = Date.now() + 2500; else faceFeel('pet', 2500, faceNow === 'mad' || faceNow === 'sulk' ? ['…okay, I forgive you', 'Mmm… fine, you win'] : null); }
 }
+let faceTripleT = 0;
 function faceTap() {
-  const now = Date.now(); faceTaps = faceTaps.filter(t => now - t < 3000); faceTaps.push(now); const n = faceTaps.length;
+  clearTimeout(faceTripleT);
+  const now = Date.now(); faceTaps = faceTaps.filter(t => now - t < 4000); faceTaps.push(now); const n = faceTaps.length;
+  if (faceBurnt && faceNow !== 'water') return n >= 3 && now - faceTaps[n - 3] < 900 ? faceWater() : faceFeel('burnt', 1800, ['*cough*', 'Water… please… (triple-tap me)', "I'm toast 🍞"]);
+  if (faceNow === 'boom' || faceNow === 'water') return;
+  if (n >= 10) return faceBoom(); // poked without end: it blows up
   if (faceNow === 'doze') { faceTaps = []; return faceFeel('startle', 2600); }
   if (faceEl.dataset.prop === 'pc') return n >= 2 || faceNow === 'mad' // busy coding: it hates being disturbed
     ? faceFeel('mad', 5000, ["I SAID I'M CODING! 😡", "Don't touch the keyboard!", 'You broke my flow state!', 'git blame YOU'], 'sulk')
     : faceFeel('annoyed', 2600, ["Shh! I'm coding", "Not now, I'm mid-function!", 'You made me lose my train of thought…']);
   if (n >= 6 || faceNow === 'mad') return faceFeel('mad', 6500, null, 'sulk');
+  if (n === 3 && now - faceTaps[0] < 900) { faceTripleT = setTimeout(() => { if (faceTaps.length === 3) faceWater(); }, 400); return; } // a triple tap (and no fourth): water it
   if (n >= 4) return faceFeel('annoyed', 3000);
   if (n === 2 && now - faceTaps[0] < 450) return faceFeel('twirl', 1600);
   if (n === 1) faceFeel(Math.random() < .5 ? 'poke' : 'wink', 1800);
@@ -3712,7 +3804,7 @@ $('#pausebg').onclick = () => {
 };
 $('#scenebtn').onclick = e => sceneNow(e);
 $('#favbg').onclick = () => toggleFav(curScene());
-$('#appbtn').onclick = () => { $('#appdlg').hidden = false; renderAp(); };
+$('#appbtn').onclick = () => { wallMany = ap.wall === 'vid:@mix'; $('#appdlg').hidden = false; renderAp(); };
 $('#appclose').onclick = $('#ap-done').onclick = () => { $('#appdlg').hidden = true; };
 $('#appdlg').addEventListener('click', e => {
   if (e.target.id === 'appdlg') { $('#appdlg').hidden = true; return; }
@@ -3720,7 +3812,9 @@ $('#appdlg').addEventListener('click', e => {
   if (b.dataset.theme) { ap.theme = b.dataset.theme; if (ap.wall !== 'none' && ['paper', 'cool'].includes(ap.theme) && ap.dim < 70) ap.dim = 78; saveAp(); }
   else if (b.dataset.accent !== undefined) { ap.accent = b.dataset.accent; saveAp(); }
   else if (e.target.closest('[data-fav]')) { e.stopPropagation(); toggleFav(e.target.closest('[data-fav]').dataset.fav); }
-  else if (b.dataset.mix) { const l = new Set(ap.mix || []); l.has(b.dataset.mix) ? l.delete(b.dataset.mix) : l.add(b.dataset.mix); ap.mix = [...l]; saveAp(); }
+  else if (b.dataset.wmode) { wallMany = b.dataset.wmode === 'many'; if (wallMany && (ap.mix || []).length) ap.wall = 'vid:@mix'; saveAp(); renderAp(); }
+  else if (b.dataset.mix) { const l = new Set(ap.mix || []); l.has(b.dataset.mix) ? l.delete(b.dataset.mix) : l.add(b.dataset.mix); ap.mix = [...l]; ap.wall = 'vid:@mix'; saveAp(); }
+  else if (b.dataset.wall === 'vid:@mix') { wallMany = true; if ((ap.mix || []).length) ap.wall = 'vid:@mix'; saveAp(); renderAp(); }
   else if (b.dataset.wall) { if (b.dataset.wall === 'own' && (!ap.own || ap.wall === 'own')) { $('#ap-file').click(); return; } ap.wall = b.dataset.wall; saveAp(); }
   else if (b.dataset.pal) { ap.livePal = b.dataset.pal; saveAp(); }
   else if (b.dataset.font) { ap.font = b.dataset.font; saveAp(); }
