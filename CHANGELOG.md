@@ -8,6 +8,12 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.2.0 — Side chats (2026-12-10)
+
+- **Fork a chat.** A new **Fork** button (in the ⋯ menu on a phone) starts a side chat that begins with everything the chat has said so far, in its own tmux window that you name. The original chat carries on untouched. Good for splitting off a side task, such as drafting one section of a paper.
+- People you share a chat with in "can chat" mode can fork it too. Their fork is shared with them automatically, with the same guest rules, up to 8 forks an hour.
+- A fork shows the conversation it copied straight away, under its own title ("name · fork of …"), even before its first message.
+
 ## 1.1.1 — Long chats on phones (2026-12-10)
 
 - **Long chats open on phones again.** A phone or another device now gets just the recent part of a chat (about 600 items on a phone, 1,500 on a laptop), starting at one of your prompts, instead of the whole history at once. A long chat had grown to 20 MB, which phone browsers gave up on, especially over mobile data. **Show earlier messages** at the top brings in the part before, and **Show the whole chat** loads all of it. Jumping to a pinned message that isn't loaded yet loads the rest first. Your own Mac still loads everything, so the browser's find searches the whole chat.

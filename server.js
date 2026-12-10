@@ -280,7 +280,7 @@ function listSessions() {
       pidSid.set(pk, s.sessionId);
       const file = findTranscript(acct, s.sessionId);
       const t0 = tm[String(s.pid)];
-      if (!file) { if (t0) starting.push({ acct, id: s.sessionId, live: true, status: 'starting', starting: true, tmux: t0.name, where: 'tmux', canSend: true, title: `New chat · ${t0.name}`, first: '', last: '', cwd: s.cwd || '', updated: s.startedAt || Date.now(), count: 0 }); continue; }
+      if (!file) { if (t0) starting.push({ acct, id: s.sessionId, live: true, status: 'starting', starting: true, tmux: t0.name, where: 'tmux', canSend: true, title: (forks.get(acct + "/" + s.sessionId) || {}).title || `New chat · ${t0.name}`, first: '', last: '', cwd: s.cwd || '', updated: s.startedAt || Date.now(), count: 0 }); continue; }
       const key = acct + '/' + s.sessionId;
       const prev = byKey.get(key);
       const t = tm[String(s.pid)];
@@ -327,7 +327,7 @@ function listSessions() {
     const prev = byKey.get(k); if (prev && prev.live) continue;
     const [acct, id] = k.split('/'); const file = L.agy ? null : findTranscript(acct, id);
     if (file) byKey.set(k, { acct, id, file, live: true, status: 'starting', tmux: L.name, canSend: true, where: 'tmux' });
-    else starting.push({ acct, id, live: true, status: 'starting', starting: true, tmux: L.name, where: 'tmux', canSend: true, title: `New chat · ${L.name}`, first: '', last: '', cwd: L.cwd || '', updated: L.at, count: 0, ...(L.agy ? { kind: 'agy' } : {}) });
+    else starting.push({ acct, id, live: true, status: 'starting', starting: true, tmux: L.name, where: 'tmux', canSend: true, title: (forks.get(acct + "/" + id) || {}).title || `New chat · ${L.name}`, first: '', last: '', cwd: L.cwd || '', updated: L.at, count: 0, ...(L.agy ? { kind: 'agy' } : {}) });
   }
   for (const k of [...org.pins, ...org.groups.flatMap(g => g.items)]) {
     if (byKey.has(k)) continue;
@@ -648,6 +648,19 @@ function newTmux(name, cwd) {
 }
 // a command typed into a tmux window, exactly as you would type it
 const typeCmd = (pane, cmd) => { tmuxRun(['send-keys', '-t', pane, '-l', cmd]); tmuxRun(['send-keys', '-t', pane, 'Enter']); };
+// type a command once the new window's shell is ready (a slow shell start throws away keys typed too early),
+// and type it again if the shell is still sitting there with nothing running a few seconds later
+async function typeWhenReady(pane, cmd) {
+  const cur = () => { try { return tmuxRun(['display-message', '-p', '-t', pane, '#{pane_current_command}']).trim(); } catch { return null; } };
+  const prompt = () => { try { const l = tmuxRun(['capture-pane', '-p', '-t', pane]).split('\n').filter(x => x.trim()).pop() || ''; return /[%$#>❯]\s*$/.test(l); } catch { return false; } };
+  for (let t = 0; t < 40 && !prompt(); t++) await sleep(250);
+  await sleep(300);
+  for (let tries = 0; tries < 2; tries++) {
+    typeCmd(pane, cmd);
+    for (let t = 0; t < 16; t++) { await sleep(250); const c = cur(); if (c == null) return; if (!/^-?(zsh|bash|sh|fish)$/.test(c)) return; }
+    if (!prompt()) return; // something is still printing; leave it alone
+  }
+}
 const shq = t => `'${String(t).replace(/'/g, `'\\''`)}'`;
 const ansiq = t => `$'${String(t).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n').replace(/\t/g, '\\t')}'`;
 const chatCwd = (acct, id, c) => { const d = (c && c.meta.cwd) || (AGY.has(acct) ? AGY.meta(acct, id).cwd : ''); return d && fs.existsSync(d) ? d : HOME; };
@@ -662,6 +675,38 @@ function openInTmux(acct, id, trustFrom = acct) {
   setTimeout(() => { try { typeCmd(pane, `${C.accounts[acct].command} --resume ${id}`); } catch { } }, 800);
   watchLaunch(acct, id, { pane, name, cwd, trustFrom });
   return name;
+}
+
+// ---------- Fork: a side chat that starts with everything the chat has so far, in its own tmux session ----------
+// Claude copies the conversation into a new session (--fork-session); the original carries on untouched.
+const forkTimes = new Map(); // login -> recent fork times, so a guest can't start dozens of windows
+// "acct/new id" -> { parent, n, title }: Claude writes a fork's file only at its first message, so until then we show the part it
+// copied. Kept with the shares, so a restart doesn't turn a fresh fork back into an empty "New chat".
+const forks = { get: k => (store.forks || {})[k], set: (k, v) => { store.forks = store.forks || {}; store.forks[k] = v; saveStore(); },
+  drop: k => { if (store.forks && store.forks[k]) { delete store.forks[k]; saveStore(); } } };
+function forkChat(user, acct, id, wanted) {
+  const file = findTranscript(acct, id); const c = file && load(file);
+  if (!c) throw Object.assign(new Error('This chat has no history to fork yet.'), { code: 404 });
+  const login = user.owner ? '' : user.login;
+  if (login) {
+    const recent = (forkTimes.get(login) || []).filter(t => Date.now() - t < 3600e3);
+    if (recent.length >= 8) throw Object.assign(new Error('That is a lot of forks this hour. Ask the owner to start more.'), { code: 429 });
+    forkTimes.set(login, [...recent, Date.now()]);
+  }
+  const parent = (paneFor(acct, id) || {}).name || c.meta.custom || c.meta.ai || c.meta.first || 'chat';
+  let name = String(wanted || '').trim();
+  if (name && !/^[A-Za-z0-9._-]{1,40}$/.test(name)) throw Object.assign(new Error('Name it with letters, digits, dots, dashes or underscores (no spaces).'), { code: 400 });
+  if (name && tmuxNames().has(name)) throw Object.assign(new Error(`There is already a tmux session called “${name}”. Pick another name.`), { code: 409 });
+  if (!name) name = freeName(String(parent).slice(0, 18) + '-fork');
+  const cwd = chatCwd(acct, id, c), nid = crypto.randomUUID();
+  const title = `${name} · fork of ${c.meta.custom || c.meta.ai || c.meta.first || 'a chat'}`.replace(/\s+/g, ' ').slice(0, 100);
+  const pane = newTmux(name, cwd);
+  typeWhenReady(pane, `${C.accounts[acct].command} --resume ${id} --fork-session --session-id ${nid} -n ${shq(title)}`).catch(e => console.error('fork:', e.message));
+  watchLaunch(acct, nid, { pane, name, cwd, trustFrom: acct });
+  forks.set(acct + '/' + nid, { parent: id, n: c.items.length, title });
+  if (login) { store.shares.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kind: 'chat', acct, sid: nid, login, mode: 'chat', title, from: id, created: Date.now() }); saveStore(); }
+  console.log(new Date().toISOString().slice(11, 19), `${login || 'owner'} forked ${acct}/${id} into ${nid} in tmux ${name}`);
+  return { acct, id: nid, tmux: name, title };
 }
 
 // ---------- New chat: Claude or Gemini, on the account, folder and tmux session name you pick ----------
@@ -1453,6 +1498,12 @@ async function handle(req, res, via) {
         if (a !== 'owner') return send(res, 403, { error: 'Only the owner can start chats.' });
         return send(res, 200, { ok: true, tmux: openInTmux(acct, id) });
       }
+      if (u.pathname === '/api/fork') {
+        if (a === 'view') return send(res, 403, { error: 'You can only view this chat, so you cannot fork it.' });
+        if (AGY.has(acct)) return send(res, 400, { error: 'Gemini chats cannot be forked.' });
+        try { return send(res, 200, { ok: true, ...forkChat(user, acct, id, body.name) }); }
+        catch (e) { return send(res, e.code || 500, { error: e.message }); }
+      }
       if (a === 'view') return send(res, 403, { error: 'You can only view this chat.' });
       if (AGY.has(acct) && a !== 'owner') return send(res, 403, { error: 'Only the owner can write in Gemini chats.' }); // guard.js can't watch Antigravity
       if (AGY.has(acct) && u.pathname === '/api/send') {
@@ -1607,7 +1658,10 @@ async function handle(req, res, via) {
       if (!okSession(acct, id)) return send(res, 400, { error: 'bad session' });
       if (!access(user, acct, id)) return send(res, 403, { error: 'not shared with you' });
       const file = findTranscript(acct, id);
-      const c = file && load(file);
+      let c = file && load(file);
+      if (c) forks.drop(acct + '/' + id);
+      const fk = !c && forks.get(acct + '/' + id), pf = fk && findTranscript(acct, fk.parent), pc = pf && load(pf);
+      if (pc) c = { items: pc.items.slice(0, fk.n), meta: { ...pc.meta, custom: fk.title } }; // a fork before its first message: the part it copied
       if (!c && (launching.has(acct + '/' + id) || paneFor(acct, id))) return send(res, 200, { items: [], total: 0, agents: [], meta: { title: 'New chat', cwd: '' } });
       if (!c) return send(res, 404, { error: 'not found' });
       // tail=N: only the last N items, starting at one of your prompts, so a phone isn't sent a whole long chat at once
@@ -1618,7 +1672,7 @@ async function handle(req, res, via) {
         for (let i = start; i >= 0 && i > start - 800; i--) if (c.items[i].k === 'user') { start = i; break; }
       }
       return send(res, 200, {
-        items: c.items.slice(start), start, total: c.items.length, agents: agentsOf(file),
+        items: c.items.slice(start), start, total: c.items.length, agents: file ? agentsOf(file) : [],
         meta: { title: c.meta.custom || c.meta.ai || c.meta.first || 'Untitled', cwd: user.owner ? c.meta.cwd || '' : base(c.meta.cwd) },
       });
     }

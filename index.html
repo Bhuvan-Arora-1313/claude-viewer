@@ -161,6 +161,7 @@ pre:hover .copy { opacity: 1; }
 .shell pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: 13px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; }
 .shell .p { color: var(--accent); font-weight: 700; }
 
+.phint { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin: 0 2px 8px; max-width: 300px; } .perr { color: #ff8a80; font-size: 12.5px; margin: 6px 2px 0; } .perr:empty { display: none; }
 .earlier { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin: 4px 0 18px; font-size: 12.5px; color: var(--muted); }
 .earlier span { flex: 1 1 100%; text-align: center; }
 #jump { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); display: none; box-shadow: 0 4px 14px rgba(0,0,0,.25); z-index: 5;
@@ -807,7 +808,7 @@ body.wall.lg #updcard { background: color-mix(in srgb, var(--card) 82%, transpar
   #top .sub { display: block; font-size: 12px; max-width: 100%; }
   #menu { display: inline-grid; border: 0 !important; background: none !important; box-shadow: none !important; padding: 0 !important; min-width: 34px !important; }
   #menu .hb { display: none; } #menu .bk { display: block; width: 24px; height: 24px; stroke-width: 2.2; }
-  #movebtn, #peoplebtn, #sharebtn, #resume, #pinbtn, #bugbtn { display: none !important; }
+  #forkbtn, #movebtn, #peoplebtn, #sharebtn, #resume, #pinbtn, #bugbtn { display: none !important; }
   #morebtn { display: inline-grid; } #morebtn .ic { width: 20px; height: 20px; }
   /* the chat */
   #scroll { overscroll-behavior: contain; }
@@ -902,6 +903,7 @@ body.wall.lg #updcard { background: color-mix(in srgb, var(--card) 82%, transpar
     <button class="btn" id="menu" title="Show or hide the chat list (⌘B)" aria-label="Chats"><span class="hb">☰</span><svg class="ic bk" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
     <div class="grow"><div class="t" id="ttl">Pick a session</div><div class="sub" id="sub">Your terminal Claude Code sessions, across all accounts</div></div>
     <button class="btn" id="termbtn" style="display:none" title="Show the live terminal screen">Terminal</button>
+    <button class="btn" id="forkbtn" style="display:none" title="Fork: start a side chat that knows everything this chat knows so far, in its own tmux window. This chat carries on as it is.">Fork</button>
     <button class="btn owner-only" id="movebtn" style="display:none" title="Move this chat to another Claude account, or to Gemini">Move</button>
     <button class="btn owner-only" id="peoplebtn" title="People: who can sign in, their passwords, and which chats each one sees">People</button>
     <button class="btn owner-only" id="sharebtn" style="display:none" title="Share this chat with someone on Tailscale">Share</button>
@@ -1725,6 +1727,7 @@ function togglePin(k) { org.pins = org.pins.includes(k) ? org.pins.filter(x => x
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
 const pop = $('#pop');
+const curBtn = sel => { const b = $(sel); return b && b.offsetParent ? b : $('#morebtn'); };
 function openPop(anchor, html) {
   pop.innerHTML = html; pop.hidden = false;
   const r = anchor.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
@@ -1787,6 +1790,15 @@ pop.addEventListener('click', e => {
 pop.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, v = f.v.value.trim(); if (!v) { f.v.focus(); return; }
+  if (f.dataset.f === 'fork') {
+    const b = f.querySelector('button[type=submit]'); b.disabled = true; b.textContent = 'Starting…';
+    try {
+      const j = await api('/api/fork', { acct: current.acct, id: current.id, name: v });
+      closePop(); toast(`Side chat “${j.tmux}” is starting with this whole conversation. Opening it…`);
+      await refreshList(); location.hash = `${j.acct}/${j.id}`;
+    } catch (err) { b.disabled = false; b.textContent = 'Start side chat'; f.querySelector('.perr').textContent = err.message; }
+    return;
+  }
   if (f.dataset.f === 'newgroup') {
     const g = { id: newId(), name: v, collapsed: false, items: [] }; org.groups.push(g);
     if (f.dataset.k) setGroup(f.dataset.k, g.id);
@@ -2059,6 +2071,7 @@ function updateComposer() {
   $('#chat').classList.toggle('busy', !!busy);
   const agy = isAgy(current.acct);
   $('#termbtn').style.display = can ? '' : 'none';
+  $('#forkbtn').style.display = !agy && (me.owner || (s && s.access === 'chat')) && total > 0 ? '' : 'none';
   input.placeholder = agy && can ? (asking ? 'Answer Gemini in the terminal view above first' : busy ? 'Gemini is working · your message goes in when it finishes' : `Message Gemini in ${s.tmux} · Enter to send · Shift+Enter for a new line`) : !can ? 'View only' : s.status === 'starting' && !asking ? 'Claude is starting…' : asking ? (liveState.panel ? 'Close Claude\'s panel above first' : 'Answer Claude\'s question above first') : busy ? 'Claude is working · your message will go in when it finishes' : `Message Claude in ${s.tmux} · Enter to send · Shift+Enter for a new line`;
   if (touchTyping()) input.placeholder = input.placeholder.replace(/ · Enter to send · Shift\+Enter for a new line/, ''); // on a phone Enter is a new line; the arrow sends
   let note = '';
@@ -2298,6 +2311,12 @@ $('#note').onclick = e => {
 };
 
 let termOpen = false, termAuto = false, termSig = '';
+$('#forkbtn').onclick = () => {
+  if (!current) return; const s = curSession() || {};
+  const base = String(s.tmux || s.title || 'chat').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 18) || 'chat';
+  const taken = new Set(sessions.map(x => x.tmux).filter(Boolean)); let name = base + '-fork', i = 2; while (taken.has(name)) name = `${base}-fork${i++}`;
+  openPop(curBtn('#forkbtn'), `<div class="ptitle">Fork into a side chat</div><form data-f="fork"><div class="phint">A new chat that starts with everything this one has said so far, in its own tmux window. Use it for a side task, such as drafting one section, without disturbing this chat. Name the window:</div><input name="v" maxlength="40" value="${esc(name)}" autocapitalize="off" autocorrect="off" spellcheck="false"><div class="perr"></div><div class="prow"><button type="button" class="btn" onclick="closePop()">Cancel</button><button type="submit" class="btn primary">Start side chat</button></div></form>`);
+};
 $('#termbtn').onclick = () => { termOpen = !termOpen; termAuto = false; pollScreen(); };
 let termDismissed = '';
 $('#termclose').onclick = () => { termOpen = false; termAuto = false; $('#term').hidden = true; termDismissed = termSig; };
@@ -3050,7 +3069,7 @@ function showHome() {
   pins = []; pinsChanged();
   $('#composer').hidden = true; $('#term').hidden = true; $('#pending').innerHTML = ''; liveState = null; renderLive();
   $('#ttl').textContent = 'Home'; $('#sub').textContent = me.owner ? 'Your Claude Code, across every account' : `Signed in as ${me.login}`;
-  ['#termbtn', '#resume', '#sharebtn', '#movebtn'].forEach(x => $(x).style.display = 'none');
+  ['#termbtn', '#forkbtn', '#resume', '#sharebtn', '#movebtn'].forEach(x => $(x).style.display = 'none');
   if (me.owner) { $('#sharebtn').style.display = ''; $('#sharebtn').title = 'Let someone on Tailscale see this dashboard'; }
   document.title = 'Home · Claude Viewer';
   $('#chat').className = 'home'; scroller.scrollTop = 0;
@@ -3629,7 +3648,7 @@ Object.assign(IC, {
   share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>',
   move: '<path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>',
   copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>', pen: '<path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', fork: '<circle cx="6" cy="5" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><path d="M6 7v2a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V7M12 12v5"/>', pen: '<path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   dl: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
@@ -3672,6 +3691,7 @@ $('#morebtn').onclick = e => {
     ['#pinbtn', 'pin', pinsOpen ? 'Hide pinned messages' : 'Pinned messages and your prompts'],
     canName && ['#ttl', 'pen', 'Rename'],
     me.owner && ['chatopts', 'list', 'Pin to top, group…'],
+    usable('#forkbtn') && ['#forkbtn', 'fork', 'Fork into a side chat'],
     usable('#movebtn') && ['#movebtn', 'move', 'Move to another account'],
     usable('#sharebtn') && ['#sharebtn', 'share', 'Share this chat'],
     usable('#resume') && ['#resume', 'copy', 'Copy the resume command'],

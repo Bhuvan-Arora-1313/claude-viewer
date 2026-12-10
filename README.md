@@ -129,6 +129,10 @@ To let someone in, click **People** in the top bar. Type a username (say `sam`) 
 
 **＋ New chat** in the sidebar starts Claude or Gemini for you, the way you would in a terminal. Pick the agent, the account, the folder and a name for the tmux session, and optionally a first message. The dialog shows the exact commands it will run: a normal `tmux new-session -d -s <name> -c <folder>` (it shows in `tmux ls`, and you can attach to it), then that account's command inside it. Nothing runs anywhere you can't see.
 
+### Fork a chat into a side chat
+
+**Fork** (in a chat's header, or ⋯ on a phone) starts a side chat that already knows everything the chat has said so far. It runs in its own tmux window that you name, and the original chat carries on untouched. Use it to split off a side task, such as drafting one section of a paper, without filling the main chat. It uses Claude Code's `--resume <id> --fork-session`. Anyone you shared a chat with in "can chat" mode can fork it too; the fork is shared with them the same way, and the usual guest rules apply in it. Guests can start up to 8 forks an hour. Gemini chats can't be forked.
+
 ### Gemini (Antigravity)
 
 If you also pay for Gemini, the viewer shows Google's [Antigravity CLI](https://antigravity.google/product/antigravity-cli) (`agy`, which replaced Gemini CLI for personal accounts) the same way it shows Claude Code: run `agy` in tmux, yourself or with New chat, and the chat appears, live, with its tools, questions and status line, and you can write to it. Install it with `curl -fsSL https://antigravity.google/cli/install.sh | bash`, sign in once by running `agy`, and list your accounts in `config.json`:
