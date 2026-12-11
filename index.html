@@ -391,6 +391,7 @@ body.guestview #term [data-key]:not([data-key="Escape"]), body.guestview #term .
 .ghead .more { color: var(--muted); padding: 0 5px; border-radius: 5px; font-weight: 700; opacity: 0; } .ghead:hover .more { opacity: 1; } .ghead .more:hover { background: var(--line); }
 @media (hover: none) { .ghead .more { opacity: .7; } }
 .gbody { padding-left: 10px; border-left: 2px solid var(--line); margin-left: 12px; }
+.ghead.arch { color: var(--muted); font-weight: 600; } .ghead.arch .ic { width: 14px; height: 14px; }
 .gempty { font-size: 12px; color: var(--faint); padding: 6px 8px; }
 .drop.over { outline: 2px dashed var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 7px; }
 .newgroup { display: block; width: 100%; text-align: left; margin-top: 14px; border: 1px dashed var(--line); background: none; color: var(--muted); border-radius: 8px; padding: 7px 10px; font-size: 13px; cursor: pointer; }
@@ -1915,7 +1916,8 @@ function renderFilters() {
 $('#filters').onclick = e => { const a = e.target.dataset.a; if (!a) return; acctFilter = a; LS.set('acct', a); renderFilters(); renderList(); };
 $('#search').oninput = () => renderList();
 
-let org = { pins: [], groups: [] };
+let org = { pins: [], groups: [], archived: [] };
+const isArch = k => (org.archived || []).includes(k);
 const skey = s => s.acct + '/' + s.id;
 const byRecent = (x, y) => (y.live - x.live) || (y.updated - x.updated);
 function renderList() {
@@ -1923,30 +1925,37 @@ function renderList() {
   const shown = sessions.filter(s => (acctFilter === 'all' || s.acct === acctFilter) &&
     (!q || [s.title, s.tmux, s.cwd, s.first, s.last].join(' ').toLowerCase().includes(q)));
   const map = new Map(shown.map(s => [skey(s), s]));
-  const pinned = new Set(org.pins), grouped = new Set(org.groups.flatMap(g => g.items));
+  const pinned = new Set(org.pins), grouped = new Set(org.groups.flatMap(g => g.items)), arch = new Set(org.archived || []);
   const own = me.owner;
   const row = s => `<button class="item ${current && current.acct === s.acct && current.id === s.id ? 'sel' : ''}" data-k="${skey(s)}" ${own && wide() ? 'draggable="true"' : ''} title="${esc(s.last || s.first)}">
-      <div class="row1"><span class="acct ${s.acct}">${s.acct}</span><span class="title">${esc(s.title)}</span>${pinned.has(skey(s)) ? `<span class="pin" title="Pinned">${ic('pin')}</span>` : ''}${s.shared ? `<span class="lnk" title="Shared with ${s.shared} ${s.shared > 1 ? 'people' : 'person'}">${ic('link')}</span>` : ''}${s.access === 'view' || s.access === 'chat' ? `<span class="badge">${s.access === 'view' ? 'view' : 'chat'}</span>` : ''}${s.live ? `<span class="dot ${s.status === 'busy' ? 'busy' : ''}" title="${s.status === 'busy' ? 'Working' : 'Running, idle'}"></span>` : ''}${own ? `<span class="more" data-more="${skey(s)}" title="Pin, group, rename">⋯</span>` : ''}</div>
+      <div class="row1"><span class="acct ${s.acct}">${s.acct}</span><span class="title">${esc(s.title)}</span>${pinned.has(skey(s)) ? `<span class="pin" title="Pinned">${ic('pin')}</span>` : ''}${s.shared ? `<span class="lnk" title="Shared with ${s.shared} ${s.shared > 1 ? 'people' : 'person'}">${ic('link')}</span>` : ''}${s.access === 'view' || s.access === 'chat' ? `<span class="badge">${s.access === 'view' ? 'view' : 'chat'}</span>` : ''}${s.live ? `<span class="dot ${s.status === 'busy' ? 'busy' : ''}" title="${s.status === 'busy' ? 'Working' : 'Running, idle'}"></span>` : ''}${own ? `<span class="more" data-more="${skey(s)}" title="Pin, group, rename, archive">⋯</span>` : ''}</div>
       <div class="row2">${s.tmux ? `<span class="tmux" title="Running in tmux session “${esc(s.tmux)}”">${ic('term')} ${esc(s.tmux)}</span>` : s.live ? `<span title="Running outside tmux">${esc(s.where || 'terminal')}</span>` : ''}<span class="folder" title="Folder: ${esc(short(s.cwd))}">${ic('folder')} ${esc(base(s.cwd))}</span><span style="margin-left:auto">${ago(s.updated)}</span></div>
     </button>`;
   let html = '';
   // Pinned
-  const pins = org.pins.map(k => map.get(k)).filter(Boolean);
+  const pins = org.pins.filter(k => !arch.has(k)).map(k => map.get(k)).filter(Boolean);
   if (pins.length || (own && !q && dragging)) html += `<div class="group drop" data-drop="pin" title="Drag a chat here to pin it">${ic('pin')} Pinned</div>` + pins.map(row).join('');
   // Groups
   for (const g of org.groups) {
-    const items = g.items.map(k => map.get(k)).filter(s => s && !pinned.has(skey(s))).sort(byRecent);
+    const items = g.items.map(k => map.get(k)).filter(s => s && !pinned.has(skey(s)) && !arch.has(skey(s))).sort(byRecent);
     if (q && !items.length) continue;
     const open = q || !g.collapsed, live = items.filter(s => s.live).length;
     html += `<div class="ghead drop ${open ? 'open' : ''}" data-drop="g:${g.id}" data-g="${g.id}"><span class="car">▸</span><span class="gn">${esc(g.name)}</span><span class="gc">${items.length}${live ? ` · ${live} running` : ''}</span>${own ? `<span class="more" data-gmore="${g.id}" title="Rename or delete group">⋯</span>` : ''}</div>`;
     if (open) html += items.length ? `<div class="gbody">${items.map(row).join('')}</div>` : `<div class="gbody"><div class="gempty">Empty. Drag chats here, or use ⋯ on a chat.</div></div>`;
   }
   // Everything else
-  const rest = shown.filter(s => !pinned.has(skey(s)) && !grouped.has(skey(s)));
+  const rest = shown.filter(s => !pinned.has(skey(s)) && !grouped.has(skey(s)) && !arch.has(skey(s)));
   const live = rest.filter(s => s.live), past = rest.filter(s => !s.live);
   const ungroupDrop = own && (org.groups.length || org.pins.length) ? 'drop' : '';
   if (live.length) html += `<div class="group ${ungroupDrop}" data-drop="none" title="Claude or Gemini is open on these chats right now">Running now · ${live.length}</div>` + live.map(row).join('');
   if (past.length) html += `<div class="group ${ungroupDrop}" data-drop="none" title="Earlier chats that are not open anywhere">Past chats</div>` + past.map(row).join('');
+  // Archived: filed away out of the list, folded shut at the bottom
+  const filed = shown.filter(s => arch.has(skey(s))).sort(byRecent);
+  if (own && (filed.length || (dragging && !q))) {
+    const open = q || org.archOpen, run = filed.filter(s => s.live).length;
+    html += `<div class="ghead arch drop ${open ? 'open' : ''}" data-drop="arch" data-arch title="Drag a chat here to archive it"><span class="car">▸</span>${ic('archive')}<span class="gn">Archived</span><span class="gc">${filed.length}${run ? ` · ${run} running` : ''}</span></div>`;
+    if (open) html += filed.length ? `<div class="gbody">${filed.map(row).join('')}</div>` : `<div class="gbody"><div class="gempty">Drop a chat here to file it away.</div></div>`;
+  }
   if (!shown.length) html += `<div class="group">${!me.owner && !sessions.length ? 'Nothing has been shared with you yet' : 'No sessions match'}</div>`;
   if (own && !q) html += `<button class="newgroup" data-newgroup>＋ New group</button>`;
   $('#list').innerHTML = html;
@@ -1958,8 +1967,14 @@ async function saveOrg() {
   try { const r = await api('/api/organize', org); org = r.org; } catch (e) { toast(e.message); }
 }
 const groupOf = k => org.groups.find(g => g.items.includes(k));
-function setGroup(k, gid) { for (const g of org.groups) g.items = g.items.filter(x => x !== k); if (gid) { const g = org.groups.find(x => x.id === gid); if (g) g.items.push(k); } }
-function togglePin(k) { org.pins = org.pins.includes(k) ? org.pins.filter(x => x !== k) : [...org.pins, k]; }
+function setGroup(k, gid) { for (const g of org.groups) g.items = g.items.filter(x => x !== k); if (gid) { const g = org.groups.find(x => x.id === gid); if (g) { g.items.push(k); setArch(k, false); } } }
+function pinChat(k) { org.pins = org.pins.includes(k) ? org.pins.filter(x => x !== k) : [...org.pins, k]; if (org.pins.includes(k)) setArch(k, false); }
+function setArch(k, on) { const a = (org.archived || []).filter(x => x !== k); org.archived = on ? [...a, k] : a; }
+function archive(k, on) {
+  setArch(k, on); saveOrg();
+  const s = sessions.find(x => skey(x) === k), t = s ? `“${s.title}”` : 'Chat';
+  toast(on ? `${t} archived. Find it under Archived at the bottom of the list.` : `${t} is back in your list`);
+}
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
 const pop = $('#pop');
@@ -1983,6 +1998,7 @@ function chatMenu(anchor, k, view) {
   openPop(anchor, `<div class="ptitle">${esc(s.title)}</div>
     <button class="pi" data-act="pin" data-k="${k}">${ic('pin')} ${org.pins.includes(k) ? 'Unpin' : 'Pin to top'}</button>
     <button class="pi" data-act="rename" data-k="${k}">✎ Rename…</button>
+    <button class="pi" data-act="archive" data-k="${k}">${ic('archive')} ${isArch(k) ? 'Unarchive' : 'Archive'}</button>
     <div class="psep">Group</div>
     ${org.groups.map(x => `<button class="pi" data-act="group" data-g="${x.id}" data-k="${k}">${g && g.id === x.id ? '✓ ' : ''}${esc(x.name)}</button>`).join('')}
     <button class="pi" data-act="newgroup" data-k="${k}">＋ New group…</button>
@@ -2001,6 +2017,7 @@ function groupMenu(anchor, gid, view) {
 $('#list').addEventListener('click', e => {
   const m = e.target.closest('[data-more]'); if (m) { e.stopPropagation(); chatMenu(m, m.dataset.more); return; }
   const gm = e.target.closest('[data-gmore]'); if (gm) { e.stopPropagation(); groupMenu(gm, gm.dataset.gmore); return; }
+  if (e.target.closest('[data-arch]')) { org.archOpen = !org.archOpen; saveOrg(); return; }
   const gh = e.target.closest('.ghead'); if (gh) { const g = org.groups.find(x => x.id === gh.dataset.g); if (g) { g.collapsed = !g.collapsed; saveOrg(); } return; }
   if (e.target.closest('[data-newgroup]')) { openPop(e.target.closest('[data-newgroup]'), `<div class="ptitle">New group</div><form data-f="newgroup"><input name="v" maxlength="60" placeholder="Group name"><div class="prow"><button class="btn primary">Create</button></div></form><div class="phint">Then drag chats onto it, or use ⋯ on a chat.</div>`); return; }
   const b = e.target.closest('.item'); if (!b) return;
@@ -2010,7 +2027,8 @@ pop.addEventListener('click', e => {
   const back = e.target.closest('[data-back]'); if (back) { chatMenu(pop.anchor, back.dataset.back); return; }
   const b = e.target.closest('[data-act]'); if (!b) return;
   const k = b.dataset.k, gid = b.dataset.g, act = b.dataset.act;
-  if (act === 'pin') { togglePin(k); closePop(); saveOrg(); }
+  if (act === 'pin') { pinChat(k); closePop(); saveOrg(); }
+  else if (act === 'archive') { closePop(); archive(k, !isArch(k)); }
   else if (act === 'rename') chatMenu(pop.anchor, k, 'rename');
   else if (act === 'newgroup') chatMenu(pop.anchor, k, 'newgroup');
   else if (act === 'group') { setGroup(k, groupOf(k) && groupOf(k).id === gid ? null : gid); closePop(); saveOrg(); }
@@ -2064,8 +2082,9 @@ $('#list').addEventListener('dragleave', e => { const d = e.target.closest('.dro
 $('#list').addEventListener('drop', e => {
   const d = e.target.closest('.drop'); if (!d || !dragging) return; e.preventDefault();
   const k = dragging, t = d.dataset.drop; dragging = null;
-  if (t === 'pin') { if (!org.pins.includes(k)) org.pins.push(k); }
-  else if (t === 'none') { org.pins = org.pins.filter(x => x !== k); setGroup(k, null); }
+  if (t === 'arch') { if (!isArch(k)) { dragging = null; archive(k, true); return; } }
+  else if (t === 'pin') { if (!org.pins.includes(k)) org.pins.push(k); setArch(k, false); }
+  else if (t === 'none') { org.pins = org.pins.filter(x => x !== k); setGroup(k, null); setArch(k, false); }
   else if (t.startsWith('g:')) { org.pins = org.pins.filter(x => x !== k); setGroup(k, t.slice(2)); const g = org.groups.find(x => x.id === t.slice(2)); if (g) g.collapsed = false; }
   saveOrg();
 });
@@ -4181,6 +4200,7 @@ Object.assign(IC, {
   copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', fork: '<circle cx="6" cy="5" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><path d="M6 7v2a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V7M12 12v5"/>', pen: '<path d="M12 20h9"/><path d="M16.4 3.6a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z"/>',
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/>',
   dl: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
 });
@@ -4222,6 +4242,7 @@ $('#morebtn').onclick = e => {
     ['#pinbtn', 'pin', pinsOpen ? 'Hide pinned messages' : 'Pinned messages and your prompts'],
     canName && ['#ttl', 'pen', 'Rename'],
     me.owner && ['chatopts', 'list', 'Pin to top, group…'],
+    me.owner && ['chatarch', 'archive', isArch(current.acct + '/' + current.id) ? 'Unarchive' : 'Archive this chat'],
     usable('#forkbtn') && ['#forkbtn', 'fork', 'Fork into a side chat'],
     usable('#movebtn') && ['#movebtn', 'move', 'Move to another account'],
     usable('#sharebtn') && ['#sharebtn', 'share', 'Share this chat'],
@@ -4233,6 +4254,7 @@ pop.addEventListener('click', e => {
   const b = e.target.closest('[data-proxy]'); if (!b) return;
   e.stopPropagation(); const sel = b.dataset.proxy; closePop();
   if (sel === 'chatopts') { if (current) chatMenu($('#morebtn'), current.acct + '/' + current.id); return; }
+  if (sel === 'chatarch') { if (current) { const k = current.acct + '/' + current.id; archive(k, !isArch(k)); } return; }
   const t = $(sel); if (t) t.click();
 });
 new MutationObserver(() => document.body.classList.toggle('popopen', !pop.hidden)).observe(pop, { attributes: true, attributeFilter: ['hidden'] });

@@ -329,7 +329,7 @@ function listSessions() {
     if (file) byKey.set(k, { acct, id, file, live: true, status: 'starting', tmux: L.name, canSend: true, where: 'tmux' });
     else starting.push({ acct, id, live: true, status: 'starting', starting: true, tmux: L.name, where: 'tmux', canSend: true, title: (forks.get(acct + "/" + id) || {}).title || `New chat · ${L.name}`, first: '', last: '', cwd: L.cwd || '', updated: L.at, count: 0, ...(L.agy ? { kind: 'agy' } : {}) });
   }
-  for (const k of [...org.pins, ...org.groups.flatMap(g => g.items)]) {
+  for (const k of [...org.pins, ...org.groups.flatMap(g => g.items), ...org.archived]) {
     if (byKey.has(k)) continue;
     const [acct, id] = k.split('/'); const file = findTranscript(acct, id);
     if (file) byKey.set(k, { acct, id, file, live: false });
@@ -757,7 +757,7 @@ async function sendAgy(pane, text) {
 // ---------- pins & groups (owner's sidebar layout, kept on the Mac so every device sees the same) ----------
 const ORG = path.join(C.DATA, 'organize.json');
 let org = readJSON(ORG) || {};
-org.pins = org.pins || []; org.groups = org.groups || [];
+org.pins = org.pins || []; org.groups = org.groups || []; org.archived = org.archived || [];
 const KEY = /^[a-z0-9]{1,12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 function saveOrg() { const t = ORG + '.tmp'; fs.writeFileSync(t, JSON.stringify(org, null, 2)); fs.renameSync(t, ORG); }
 function cleanOrg(o) {
@@ -769,11 +769,13 @@ function cleanOrg(o) {
     collapsed: !!(g && g.collapsed),
     items: uniq((Array.isArray(g && g.items) ? g.items : []).filter(k => typeof k === 'string' && KEY.test(k))).slice(0, 500),
   }));
-  return { pins, groups };
+  const archived = uniq((Array.isArray(o.archived) ? o.archived : []).filter(k => typeof k === 'string' && KEY.test(k))).slice(-3000);
+  return { pins, groups, archived, archOpen: !!o.archOpen };
 }
 function renameKey(from, to) {
   org.pins = org.pins.map(k => k === from ? to : k);
   for (const g of org.groups) g.items = g.items.map(k => k === from ? to : k);
+  org.archived = org.archived.map(k => k === from ? to : k);
   saveOrg();
 }
 

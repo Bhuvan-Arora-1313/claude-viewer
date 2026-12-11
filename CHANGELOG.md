@@ -8,6 +8,11 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.12.0 — Archive chats (2026-12-11)
+
+- **Archive a chat to file it away.** Use ⋯ on a chat in the list and choose Archive, or drag it onto Archived. On a phone, ⋯ in the chat has "Archive this chat". It leaves the list and goes into a folded **Archived** section at the bottom. Tap Archived to open it, and Unarchive in the same menu brings a chat back. Pinning a chat or putting it in a group also brings it back. Search still finds archived chats. Archiving only tidies your list: the chat isn't deleted or stopped, anyone you shared it with still sees it, and a running chat shows "running" next to Archived.
+- **Fix:** "Pin to top" in a chat's ⋯ menu now pins it. It was calling the code that pins a message inside a chat, so only dragging onto Pinned worked.
+
 ## 1.11.0 — Sunny screams when shaken (2026-12-10)
 
 - **Shake Sunny and it screams its head off.** Drag it back and forth: its eyes go huge with pinprick pupils, its mouth opens wide, tears stream down its face and it shakes ("AAAAAAAAAAAAAAAH!!", "PUT ME DOWN!! AAAAAH!!"). A trail of A's pours out of its mouth and hangs in the air along the path you shake it, tumbling and fading.
