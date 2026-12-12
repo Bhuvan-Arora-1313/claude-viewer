@@ -8,6 +8,10 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.12.1 — Easier on the battery (2026-12-12)
+
+- **The page rests when you aren't using it.** After 30 seconds without mouse, keyboard or touch, or when another app is in front, looping animations hold still: the pulsing "working" dot, Sunny's idle moves and the like. Any input starts them again. Even one small animation made Chrome redraw the frosted glass many times a second; in a test, an idle viewer went from about 85% of a CPU core to about 5%. New messages still appear while it rests.
+
 ## 1.12.0 — Archive chats (2026-12-11)
 
 - **Archive a chat to file it away.** Use ⋯ on a chat in the list and choose Archive, or drag it onto Archived. On a phone, ⋯ in the chat has "Archive this chat". It leaves the list and goes into a folded **Archived** section at the bottom. Tap Archived to open it, and Unarchive in the same menu brings a chat back. Pinning a chat or putting it in a group also brings it back. Search still finds archived chats. Archiving only tidies your list: the chat isn't deleted or stopped, anyone you shared it with still sees it, and a running chat shows "running" next to Archived.

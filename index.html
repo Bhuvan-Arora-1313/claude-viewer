@@ -77,6 +77,9 @@ button { font: inherit; color: inherit; }
 .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--text) 42%, transparent); }
 .dot.busy { background: var(--accent); animation: pulse 1.2s infinite; }
 @keyframes pulse { 50% { opacity: .3; } }
+/* rest: nobody is using the page (another app has focus, or 30 s without input), so looping animations hold still.
+   Even a 7px pulsing dot makes Chrome redraw the frosted glass behind it every frame, which keeps the GPU busy. */
+body.rest *, body.rest *::before, body.rest *::after { animation-play-state: paused !important; }
 .tmux { font-family: var(--mono); color: var(--text); opacity: .8; }
 
 /* ---------- main ---------- */
@@ -4257,6 +4260,13 @@ pop.addEventListener('click', e => {
   if (sel === 'chatarch') { if (current) { const k = current.acct + '/' + current.id; archive(k, !isArch(k)); } return; }
   const t = $(sel); if (t) t.click();
 });
+// rest mode: see body.rest in the CSS
+let lastInput = Date.now();
+const restCheck = () => document.body.classList.toggle('rest', !document.hasFocus() || Date.now() - lastInput > 30000);
+const wakeUp = () => { lastInput = Date.now(); if (document.body.classList.contains('rest')) restCheck(); };
+['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(t => addEventListener(t, wakeUp, { capture: true, passive: true }));
+addEventListener('focus', wakeUp); addEventListener('blur', restCheck);
+setInterval(restCheck, 5000);
 new MutationObserver(() => document.body.classList.toggle('popopen', !pop.hidden)).observe(pop, { attributes: true, attributeFilter: ['hidden'] });
 // Tapping outside a sheet closes it, and that tap does nothing else (as with a sheet's dimmed backdrop on iOS and Android)
 let swallowTap = 0;
