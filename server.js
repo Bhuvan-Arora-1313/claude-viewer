@@ -1243,6 +1243,7 @@ const pinsFile = login => path.join(PINS, sha(String(login || 'local')) + '.json
 const cleanPins = list => (Array.isArray(list) ? list : []).slice(0, 300).filter(x => x && typeof x.key === 'string' && x.key.length <= 300)
   .map(x => ({ key: x.key, k: x.k === 'asst' ? 'asst' : 'user', label: String(x.label || '').slice(0, 200), name: String(x.name || '').slice(0, 120), at: +x.at || Date.now() }));
 const prefsFile = login => path.join(PREFS, sha(String(login || 'local')) + '.json');
+const DEVICE_KINDS = new Set(['computer', 'tablet', 'phone']);
 const canDash = user => user.owner || store.shares.some(sh => sh.kind === 'home' && sh.login === user.login); // the Home stats page
 
 // ---------- bug reports ----------
@@ -1532,11 +1533,17 @@ async function handle(req, res, via) {
         }
         return send(res, 400, { error: 'unknown action' });
       }
-      if (u.pathname === '/api/prefs') { // appearance, kept per login so it follows you to any device
+      if (u.pathname === '/api/prefs') { // appearance, per login and per kind of device (computer, tablet, phone)
         const ap = body.appearance;
         if (!ap || typeof ap !== 'object' || Array.isArray(ap)) return send(res, 400, { error: 'bad prefs' });
         fs.mkdirSync(PREFS, { recursive: true });
-        const f = prefsFile(user.login), t = f + '.tmp'; fs.writeFileSync(t, JSON.stringify({ appearance: ap, at: Date.now() })); fs.renameSync(t, f);
+        const f = prefsFile(user.login), t = f + '.tmp', p = readJSON(f) || {}, kind = DEVICE_KINDS.has(body.kind) ? body.kind : '';
+        if (kind) {
+          const { fav, mix, ...look } = ap; // favourite scenes and your mix are yours on every device; the rest suits the screen
+          p.kinds = { ...(p.kinds || {}), [kind]: { appearance: look, at: Date.now() } };
+          p.shared = { fav, mix, at: ap.at || Date.now() };
+        } else { p.appearance = ap; p.at = Date.now(); } // a page from before this version
+        fs.writeFileSync(t, JSON.stringify(p)); fs.renameSync(t, f);
         return send(res, 200, { ok: true });
       }
       if (u.pathname === '/api/bug') { // a bug report from anyone signed in
@@ -1780,7 +1787,14 @@ async function handle(req, res, via) {
       if (!canDash(user)) return send(res, 403, { error: 'owner only' });
       return send(res, 200, { usage: usageAll(), now: Date.now() });
     }
-    if (u.pathname === '/api/prefs') { const p = readJSON(prefsFile(user.login)); return send(res, 200, p || {}); }
+    if (u.pathname === '/api/prefs') {
+      const p = readJSON(prefsFile(user.login)) || {}, kind = u.searchParams.get('kind');
+      if (!DEVICE_KINDS.has(kind)) return send(res, 200, { appearance: p.appearance, at: p.at }); // a page from before this version
+      const sh = p.shared || (p.appearance ? { fav: p.appearance.fav, mix: p.appearance.mix, at: 0 } : null), share = sh ? { fav: sh.fav, mix: sh.mix } : {};
+      const k = (p.kinds || {})[kind];
+      if (!k) return send(res, 200, { fresh: true, shared: share }); // first time on this kind of device: it keeps the look it has
+      return send(res, 200, { appearance: { ...k.appearance, ...share, at: Math.max(k.appearance.at || 0, (sh && sh.at) || 0) } });
+    }
     if (u.pathname === '/api/pins') {
       const acct = u.searchParams.get('acct'), id = u.searchParams.get('id');
       if (!okSession(acct, id)) return send(res, 400, { error: 'bad session' });

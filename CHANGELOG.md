@@ -8,6 +8,13 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.19.0 — Each kind of device keeps its own look (2026-12-14)
+
+- **Your computer, tablet and phone no longer share fonts and sizes.** Appearance used to follow your login to every device, so making the text bigger on a tablet made it bigger on your laptop too. Now it's kept per kind of device: **computer**, **tablet** and **phone**. Change the font on your tablet and only your tablets get it; devices of the same kind still share (a new phone starts with your phone look).
+- **Favourite scenes and Your mix still follow you everywhere.** Everything else under **Aa** (theme, accent, background, dim, blur, glass, fonts, text size, line spacing, chat width…) is per kind of device.
+- The first time each kind of device opens this version it keeps the look it has now, so nothing jumps.
+- A tablet that asks for the desktop site still counts as a tablet.
+
 ## 1.18.2 — The last 5 recordings per person (2026-12-14)
 
 - **Dictation recordings are kept like LocalFlow's own:** the Mac keeps each person's **last 5** recordings with their text, and deletes older ones as new ones come in. There's no time limit any more. The browser keeps up to 5 recordings that didn't make it into the message box. **Discard** in the bar deletes the Mac's copy too.

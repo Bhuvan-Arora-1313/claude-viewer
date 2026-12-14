@@ -1517,14 +1517,26 @@ function showSignin() {
   setTimeout(() => document.getElementById('siu').focus(), 50);
 }
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) {
-  if (k === 'appearance' && v && !apQuiet) { v.at = Date.now(); syncAp(); } // your look follows your login to other devices
+  if (k === 'appearance' && v && !apQuiet) { v.at = Date.now(); syncAp(); } // your look follows your login to your other devices of the same kind
   try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+// Your look is kept per kind of device: a font or text size set on the tablet stays on tablets, and your computer keeps its
+// own. Devices of the same kind share it (a new phone starts with your phone look). Favourite scenes and your mix follow you everywhere.
+const DEVICE_KIND = (() => {
+  // a tablet asking for the desktop site says it is a Linux PC or a Mac, but its main pointer is still a finger
+  const ua = navigator.userAgent, touch = /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+    || (!/Windows/.test(ua) && navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches && !matchMedia('(hover: hover)').matches);
+  return !touch ? 'computer' : Math.min(screen.width, screen.height) < 600 ? 'phone' : 'tablet';
+})();
 let apQuiet = false, apSyncT = null, apReady = false;
-function syncAp() { if (!apReady) return; clearTimeout(apSyncT); apSyncT = setTimeout(() => api('/api/prefs', { appearance: ap }).catch(() => {}), 800); }
+function syncAp() { if (!apReady) return; clearTimeout(apSyncT); apSyncT = setTimeout(() => api('/api/prefs', { appearance: ap, kind: DEVICE_KIND }).catch(() => {}), 800); }
 async function loadPrefs() {
   try {
-    const p = await (await fetch('/api/prefs')).json(), sv = p.appearance;
+    const p = await (await fetch('/api/prefs?kind=' + DEVICE_KIND)).json(), sv = p.appearance;
     apReady = true;
+    if (p.fresh) { // the first time for this kind of device: it keeps the look it has, with your favourites
+      const sh = p.shared || {}; if (sh.fav !== undefined || sh.mix !== undefined) { ap = { ...ap, ...(sh.fav !== undefined ? { fav: sh.fav } : {}), ...(sh.mix !== undefined ? { mix: sh.mix } : {}) }; apQuiet = true; try { saveAp(); } finally { apQuiet = false; } }
+      syncAp(); return;
+    }
     if (sv && (sv.at || 0) > (ap.at || 0)) { ap = { ...AP_DEFAULT, ...sv }; apQuiet = true; try { saveAp(); } finally { apQuiet = false; } }
     else if (!sv || (ap.at || 0) > (sv.at || 0)) syncAp();
   } catch {}
