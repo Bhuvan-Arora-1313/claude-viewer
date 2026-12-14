@@ -870,6 +870,8 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
 .walls .mixbox button.on::after { content: '✓'; position: absolute; top: 3px; right: 6px; color: #fff; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
 .fonts { display: flex; gap: 6px; flex-wrap: wrap; }
 .fonts button { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 5px 10px; cursor: pointer; font-size: 14px; }
+.dkrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; } .dkrow .dkey { min-width: 96px; font-variant-numeric: tabular-nums; letter-spacing: .5px; }
+.dkrow .dkey.rec { border-color: var(--accent); color: var(--accent); } .dkrow .dkhint { font-size: 12px; color: var(--faint); flex-basis: 100%; }
 .aprow { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 14px; margin-top: 12px; }
 .aprow label { font-size: 12.5px; color: var(--muted); display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; }
 .aprow input[type=range] { grid-column: 1 / -1; grid-row: 2; width: 100%; accent-color: var(--accent); }
@@ -1295,6 +1297,8 @@ body.wall.lg #updcard { background: color-mix(in srgb, var(--card) 82%, transpar
         <label>Line spacing <input type="range" id="ap-lh" min="1.3" max="2" step="0.05"><span id="ap-lhv"></span></label>
         <label>Chat width <input type="range" id="ap-cw" min="640" max="1400" step="20"><span id="ap-cwv"></span></label>
       </div>
+      <div id="ap-dictrow" hidden><div class="lbl">Dictation shortcut</div>
+        <div class="dkrow"><button class="btn dkey" id="ap-dkey" title="Click, then press the keys you want"></button><button class="btn" id="ap-dkeydef">Default</button><button class="btn" id="ap-dkeyoff">Off</button><span class="dkhint">Press it to start talking and again to put the text in the box. Esc cancels. Saved on this device.</span></div></div>
       <div class="frow" style="justify-content:space-between"><button class="btn" id="ap-reset">Reset to default</button><button class="btn primary" id="ap-done">Done</button></div>
     </div>
   </div>
@@ -2357,7 +2361,7 @@ function updateComposer() {
   const s = curSession(), can = !!(s && s.canSend);
   document.body.classList.toggle('guestview', !me.owner && !(s && s.access === 'chat'));
   document.body.classList.toggle('canchat', !me.owner && !!(s && s.access === 'chat'));
-  input.disabled = !can; $('#send').disabled = !can; $('#attach').disabled = !can; $('#mic').disabled = !can; $('#mic').style.display = canDictate() ? '' : 'none';
+  input.disabled = !can; $('#send').disabled = !can; $('#attach').disabled = !can; $('#mic').disabled = !can; $('#mic').style.display = canDictate() ? '' : 'none'; dictKeyUI();
   const busy = isBusy(s), asking = !!(liveState && (liveState.dialog || liveState.panel));
   $('#stop').style.display = can && busy ? '' : 'none';
   $('#chat').classList.toggle('busy', !!busy);
@@ -2635,6 +2639,46 @@ $('#mic').addEventListener('click', () => { if (DICT.on) stopDictation(true); el
 island.querySelector('.iok').addEventListener('click', () => stopDictation(true));
 island.querySelector('.ix').addEventListener('click', () => stopDictation(false));
 island.querySelector('.imic').addEventListener('click', switchMic);
+// The dictation shortcut: Option+Shift+D on a Mac, Alt+Shift+D elsewhere, unless you set another under Aa (kept per device).
+// Matched by physical key, so Option doesn't turn D into ∂ on a Mac.
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const DKEY_DEF = { alt: true, shift: true, ctrl: false, meta: false, code: 'KeyD' };
+const dictKey = () => { const k = LS.get('dictKey', null); return k === 'off' ? null : k && k.code ? k : DKEY_DEF; };
+function keyName(k) {
+  if (!k) return 'Off';
+  const c = k.code, key = /^Key[A-Z]$/.test(c) ? c.slice(3) : /^Digit\d$/.test(c) ? c.slice(5) : /^Numpad/.test(c) ? 'Num ' + c.slice(6) : { Space: 'Space', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Enter: IS_MAC ? '↩' : 'Enter', Tab: 'Tab' }[c] || c;
+  return IS_MAC ? (k.ctrl ? '⌃' : '') + (k.alt ? '⌥' : '') + (k.shift ? '⇧' : '') + (k.meta ? '⌘' : '') + key
+    : [k.ctrl && 'Ctrl', k.alt && 'Alt', k.shift && 'Shift', k.meta && 'Win', key].filter(Boolean).join('+');
+}
+function dictKeyUI() {
+  const k = dictKey(), name = keyName(k);
+  $('#mic').title = k ? `Dictate (${name})` : 'Dictate'; $('#mic').setAttribute('aria-label', k ? `Dictate, ${name}` : 'Dictate');
+  island.querySelector('.iok').title = `Stop and put the text in the box (${k ? name + ' or ' : ''}Enter)`;
+  $('#ap-dictrow').hidden = !canDictate();
+  const b = $('#ap-dkey'); if (!b.classList.contains('rec')) b.textContent = name;
+}
+let dkeyRec = false;
+$('#ap-dkey').addEventListener('click', () => { dkeyRec = true; const b = $('#ap-dkey'); b.classList.add('rec'); b.textContent = 'Press keys…'; });
+$('#ap-dkeydef').addEventListener('click', () => { dkeyRec = false; $('#ap-dkey').classList.remove('rec'); LS.set('dictKey', null); dictKeyUI(); });
+$('#ap-dkeyoff').addEventListener('click', () => { dkeyRec = false; $('#ap-dkey').classList.remove('rec'); LS.set('dictKey', 'off'); dictKeyUI(); });
+addEventListener('keydown', e => {
+  if (dkeyRec) { // setting a new shortcut under Aa
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (/^(Shift|Control|Alt|Meta|OS|CapsLock|Fn)/.test(e.key) || /^(Shift|Control|Alt|Meta|OS)/.test(e.code)) return; // wait for the real key
+    const b = $('#ap-dkey'); dkeyRec = false; b.classList.remove('rec');
+    if (e.key === 'Escape') { dictKeyUI(); return; }
+    const k = { ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, meta: e.metaKey, code: e.code };
+    if (!(k.ctrl || k.alt || k.meta) && !/^F\d+$/.test(e.code)) { dictKeyUI(); toast('Use Ctrl, Alt/Option or ' + (IS_MAC ? '⌘' : 'Win') + ' with a key (Shift alone would get in the way of typing), or a function key.'); return; }
+    LS.set('dictKey', k); dictKeyUI(); toast('Dictation shortcut: ' + keyName(k));
+    return;
+  }
+  const k = dictKey(); if (!k || e.repeat) return;
+  if (e.code !== k.code || e.ctrlKey !== !!k.ctrl || e.altKey !== !!k.alt || e.shiftKey !== !!k.shift || e.metaKey !== !!k.meta) return;
+  if (!canDictate() || !current || $('#composer').hidden || $('#mic').disabled) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (DICT.on) stopDictation(true); else if (!DICT.busy) startDictation();
+}, true);
+dictKeyUI();
 addEventListener('keydown', e => { // while recording, Enter finishes (it doesn't send) and Esc cancels
   if (!DICT.on && !DICT.busy) return;
   if (e.key === 'Escape' && DICT.on) { e.preventDefault(); e.stopImmediatePropagation(); stopDictation(false); }
@@ -4517,7 +4561,7 @@ if (window.visualViewport) {
 addEventListener('resize', () => { if (wide() && document.body.classList.contains('nav')) route(); });
 fetch('/api/me').then(r => r.json()).then(j => {
   if (j.signin) { showSignin(); return; }
-  me = j; document.body.classList.toggle('guest', !me.owner); loadPrefs();
+  me = j; document.body.classList.toggle('guest', !me.owner); loadPrefs(); dictKeyUI();
   // the scenes: videos for you; their pictures for people you share with, fetched once their chat is on screen so a
   // half-megabyte picture never slows that down over the public link
   (me.owner ? Promise.resolve() : firstShown).then(() => fetch('/api/videos')).then(r => r.json()).then(l => { VIDEOS = Array.isArray(l) ? l : []; videosIn = true; renderAp(); applyAppearance(); }).catch(() => {});
