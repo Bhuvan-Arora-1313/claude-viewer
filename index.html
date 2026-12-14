@@ -2460,7 +2460,7 @@ document.addEventListener('click', e => {
 
 let lastUserShown = 0; // when a message of yours last appeared in the chat (a reply can beat the send's own answer)
 async function sendMsg() {
-  if (!current || input.disabled) return;
+  if (!current || input.disabled || sendMsg.busy) return;
   if (liveState && liveState.dialog) { toast('Claude is asking a question. Answer it above first.'); return; }
   if (termAsking() && input.value.trim()) { toast(`${who()} is asking something in the terminal above. Answer it there first: with the message box empty, ↑ ↓ Enter and Esc on your keyboard go to it.`); return; }
   if (atts.some(a => a.status === 'uploading')) { toast('Wait for the upload to finish'); return; }
@@ -2470,11 +2470,18 @@ async function sendMsg() {
   const text = [quoted, body].filter(Boolean).join('\n\n');
   if (!text.trim()) return;
   if (isBusy(curSession()) && !sendMsg.now && !/^\/btw\s/.test(text.trim())) { holdMsg(text); return; }
-  $('#send').disabled = true;
-  const sentAt = Date.now();
+  // One send at a time, and the box empties at once: before, it emptied only when the Mac had typed the message into Claude,
+  // so a second Enter in that second or two sent it again. If sending fails, what you wrote comes back.
+  sendMsg.busy = true; $('#send').disabled = true;
+  const sentAt = Date.now(), was = { value: input.value, atts, quotes, chat: current.acct + '/' + current.id };
+  input.value = ''; autosize(); atts = []; renderAtts(); quotes = []; renderQuotes();
   try {
-    await api('/api/send', { acct: current.acct, id: current.id, text });
-    input.value = ''; autosize(); LS.set(draftKey(), ''); atts = []; renderAtts(); quotes = []; renderQuotes();
+    try { await api('/api/send', { acct: current.acct, id: current.id, text }); }
+    catch (e) {
+      if (current && current.acct + '/' + current.id === was.chat && !input.value) { input.value = was.value; autosize(); atts = was.atts; renderAtts(); quotes = was.quotes; renderQuotes(); }
+      throw e;
+    }
+    LS.set(draftKey(), input.value); // anything typed while it was sending stays as the draft
     { const n = cmdOf(text.trim()); if (n) LS.set('recentCmds', [n, ...LS.get('recentCmds', []).filter(x => x !== n)].slice(0, 8)); }
     $('#inhl').innerHTML = ''; input.classList.remove('cmd');
     if (/^\/btw\s/.test(text.trim())) { setTimeout(pollScreen, 300); return; } // its question and answer show in the Side question card
@@ -2490,7 +2497,7 @@ async function sendMsg() {
       d.querySelector('.time').innerHTML = `Not in the chat yet · Claude may not have received it <button class="btn" data-resend>Resend</button><button class="btn" data-dismiss>Dismiss</button>`;
     }, 30000);
   } catch (e) { toast(e.message); }
-  finally { $('#send').disabled = false; input.focus(); }
+  finally { sendMsg.busy = false; $('#send').disabled = false; input.focus(); }
 }
 // while the terminal card shows a question (a trust prompt, a menu…) and the message box is empty,
 // the keyboard's arrows, Enter and Esc go to that question instead of doing nothing

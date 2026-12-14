@@ -8,6 +8,10 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.13.1 — Enter sends once (2026-12-14)
+
+- **Pressing Enter again no longer sends your message twice.** The message box used to empty only after the Mac had typed your message into Claude, which can take a second or two, so another Enter in that time sent it again. Now the box empties as soon as you press Enter and further presses do nothing until the send is done. If sending fails, your text, attachments and quotes come back.
+
 ## 1.13.0 — See who's using your viewer (2026-12-14)
 
 - **People on Home.** Your Home page has a "People using your viewer" card, which only you see. It lists everyone you've shared with, each with a green dot when they're online now and the chat they have open, or when they were last seen and in which chat. Password logins also show how many devices are signed in. "Stats" opens their own Home numbers. It updates every 10 seconds.
