@@ -8,6 +8,10 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.15.1 — "All scenes" (2026-12-14)
+
+- On devices that show pictures instead of videos (your other devices, and everyone you share with), the shuffle choice is called **All scenes** instead of "All videos".
+
 ## 1.15.0 — Scenery for everyone you share with (2026-12-14)
 
 - **People you share with can use your scenes as their background.** Under **Aa**, anyone signed in (password logins and Tailscale people) now sees every scene and the shuffle bundles, and can pick one, shuffle them or favourite them, like on your own other devices. They get each scene's high-quality picture, which changes every 3 minutes in a shuffle. The videos themselves are still only for you; their files can't be downloaded by anyone else.

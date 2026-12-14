@@ -1894,7 +1894,7 @@ function videoPicker() {
   const tile = (mode, label, ids) => `<button data-wall="vid:${esc(mode)}" class="${ap.wall === 'vid:' + mode ? 'on' : ''}" style="background:${ids.length >= 4 ? quad(ids) : `url('${BASE}/videos/${esc(ids[0])}.jpg') center/cover`}"><span>${esc(label)} · ${ids.length}</span></button>`;
   let h = switcher;
   if (VIDEOS.length > 1) {
-    h += '<div class="wsub">Shuffle</div>' + tile('*', 'All videos', VIDEOS.map(v => v.id));
+    h += '<div class="wsub">Shuffle</div>' + tile('*', BG_STILLS ? 'All scenes' : 'All videos', VIDEOS.map(v => v.id));
     const favs = pool('@fav'); if (favs.length) h += tile('@fav', 'Favourites', favs);
     for (const [tag, label] of BUNDLES) { const ids = pool('#' + tag); if (ids.length > 1) h += tile('#' + tag, label, ids); }
     const mine = (ap.mix || []).filter(id => VIDEOS.some(v => v.id === id));
