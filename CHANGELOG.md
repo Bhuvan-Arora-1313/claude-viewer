@@ -8,6 +8,10 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.18.2 — The last 5 recordings per person (2026-12-14)
+
+- **Dictation recordings are kept like LocalFlow's own:** the Mac keeps each person's **last 5** recordings with their text, and deletes older ones as new ones come in. There's no time limit any more. The browser keeps up to 5 recordings that didn't make it into the message box. **Discard** in the bar deletes the Mac's copy too.
+
 ## 1.18.1 — An hour at most (2026-12-14)
 
 - A dictation that didn't make it into the message box is now kept in the browser for **an hour** (was a day), the same as the Mac's copy. Recovery is meant for right away, and nothing from a dictation is stored longer than that anywhere.

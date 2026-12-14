@@ -1346,9 +1346,8 @@ function pieces(pcm) {
   return out.filter(p => p.length >= 1600);
 }
 // Every finished recording is saved on this Mac (data/dictations) before it is transcribed, and transcribed as a job the
-// page checks on, so a dropped connection, a closed tab or LocalFlow being down loses nothing. Once the text is in the
-// message box the page says so and both files go; anything never collected is deleted after an hour (the recording is
-// also kept in the browser that made it, so a later retry just sends it again).
+// page checks on, so a dropped connection, a closed tab or LocalFlow being down loses nothing. Like LocalFlow's own
+// recent_audio, only each person's last 5 recordings are kept (audio and text); older ones are deleted as new ones come in.
 const DICTS = path.join(C.DATA, 'dictations');
 const jobs = new Map(); // id -> meta while running
 const djson = id => path.join(DICTS, id + '.json');
@@ -1367,8 +1366,16 @@ async function runJob(m) {
   m.finished = Date.now(); jobs.delete(m.id); dsave(m);
   console.log(new Date().toISOString().slice(11, 19), `dictation ${m.id} by ${m.login}: ${m.seconds || '?'} s in ${m.total || 0} piece(s), loudest ${m.loudest ?? '?'}%, ${m.status}${m.error ? ' (' + m.error + ')' : ''}`);
 }
-function pruneDicts() { try { for (const f of fs.readdirSync(DICTS)) { const fp = path.join(DICTS, f); if (Date.now() - fs.statSync(fp).mtimeMs > 3600e3 && !jobs.has(f.split('.')[0])) fs.unlinkSync(fp); } } catch { } }
-pruneDicts(); setInterval(pruneDicts, 5 * 60e3).unref();
+const DICT_KEEP = 5;
+function dropDict(id) { try { for (const f of fs.readdirSync(DICTS)) if (f.split('.')[0] === id) fs.unlinkSync(path.join(DICTS, f)); } catch { } }
+function pruneDicts() { // each login's newest DICT_KEEP recordings stay; anything without its .json goes too
+  let files = []; try { files = fs.readdirSync(DICTS); } catch { return; }
+  const by = {}, metas = new Set();
+  for (const f of files.filter(f => f.endsWith('.json'))) { const m = readJSON(path.join(DICTS, f)); if (!m || !m.id) continue; metas.add(m.id); (by[m.login] = by[m.login] || []).push(m); }
+  for (const list of Object.values(by)) list.sort((a, b) => b.created - a.created).slice(DICT_KEEP).forEach(m => { if (!jobs.has(m.id)) dropDict(m.id); });
+  for (const f of files) { const id = f.split('.')[0]; if (!metas.has(id) && !jobs.has(id)) try { fs.unlinkSync(path.join(DICTS, f)); } catch { } }
+}
+pruneDicts();
 
 // ---------- http ----------
 const INDEX = path.join(__dirname, 'index.html');
@@ -1474,13 +1481,16 @@ async function handle(req, res, via) {
         if (a !== 'chat') return send(res, 403, { error: 'You can only view this chat.' });
       }
       const pub = m => ({ job: m.id, status: m.status, text: m.text || '', error: m.error || '', done: m.done || 0, total: m.total || 0, seconds: m.seconds || 0 });
-      const jid = u.searchParams.get('job') || u.searchParams.get('retry') || u.searchParams.get('ack') || '';
+      const jid = u.searchParams.get('job') || u.searchParams.get('retry') || u.searchParams.get('ack') || u.searchParams.get('discard') || '';
       if (jid) {
         const m = dget(jid); if (!m || (m.login !== user.login && !user.owner)) return send(res, 404, { error: 'That dictation is no longer on the Mac.' });
-        if (write && u.searchParams.get('ack')) { // the text is in the message box: the Mac's copy goes
-          if (m.status === 'working') return send(res, 409, { error: 'still transcribing' });
-          for (const f of [m.id + '.' + m.ext, m.id + '.json']) try { fs.unlinkSync(path.join(DICTS, f)); } catch { }
+        if (write && u.searchParams.get('ack')) { // the text is in the message box (it stays among their last 5)
+          if (m.status !== 'working') { m.collected = Date.now(); dsave(m); }
           return send(res, 200, { ok: true });
+        }
+        if (write && u.searchParams.get('discard')) { // Discard in the bar: gone from the Mac too
+          if (m.status === 'working') return send(res, 409, { error: 'still transcribing' });
+          dropDict(m.id); return send(res, 200, { ok: true });
         }
         if (write && u.searchParams.get('retry') && m.status !== 'working') { if (!fs.existsSync(path.join(DICTS, m.id + '.' + m.ext))) return send(res, 410, { error: 'The audio is no longer on the Mac.' }); runJob(m); }
         return send(res, 200, pub(m));
@@ -1495,7 +1505,7 @@ async function handle(req, res, via) {
       const ext = /mp4|m4a|aac/i.test(String(req.headers['content-type'] || '')) ? 'm4a' : /ogg/i.test(String(req.headers['content-type'] || '')) ? 'ogg' : 'webm';
       const m = { id: Date.now().toString(36) + crypto.randomBytes(4).toString('hex'), login: user.login, mine: !!user.owner, acct: String(req.headers['x-acct'] || '').slice(0, 12), chat: String(req.headers['x-id'] || '').slice(0, 40), ext, bytes: buf.length, created: Date.now(), status: 'saved' };
       try { fs.mkdirSync(DICTS, { recursive: true, mode: 0o700 }); fs.writeFileSync(path.join(DICTS, m.id + '.' + ext), buf, { mode: 0o600 }); } catch (e) { return send(res, 500, { error: 'Could not save the recording on the Mac: ' + e.message }); }
-      dsave(m); runJob(m);
+      dsave(m); pruneDicts(); runJob(m);
       return send(res, 200, pub(m));
     }
     if (write && u.pathname === '/api/upload') {
