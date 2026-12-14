@@ -1297,7 +1297,7 @@ function toPcm(buf) { // any recording -> 16 kHz mono signed 16-bit PCM
     const tmp = path.join(os.tmpdir(), `cv-dictate-${process.pid}-${crypto.randomBytes(6).toString('hex')}`);
     fs.writeFile(tmp, buf, e => {
       if (e) return reject(e);
-      require('child_process').execFile(FFMPEG, ['-v', 'error', '-i', tmp, '-f', 's16le', '-ac', '1', '-ar', '16000', 'pipe:1'], { encoding: 'buffer', maxBuffer: 64e6, timeout: 30000 }, (err, out) => {
+      require('child_process').execFile(FFMPEG, ['-v', 'error', '-i', tmp, '-f', 's16le', '-ac', '1', '-ar', '16000', 'pipe:1'], { encoding: 'buffer', maxBuffer: 256e6, timeout: 300000 }, (err, out) => {
         fs.unlink(tmp, () => { });
         if (err && !(out && out.length)) return reject(new Error('Could not read the recording'));
         resolve(out);
@@ -1305,18 +1305,70 @@ function toPcm(buf) { // any recording -> 16 kHz mono signed 16-bit PCM
     });
   });
 }
-async function dictate(buf, preview) {
-  const lf = localflow(); if (!lf) throw Object.assign(new Error('LocalFlow dictation is not available on the Mac right now.'), { code: 503 });
-  const pcm = await toPcm(buf);
-  if (!preview) { let peak = 0; for (let i = 0; i + 1 < pcm.length; i += 2) { const v = Math.abs(pcm.readInt16LE(i)); if (v > peak) peak = v; } console.log(new Date().toISOString().slice(11, 19), `dictation: ${(buf.length / 1024).toFixed(0)} KB, ${(pcm.length / 32000).toFixed(1)} s, loudest ${(peak / 327.68).toFixed(1)}%`); }
-  if (pcm.length < 1600) return '';
-  const r = await fetch(lf.url + (preview ? '/v1/preview' : '/v1/transcribe'), { method: 'POST', headers: { Authorization: 'Bearer ' + lf.token, 'Content-Type': 'application/octet-stream' }, body: pcm, signal: AbortSignal.timeout(preview ? 15000 : 120000) })
-    .catch(() => { throw Object.assign(new Error('LocalFlow is not answering on the Mac. Is it running?'), { code: 503 }); });
+const lfErr = (msg, code) => Object.assign(new Error(msg), { code });
+// One request at a time goes to LocalFlow, whoever it's from: two people dictating at once queue for the speech model
+// instead of running it side by side. A long recording takes its turn piece by piece, so a short one can go in between.
+// Live previews never wait: while the model is busy they're skipped, so other people can't keep the Mac working hard.
+let lfBusy = false; const lfWaiting = [];
+const lfTurn = () => new Promise(ok => { if (!lfBusy) { lfBusy = true; ok(); } else lfWaiting.push(ok); });
+const lfDone = () => { const next = lfWaiting.shift(); if (next) next(); else lfBusy = false; };
+async function lfCall(pcm, preview, quiet) {
+  if (preview && lfBusy) return null; // busy: no preview this time
+  await lfTurn();
+  try { return await lfCall1(pcm, preview, quiet); } finally { lfDone(); }
+}
+async function lfCall1(pcm, preview, quiet) { // one piece of audio through LocalFlow; quiet: not yours, so LocalFlow doesn't keep it
+  const lf = localflow(); if (!lf) throw lfErr('LocalFlow dictation is not available on the Mac right now.', 503);
+  const r = await fetch(lf.url + (preview ? '/v1/preview' : '/v1/transcribe'), { method: 'POST', headers: { Authorization: 'Bearer ' + lf.token, 'Content-Type': 'application/octet-stream', ...(quiet ? { 'X-LocalFlow-Quiet': '1' } : {}) }, body: pcm, signal: AbortSignal.timeout(preview ? 15000 : 180000) })
+    .catch(() => { throw lfErr('LocalFlow is not answering on the Mac. Is it running?', 503); });
   if (r.status === 422) return ''; // nothing heard
-  if (r.status === 503) throw Object.assign(new Error('LocalFlow is still loading its speech model. Try again in a moment.'), { code: 503 });
-  if (!r.ok) throw Object.assign(new Error('LocalFlow could not transcribe that (' + r.status + ')'), { code: 502 });
+  if (r.status === 503) throw lfErr('LocalFlow is still loading its speech model. Try again in a moment.', 503);
+  if (!r.ok) throw lfErr('LocalFlow could not transcribe that (' + r.status + ')', 502);
   return String((await r.json()).text || '').trim();
 }
+async function preview(buf) { if (lfBusy) return null; const pcm = await toPcm(buf); return pcm.length < 1600 ? '' : lfCall(pcm, true); }
+// A long recording goes through in pieces of at most a minute, each cut at the quietest moment between 40 and 60 seconds,
+// so no single request runs long and a 30-minute dictation is no harder than thirty short ones
+function pieces(pcm) {
+  const S = 16000, n = pcm.length >> 1, out = [], F = S / 50; // 20 ms frames
+  let start = 0;
+  while (n - start > 60 * S) {
+    // cut in the middle of the longest pause between 40 and 60 seconds in, where you most likely ended a sentence
+    const a = start + 40 * S, frames = [];
+    for (let w = a; w + F <= start + 60 * S; w += F) { let e = 0; for (let i = w; i < w + F; i += 2) { const v = pcm.readInt16LE(i * 2); e += v * v; } frames.push(e / (F / 2)); }
+    const sorted = [...frames].sort((x, y) => x - y), quiet = Math.max(sorted[Math.floor(sorted.length * .1)] * 3, 2e4);
+    let best = -1, bestLen = 0, run = 0;
+    frames.forEach((e, i) => { run = e <= quiet ? run + 1 : 0; if (run > bestLen) { bestLen = run; best = i - Math.floor(run / 2); } });
+    const cut = best >= 0 ? a + best * F : start + 60 * S;
+    out.push(pcm.subarray(start * 2, cut * 2)); start = cut;
+  }
+  out.push(pcm.subarray(start * 2));
+  return out.filter(p => p.length >= 1600);
+}
+// Every finished recording is saved on this Mac (data/dictations) before it is transcribed, and transcribed as a job the
+// page checks on, so a dropped connection, a closed tab or LocalFlow being down loses nothing. Once the text is in the
+// message box the page says so and both files go; anything never collected is deleted after an hour (the recording is
+// also kept in the browser that made it, so a later retry just sends it again).
+const DICTS = path.join(C.DATA, 'dictations');
+const jobs = new Map(); // id -> meta while running
+const djson = id => path.join(DICTS, id + '.json');
+const dget = id => /^[a-z0-9]{6,40}$/.test(id) ? jobs.get(id) || readJSON(djson(id)) : null;
+function dsave(m) { try { fs.mkdirSync(DICTS, { recursive: true, mode: 0o700 }); fs.writeFileSync(djson(m.id), JSON.stringify(m), { mode: 0o600 }); } catch { } }
+async function runJob(m) {
+  jobs.set(m.id, m); m.status = 'working'; m.error = ''; m.done = 0; m.total = 0; dsave(m);
+  try {
+    const pcm = await toPcm(fs.readFileSync(path.join(DICTS, m.id + '.' + m.ext)));
+    let peak = 0; for (let i = 0; i + 1 < pcm.length; i += 2) { const v = Math.abs(pcm.readInt16LE(i)); if (v > peak) peak = v; }
+    m.seconds = +(pcm.length / 32000).toFixed(1); m.loudest = +(peak / 327.68).toFixed(1);
+    const parts = pieces(pcm); m.total = parts.length; const texts = [];
+    for (const p of parts) { texts.push(await lfCall(p, false, !m.mine)); m.done++; }
+    m.text = texts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(); m.status = 'done';
+  } catch (e) { m.status = 'error'; m.error = e.message; m.code = e.code || 500; }
+  m.finished = Date.now(); jobs.delete(m.id); dsave(m);
+  console.log(new Date().toISOString().slice(11, 19), `dictation ${m.id} by ${m.login}: ${m.seconds || '?'} s in ${m.total || 0} piece(s), loudest ${m.loudest ?? '?'}%, ${m.status}${m.error ? ' (' + m.error + ')' : ''}`);
+}
+function pruneDicts() { try { for (const f of fs.readdirSync(DICTS)) { const fp = path.join(DICTS, f); if (Date.now() - fs.statSync(fp).mtimeMs > 3600e3 && !jobs.has(f.split('.')[0])) fs.unlinkSync(fp); } } catch { } }
+pruneDicts(); setInterval(pruneDicts, 5 * 60e3).unref();
 
 // ---------- http ----------
 const INDEX = path.join(__dirname, 'index.html');
@@ -1416,15 +1468,35 @@ async function handle(req, res, via) {
         accounts: [...Object.entries(C.accounts).map(([id, x]) => ({ id, label: x.label, ...(user.owner ? { command: x.command } : {}) })),
           ...Object.entries(C.agy).map(([id, x]) => ({ id, label: x.label, kind: 'agy', ...(user.owner ? { command: AGY.command(id) } : {}) }))], uploads: user.owner ? UPLOADS : '', home: user.owner ? C.HOME : '', dash: canDash(user), dictate: !!localflow(), version: SETUP.VERSION, ...(user.owner ? { firstRun: !SETUP.hasConfig() } : {}) });
     }
-    if (write && u.pathname === '/api/dictate') { // ?preview=1: a rough live transcript while you talk
+    if (u.pathname === '/api/dictate') { // POST ?preview=1: rough live text · POST: a recording, returns a job · GET ?job= · POST ?retry=
       if (!user.owner) {
         const a = access(user, String(req.headers['x-acct'] || ''), String(req.headers['x-id'] || ''));
         if (a !== 'chat') return send(res, 403, { error: 'You can only view this chat.' });
       }
-      const preview = u.searchParams.get('preview') === '1';
-      const buf = await readRaw(req, 8e6);
-      try { return send(res, 200, { text: await dictate(buf, preview) }); }
-      catch (e) { if (!preview) console.error('dictate:', e.message); return send(res, e.code || 500, { error: e.message }); }
+      const pub = m => ({ job: m.id, status: m.status, text: m.text || '', error: m.error || '', done: m.done || 0, total: m.total || 0, seconds: m.seconds || 0 });
+      const jid = u.searchParams.get('job') || u.searchParams.get('retry') || u.searchParams.get('ack') || '';
+      if (jid) {
+        const m = dget(jid); if (!m || (m.login !== user.login && !user.owner)) return send(res, 404, { error: 'That dictation is no longer on the Mac.' });
+        if (write && u.searchParams.get('ack')) { // the text is in the message box: the Mac's copy goes
+          if (m.status === 'working') return send(res, 409, { error: 'still transcribing' });
+          for (const f of [m.id + '.' + m.ext, m.id + '.json']) try { fs.unlinkSync(path.join(DICTS, f)); } catch { }
+          return send(res, 200, { ok: true });
+        }
+        if (write && u.searchParams.get('retry') && m.status !== 'working') { if (!fs.existsSync(path.join(DICTS, m.id + '.' + m.ext))) return send(res, 410, { error: 'The audio is no longer on the Mac.' }); runJob(m); }
+        return send(res, 200, pub(m));
+      }
+      if (!write) return send(res, 400, { error: 'job?' });
+      if (u.searchParams.get('preview') === '1') {
+        const buf = await readRaw(req, 8e6);
+        try { const t = await preview(buf); return send(res, 200, t === null ? { text: '', busy: true } : { text: t }); } catch (e) { return send(res, e.code || 500, { error: e.message }); }
+      }
+      const buf = await readRaw(req, 40e6); // ~80 minutes of Opus, far past the 30-minute cap
+      if (buf.length < 200) return send(res, 400, { error: 'The recording is empty.' });
+      const ext = /mp4|m4a|aac/i.test(String(req.headers['content-type'] || '')) ? 'm4a' : /ogg/i.test(String(req.headers['content-type'] || '')) ? 'ogg' : 'webm';
+      const m = { id: Date.now().toString(36) + crypto.randomBytes(4).toString('hex'), login: user.login, mine: !!user.owner, acct: String(req.headers['x-acct'] || '').slice(0, 12), chat: String(req.headers['x-id'] || '').slice(0, 40), ext, bytes: buf.length, created: Date.now(), status: 'saved' };
+      try { fs.mkdirSync(DICTS, { recursive: true, mode: 0o700 }); fs.writeFileSync(path.join(DICTS, m.id + '.' + ext), buf, { mode: 0o600 }); } catch (e) { return send(res, 500, { error: 'Could not save the recording on the Mac: ' + e.message }); }
+      dsave(m); runJob(m);
+      return send(res, 200, pub(m));
     }
     if (write && u.pathname === '/api/upload') {
       if (!user.owner) {

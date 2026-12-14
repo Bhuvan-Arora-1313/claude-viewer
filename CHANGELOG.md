@@ -8,6 +8,16 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.18.0 — Dictations can't get lost (2026-12-14)
+
+- **Saved while you talk.** Every recording is written to the browser's own storage half a second at a time, and stays there until its text is in the message box. Closing the tab, reloading, a crash or the connection dropping in the middle loses nothing.
+- **A recovery bar above the message box** lists any dictation that didn't make it (the page closed while recording or sending, transcribing failed, or you cancelled one longer than 15 seconds): **Transcribe** (or **Get the text**), **Save audio** to download the recording, or **Discard**. It's kept on that device for a day.
+- **Transcribing runs as a job on the Mac.** The recording is uploaded and saved first, then the page checks on it every second, so a slow or dropped connection doesn't cut a long transcription short, and a retry after LocalFlow was down runs on the Mac's copy without uploading again. The Mac deletes its copy as soon as the text is in your box, and anything never collected after an hour.
+- **Up to 30 minutes in one go** (was 5). Long recordings are transcribed in pieces of up to a minute, cut at a pause, and the island counts them ("Transcribing… 4 of 12"). In tests a 6-minute recording took about 8 seconds and a 27-minute one about 35.
+- **Two people dictating at once** queue for the speech model, one piece at a time, so a short dictation slips in between the pieces of a long one. Live previews are skipped while it's busy, so other people can't keep the Mac working hard.
+- **Other people's dictations stay out of your LocalFlow** history and word counts (this needs the matching LocalFlow change, which reads an `X-LocalFlow-Quiet` header).
+- If the microphone disconnects mid-recording, what was recorded is transcribed.
+
 ## 1.17.1 — Hold Space is on by default (2026-12-14)
 
 - **Hold Space to dictate is now on for everyone** unless they turn it off under **Aa → Dictation shortcut**. With it off, ⌥⇧D / Alt+Shift+D works instead.
