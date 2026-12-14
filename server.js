@@ -1308,6 +1308,7 @@ function toPcm(buf) { // any recording -> 16 kHz mono signed 16-bit PCM
 async function dictate(buf, preview) {
   const lf = localflow(); if (!lf) throw Object.assign(new Error('LocalFlow dictation is not available on the Mac right now.'), { code: 503 });
   const pcm = await toPcm(buf);
+  if (!preview) { let peak = 0; for (let i = 0; i + 1 < pcm.length; i += 2) { const v = Math.abs(pcm.readInt16LE(i)); if (v > peak) peak = v; } console.log(new Date().toISOString().slice(11, 19), `dictation: ${(buf.length / 1024).toFixed(0)} KB, ${(pcm.length / 32000).toFixed(1)} s, loudest ${(peak / 327.68).toFixed(1)}%`); }
   if (pcm.length < 1600) return '';
   const r = await fetch(lf.url + (preview ? '/v1/preview' : '/v1/transcribe'), { method: 'POST', headers: { Authorization: 'Bearer ' + lf.token, 'Content-Type': 'application/octet-stream' }, body: pcm, signal: AbortSignal.timeout(preview ? 15000 : 120000) })
     .catch(() => { throw Object.assign(new Error('LocalFlow is not answering on the Mac. Is it running?'), { code: 503 }); });

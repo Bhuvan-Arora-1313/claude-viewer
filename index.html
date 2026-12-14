@@ -222,6 +222,8 @@ pre:hover .copy { opacity: 1; }
 #island .ix { background: rgba(255,255,255,.10); color: rgba(255,255,255,.8); } #island .iok { background: #fff; color: #111; font-weight: 700; }
 #island .iwave { display: flex; align-items: center; gap: 2px; height: 22px; } #island .iwave i { width: 2px; border-radius: 1px; background: #fff; height: 2px; transition: height .08s linear; }
 #island .ilbl { font-size: 12.5px; color: rgba(255,255,255,.75); } #island .ilbl:empty { display: none; }
+#island .imic { width: auto !important; max-width: 150px; height: 22px !important; border-radius: 11px !important; padding: 0 8px; font-size: 11px !important; background: rgba(255,255,255,.08); color: rgba(255,255,255,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block !important; }
+#island .imic.quiet { background: rgba(255,170,60,.22); color: #ffc27a; } #island.work .imic { display: none !important; }
 #island .itime { font-size: 12px; color: rgba(255,128,115,.9); font-variant-numeric: tabular-nums; min-width: 30px; }
 #island.work .iwave, #island.work .itime, #island.work .iok { display: none; } #island.work .ilbl { animation: ishim 1.2s ease-in-out infinite; }
 @keyframes ishim { 50% { opacity: .45; } }
@@ -1121,7 +1123,7 @@ body.wall.lg #updcard { background: color-mix(in srgb, var(--card) 82%, transpar
       <div id="quotes"></div>
       <div id="atts" style="display:none"></div>
       <div id="slash" hidden role="listbox"></div>
-      <div id="island" hidden><div class="ighost"></div><div class="ipill"><button class="ix" title="Cancel (Esc)" aria-label="Cancel">×</button><span class="iwave"></span><span class="ilbl"></span><span class="itime">0:00</span><button class="iok" title="Stop and put the text in the box (Enter)" aria-label="Done">✓</button></div></div>
+      <div id="island" hidden><div class="ighost"></div><div class="ipill"><button class="ix" title="Cancel (Esc)" aria-label="Cancel">×</button><span class="iwave"></span><span class="ilbl"></span><span class="itime">0:00</span><button class="imic" title="The microphone in use: tap to switch to the next one"></button><button class="iok" title="Stop and put the text in the box (Enter)" aria-label="Done">✓</button></div></div>
       <div class="box">
         <button id="attach" title="Attach images or files (you can also paste or drag them in)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
         <input type="file" id="file" multiple hidden>
@@ -2528,19 +2530,47 @@ function islandState(st, label) {
   if (!st) island.querySelector('.ighost').textContent = '';
   $('#mic').classList.toggle('on', st === 'rec');
 }
+// Which microphone: the one you last picked here, else the system's, unless that is a virtual device (BlackHole, Camo,
+// Teams, Zoom, loopback…), which records silence when its app isn't feeding it: then the first real microphone.
+const VIRTUAL_MIC = /blackhole|camo|teams|zoom|loopback|soundflower|virtual|aggregate|multi-output|obs|krisp|ecamm|background music|rogue|vb-audio|voicemeeter/i;
+const MIC_OPTS = { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+const micName = st => { const t = st && st.getAudioTracks()[0]; return ((t && t.label) || 'Microphone').replace(/^(Default|Communications) - /, '').replace(/\s*\([0-9a-f]{4}:[0-9a-f]{4}\)$/i, ''); };
+async function micList() { try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId !== 'communications'); } catch { return []; } }
+async function openMic(want) {
+  const saved = want || LS.get('micId', '');
+  let st;
+  try { st = await navigator.mediaDevices.getUserMedia({ audio: saved ? { ...MIC_OPTS, deviceId: { exact: saved } } : MIC_OPTS }); }
+  catch (e) { if (!saved || e.name === 'NotAllowedError') throw e; LS.set('micId', ''); st = await navigator.mediaDevices.getUserMedia({ audio: MIC_OPTS }); }
+  if (!want && !saved && VIRTUAL_MIC.test(micName(st))) { // landed on a virtual device: take a real one if there is one
+    const real = (await micList()).find(d => d.deviceId !== 'default' && d.label && !VIRTUAL_MIC.test(d.label));
+    if (real) { try { const st2 = await navigator.mediaDevices.getUserMedia({ audio: { ...MIC_OPTS, deviceId: { exact: real.deviceId } } }); st.getTracks().forEach(t => t.stop()); st = st2; } catch { } }
+  }
+  return st;
+}
+async function switchMic() { // tap the microphone's name on the island: record from the next one instead
+  if (!DICT.on) return;
+  const list = (await micList()).filter(d => d.deviceId !== 'default'); if (list.length < 2) { toast('This is the only microphone this browser can see.'); return; }
+  const curId = (DICT.stream.getAudioTracks()[0].getSettings() || {}).deviceId, i = list.findIndex(d => d.deviceId === curId);
+  const next = list[(i + 1) % list.length];
+  LS.set('micId', next.deviceId);
+  await stopDictation(false); await startDictation();
+}
 async function startDictation() {
   if (DICT.on || DICT.busy || !current) return;
   if (!window.isSecureContext) { toast('The microphone needs the https address of the viewer.'); return; }
+  // made here, while the click still counts, so the browser lets the level meter run
+  let ctx = null; try { ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.resume().catch(() => { }); } catch { }
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-  catch (e) { toast(e && e.name === 'NotAllowedError' ? 'Microphone access is blocked. Allow it for this site in the browser, then try again.' : 'No microphone found.'); return; }
+  try { stream = await openMic(); }
+  catch (e) { if (ctx) ctx.close().catch(() => { }); toast(e && e.name === 'NotAllowedError' ? 'Microphone access is blocked. Allow it for this site in the browser (and for the browser in System Settings → Privacy & Security → Microphone), then try again.' : 'No microphone found.'); return; }
   const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t)) || '';
   let rec; try { rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : {}); } catch { rec = new MediaRecorder(stream); }
   const chunks = []; rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   rec.start(400);
-  let ctx = null, an = null;
-  try { ctx = new (window.AudioContext || window.webkitAudioContext)(); an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an); } catch { }
-  Object.assign(DICT, { on: true, stream, rec, chunks, ctx, an, type: rec.mimeType || type, t0: Date.now(), acct: current.acct, id: current.id, n: DICT.n + 1, levels: Array(18).fill(0), peek: false });
+  let an = null;
+  try { an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an); if (ctx.state !== 'running') ctx.resume().catch(() => { }); } catch { }
+  Object.assign(DICT, { on: true, stream, rec, chunks, ctx, an, type: rec.mimeType || type, t0: Date.now(), acct: current.acct, id: current.id, n: DICT.n + 1, levels: Array(18).fill(0), peak: 0 });
+  const mb = island.querySelector('.imic'); mb.textContent = micName(stream); mb.classList.remove('quiet');
   islandState('rec'); drawIsland(DICT.n); previewLoop(DICT.n);
 }
 function drawIsland(n) {
@@ -2551,7 +2581,10 @@ function drawIsland(n) {
     const buf = new Uint8Array(DICT.an.fftSize); DICT.an.getByteTimeDomainData(buf);
     let sum = 0; for (const v of buf) sum += (v - 128) * (v - 128);
     const lvl = Math.min(1, Math.sqrt(sum / buf.length) / 40);
-    DICT.levels.push(lvl); DICT.levels.shift();
+    DICT.levels.push(lvl); DICT.levels.shift(); DICT.peak = Math.max(DICT.peak, lvl);
+    const mb = island.querySelector('.imic');
+    if (Date.now() - DICT.t0 > 2500 && DICT.peak < 0.02 && !mb.classList.contains('quiet')) { mb.classList.add('quiet'); mb.textContent = `No sound from ${micName(DICT.stream)} · tap to switch`; }
+    else if (DICT.peak >= 0.02 && mb.classList.contains('quiet')) { mb.classList.remove('quiet'); mb.textContent = micName(DICT.stream); }
     iwave.querySelectorAll('i').forEach((b, i) => { b.style.height = Math.max(2, Math.round(DICT.levels[i] * 22)) + 'px'; });
   }
   if (sec >= 300) { stopDictation(true); return; } // five minutes at most
@@ -2571,7 +2604,7 @@ async function previewLoop(n) { // a rough transcript of what you've said so far
 async function stopDictation(keep) {
   if (!DICT.on) return;
   DICT.on = false; DICT.n++;
-  const { rec, stream, ctx, chunks, type, acct, id, t0 } = DICT;
+  const { rec, stream, ctx, chunks, type, acct, id, t0, peak } = DICT, mic = micName(stream);
   const stopped = new Promise(r => { rec.onstop = r; setTimeout(r, 1500); });
   try { rec.stop(); } catch { }
   stream.getTracks().forEach(t => t.stop()); if (ctx) ctx.close().catch(() => { });
@@ -2582,7 +2615,7 @@ async function stopDictation(keep) {
     const r = await fetch('/api/dictate', { method: 'POST', headers: { 'X-Claude-Viewer': '1', 'X-Acct': acct, 'X-Id': id, 'Content-Type': 'application/octet-stream' }, body: new Blob(chunks, { type }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'Dictation failed');
-    if (!j.text) toast("Didn't catch anything. Try again a little closer to the mic.");
+    if (!j.text) toast(peak < 0.02 && DICT.an !== null ? `No sound came from ${mic}. Next time tap its name on the island to switch to another microphone.` : "Didn't catch anything. Try again a little closer to the mic.");
     else insertDictation(j.text, acct + '/' + id);
   } catch (e) { toast(e.message); }
   finally { DICT.busy = false; islandState(null); }
@@ -2601,6 +2634,7 @@ for (const el of [$('#mic'), island]) el.addEventListener('pointerdown', e => { 
 $('#mic').addEventListener('click', () => { if (DICT.on) stopDictation(true); else startDictation(); });
 island.querySelector('.iok').addEventListener('click', () => stopDictation(true));
 island.querySelector('.ix').addEventListener('click', () => stopDictation(false));
+island.querySelector('.imic').addEventListener('click', switchMic);
 addEventListener('keydown', e => { // while recording, Enter finishes (it doesn't send) and Esc cancels
   if (!DICT.on && !DICT.busy) return;
   if (e.key === 'Escape' && DICT.on) { e.preventDefault(); e.stopImmediatePropagation(); stopDictation(false); }

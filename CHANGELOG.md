@@ -8,6 +8,13 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.15.2 — Dictation picks a real microphone (2026-12-14)
+
+- **No more silent recordings from a virtual microphone.** Macs often have virtual audio devices (BlackHole, Camo, Microsoft Teams, Zoom…) that record silence when their app isn't feeding them, and the browser could pick one of those. Dictation now skips them when there's a real microphone.
+- **The island shows which microphone is listening.** Tap its name to switch to the next one; your choice is remembered on that device. If no sound arrives for 2 seconds, it turns amber and says so.
+- **The level meter starts reliably.** Its audio is set up the moment you click, so browsers don't hold it back.
+- The Mac's log notes each dictation's length and loudness, which helps tell a silent microphone from a speech-model problem.
+
 ## 1.15.1 — "All scenes" (2026-12-14)
 
 - On devices that show pictures instead of videos (your other devices, and everyone you share with), the shuffle choice is called **All scenes** instead of "All videos".
