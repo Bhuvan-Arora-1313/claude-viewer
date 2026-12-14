@@ -327,7 +327,7 @@ body.drop #main::after { content: "Drop files to attach"; position: fixed; inset
 #statusbar .bar i { display: block; height: 100%; background: color-mix(in srgb, var(--text) 45%, transparent); }
 #statusbar .bar i.mid { background: #d9a400; } #statusbar .bar i.hi { background: var(--err); }
 #statusbar .rs { color: var(--faint); }
-#statusbar .mode { color: var(--accent); }
+#statusbar .mode { color: var(--accent); } #statusbar .mode .ffw { width: 1.25em; height: .75em; fill: currentColor; margin-right: .35em; vertical-align: .02em; }
 /* quoting selected text */
 #quotebtn { position: fixed; z-index: 30; background: var(--text); color: var(--bg); border-color: var(--text); font-size: 13px; padding: 4px 12px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
 #quotes { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
@@ -3171,7 +3171,7 @@ function renderStatus() {
       if ((m = x.match(/^this project\s*≈?\s*(\d+(?:\.\d+)?)%/))) return `<span title="Share of the 5-hour window used by this project">This project ≈${m[1]}%</span>`;
       return `<span class="plain">${esc(x)}</span>`;
     }).join('');
-    if (st.mode) html += `<span class="mode">⏵⏵ ${esc(st.mode)}</span>`;
+    if (st.mode) html += `<span class="mode"><svg class="ffw" viewBox="0 0 20 12" aria-hidden="true"><path d="M1 1.5v9L8.5 6zM10.5 1.5v9L18 6z"/></svg>${esc(st.mode)}</span>`; // drawn: Firefox on Android has no font with ⏵ and showed two boxes
   }
   const el = $('#statusbar');
   if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }

@@ -8,6 +8,10 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.20.1 — The mode arrows on every browser (2026-12-14)
+
+- The two arrows before "auto mode on" (and the other modes) are now drawn instead of typed as the ⏵ character. Firefox on Android has no font with that character and showed two empty boxes.
+
 ## 1.20.0 — Hold to talk on tablets and phones (2026-12-14)
 
 - **Hold Space works with a keyboard attached to a tablet or phone.** The page recognises a physical keyboard by its key codes (an on-screen keyboard has none and never says when Space is held), so hold, double-tap to lock and tap to finish all work as on a computer, from the very first key. With a keyboard attached, Enter sends on narrow screens too.
