@@ -871,6 +871,8 @@ body.wall.lg #prlist button:hover, body.wall.lg #prlist button.hov { background:
 .fonts { display: flex; gap: 6px; flex-wrap: wrap; }
 .fonts button { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 5px 10px; cursor: pointer; font-size: 14px; }
 .dkrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; } .dkrow .dkey { min-width: 96px; font-variant-numeric: tabular-nums; letter-spacing: .5px; }
+.dkspace { display: flex; gap: 8px; align-items: center; font-size: 13px; cursor: pointer; } .dkspace input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+#ap-dkeyrow.off { opacity: .4; pointer-events: none; } #ap-dictrow .dkhint { font-size: 12px; color: var(--faint); margin-top: 6px; }
 .dkrow .dkey.rec { border-color: var(--accent); color: var(--accent); } .dkrow .dkhint { font-size: 12px; color: var(--faint); flex-basis: 100%; }
 .aprow { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 14px; margin-top: 12px; }
 .aprow label { font-size: 12.5px; color: var(--muted); display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; }
@@ -1298,7 +1300,8 @@ body.wall.lg #updcard { background: color-mix(in srgb, var(--card) 82%, transpar
         <label>Chat width <input type="range" id="ap-cw" min="640" max="1400" step="20"><span id="ap-cwv"></span></label>
       </div>
       <div id="ap-dictrow" hidden><div class="lbl">Dictation shortcut</div>
-        <div class="dkrow"><button class="btn dkey" id="ap-dkey" title="Click, then press the keys you want"></button><button class="btn" id="ap-dkeydef">Default</button><button class="btn" id="ap-dkeyoff">Off</button><span class="dkhint">Press it to start talking and again to put the text in the box. Esc cancels. Saved on this device.</span></div></div>
+        <div class="dkrow"><label class="dkspace"><input type="checkbox" id="ap-dspace"> Hold Space to dictate instead</label></div>
+        <div class="dkrow" id="ap-dkeyrow"><button class="btn dkey" id="ap-dkey" title="Click, then press the keys you want"></button><button class="btn" id="ap-dkeydef">Default</button><button class="btn" id="ap-dkeyoff">Off</button></div><div class="dkhint" id="ap-dkhint"></div></div>
       <div class="frow" style="justify-content:space-between"><button class="btn" id="ap-reset">Reset to default</button><button class="btn primary" id="ap-done">Done</button></div>
     </div>
   </div>
@@ -2559,7 +2562,15 @@ async function switchMic() { // tap the microphone's name on the island: record 
   LS.set('micId', next.deviceId);
   await stopDictation(false); await startDictation();
 }
-async function startDictation() {
+// a hold of Space can end before the microphone is even open: then it finishes as soon as it is
+async function startDictation(how) {
+  if (DICT.starting) return;
+  DICT.starting = true; DICT.stopAsap = false;
+  try { await openDictation(); } finally { DICT.starting = false; }
+  if (DICT.on) island.querySelector('.ilbl').textContent = how === 'lock' ? 'Space to finish' : how === 'hold' ? 'Release Space to finish' : '';
+  if (DICT.on && DICT.stopAsap) { DICT.stopAsap = false; stopDictation(true); }
+}
+async function openDictation() {
   if (DICT.on || DICT.busy || !current) return;
   if (!window.isSecureContext) { toast('The microphone needs the https address of the viewer.'); return; }
   // made here, while the click still counts, so the browser lets the level meter run
@@ -2650,10 +2661,14 @@ function keyName(k) {
   return IS_MAC ? (k.ctrl ? '⌃' : '') + (k.alt ? '⌥' : '') + (k.shift ? '⇧' : '') + (k.meta ? '⌘' : '') + key
     : [k.ctrl && 'Ctrl', k.alt && 'Alt', k.shift && 'Shift', k.meta && 'Win', key].filter(Boolean).join('+');
 }
+const spaceDict = () => LS.get('spaceDict', false) === true;
 function dictKeyUI() {
-  const k = dictKey(), name = keyName(k);
-  $('#mic').title = k ? `Dictate (${name})` : 'Dictate'; $('#mic').setAttribute('aria-label', k ? `Dictate, ${name}` : 'Dictate');
-  island.querySelector('.iok').title = `Stop and put the text in the box (${k ? name + ' or ' : ''}Enter)`;
+  const sp = spaceDict(), k = sp ? null : dictKey(), name = sp ? 'hold Space' : keyName(k);
+  $('#mic').title = sp || k ? `Dictate (${name})` : 'Dictate'; $('#mic').setAttribute('aria-label', sp || k ? `Dictate, ${name}` : 'Dictate');
+  island.querySelector('.iok').title = `Stop and put the text in the box (${sp ? 'Space or ' : k ? name + ' or ' : ''}Enter)`;
+  $('#ap-dspace').checked = sp; $('#ap-dkeyrow').classList.toggle('off', sp);
+  $('#ap-dkhint').textContent = sp ? 'In the message box: hold Space to talk and let go to finish. Double-tap Space to keep listening hands-free, then tap Space to finish. A quick tap still types a space. Esc cancels. Saved on this device.'
+    : 'Press the shortcut to start talking and again to put the text in the box. Esc cancels. Saved on this device.';
   $('#ap-dictrow').hidden = !canDictate();
   const b = $('#ap-dkey'); if (!b.classList.contains('rec')) b.textContent = name;
 }
@@ -2672,12 +2687,55 @@ addEventListener('keydown', e => {
     LS.set('dictKey', k); dictKeyUI(); toast('Dictation shortcut: ' + keyName(k));
     return;
   }
-  const k = dictKey(); if (!k || e.repeat) return;
+  const k = spaceDict() ? null : dictKey(); if (!k || e.repeat) return;
   if (e.code !== k.code || e.ctrlKey !== !!k.ctrl || e.altKey !== !!k.alt || e.shiftKey !== !!k.shift || e.metaKey !== !!k.meta) return;
   if (!canDictate() || !current || $('#composer').hidden || $('#mic').disabled) return;
   e.preventDefault(); e.stopImmediatePropagation();
   if (DICT.on) stopDictation(true); else if (!DICT.busy) startDictation();
 }, true);
+$('#ap-dspace').addEventListener('change', e => { LS.set('spaceDict', e.target.checked); dictKeyUI(); });
+// Hold Space to dictate, like LocalFlow's own key: held past HOLD_MS it records until you let go; two quick taps keep it
+// listening (hands-free) until the next tap. A short tap still types a space, and if another key goes down while Space is
+// held (fast typing rolls over), the space is typed at once and nothing else happens.
+const HOLD_MS = 280, DOUBLE_MS = 300;
+const SP = { down: false, timer: 0, mode: '', lastTap: 0, tapPos: -1, swallowUp: false };
+const typeSpace = () => { if (document.activeElement !== input) return; if (!document.execCommand('insertText', false, ' ')) { const a = input.selectionStart; input.setRangeText(' ', a, input.selectionEnd, 'end'); input.dispatchEvent(new Event('input', { bubbles: true })); } };
+const spaceReady = () => spaceDict() && canDictate() && current && !$('#composer').hidden && !$('#mic').disabled && !touchTyping() && (document.activeElement === input || document.activeElement === document.body);
+addEventListener('keydown', e => {
+  if (SP.down && e.code !== 'Space') { // another key while Space is down: it was typing after all
+    clearTimeout(SP.timer); if (SP.mode === 'pending') { SP.mode = ''; typeSpace(); SP.swallowUp = true; }
+    return;
+  }
+  if (e.code !== 'Space' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing) return;
+  if (DICT.on || DICT.starting) { // listening: Space finishes (a hold finishes on release instead)
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (!e.repeat && SP.mode !== 'hold') { SP.swallowUp = true; SP.mode = ''; if (DICT.on) stopDictation(true); else DICT.stopAsap = true; }
+    return;
+  }
+  if (!spaceReady()) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.repeat || SP.down) return;
+  SP.down = true; SP.swallowUp = false;
+  if (Date.now() - SP.lastTap < DOUBLE_MS) { // the second tap: keep listening, and take back the space the first one typed
+    SP.mode = 'lock'; SP.lastTap = 0; SP.swallowUp = true;
+    if (document.activeElement === input && input.selectionStart === SP.tapPos && input.value[SP.tapPos - 1] === ' ') { input.setRangeText('', SP.tapPos - 1, SP.tapPos, 'end'); input.dispatchEvent(new Event('input', { bubbles: true })); }
+    startDictation('lock'); return;
+  }
+  SP.mode = 'pending';
+  SP.timer = setTimeout(() => { if (SP.down && SP.mode === 'pending') { SP.mode = 'hold'; startDictation('hold'); } }, HOLD_MS);
+}, true);
+addEventListener('keyup', e => {
+  if (e.code !== 'Space' || !SP.down && !SP.swallowUp) return;
+  const was = SP.mode; SP.down = false; clearTimeout(SP.timer);
+  if (SP.swallowUp) { SP.swallowUp = false; e.preventDefault(); if (was !== 'lock') SP.mode = ''; return; }
+  e.preventDefault(); SP.mode = '';
+  if (was === 'hold') { if (DICT.on) stopDictation(true); else DICT.stopAsap = true; return; }
+  if (was === 'pending') { // a tap: type the space it was meant to be (or scroll, outside the box)
+    if (document.activeElement === input) { typeSpace(); SP.tapPos = input.selectionStart; } else { SP.tapPos = -1; scroller.scrollBy({ top: scroller.clientHeight * .8, behavior: 'smooth' }); }
+    SP.lastTap = Date.now();
+  }
+}, true);
+addEventListener('blur', () => { if (SP.down) { SP.down = false; clearTimeout(SP.timer); if (SP.mode === 'hold' && DICT.on) stopDictation(true); SP.mode = ''; } });
 dictKeyUI();
 addEventListener('keydown', e => { // while recording, Enter finishes (it doesn't send) and Esc cancels
   if (!DICT.on && !DICT.busy) return;

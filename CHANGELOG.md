@@ -8,6 +8,15 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.17.0 — Hold Space to dictate (2026-12-14)
+
+- **A new option under Aa → Dictation shortcut: "Hold Space to dictate instead".** With it on, in the message box:
+  - **Hold Space** to talk; let go and the text goes in the box.
+  - **Double-tap Space** to keep listening hands-free; **tap Space** again to finish.
+  - **A quick tap still types a space.** If you're typing fast and press the next letter before letting go of Space, the space is typed at once, in the right place.
+  - Esc cancels, as before. The island says "Release Space to finish" or "Space to finish".
+- With it on, Space takes the place of the ⌥⇧D / Alt+Shift+D shortcut. It's saved on each device and off by default. It works with a physical keyboard; on a phone's on-screen keyboard Space types as usual.
+
 ## 1.16.0 — A keyboard shortcut for dictation (2026-12-14)
 
 - **Dictate from the keyboard.** **⌥⇧D** (Option+Shift+D) on a Mac, **Alt+Shift+D** on Windows and Linux: press it to start talking, and again to put the text in the box. Esc cancels. It works while you're typing in the message box.
