@@ -42,6 +42,8 @@ So I put a web page on top of it. Claude Code still runs in tmux like before. Th
 
 **Everyone gets a Home.** People you share with get a Home of their own: their streak, time, prompts, words, and the tokens and lines of code Claude spent on their messages. It counts each message they sent and everything Claude did in reply, until someone else wrote next. Tick **Can also see your own Home stats** in **People** and they can flip to yours too. You can open anyone's from **People**.
 
+**See who's using it.** Your Home shows the people you've shared with: who is online now and which chat they have open, when the others were last seen, and a log of sign-ins (with the address they came from), failed sign-ins, chats opened and messages sent. Only you see it.
+
 **A Home page you can leave open.** It has no text box, so nothing you bump into ends up in a chat. Instead it shows your streak, screen time, hours Claude spent working, prompts, words you typed, lines of code Claude wrote, tokens in and out, and which projects, accounts, tools and models you lean on. If you leave a chat open and walk away, the page goes back to Home after 15 minutes.
 
 ![The Home page with streak, totals and daily screen time](docs/home.jpg)

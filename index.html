@@ -432,6 +432,13 @@ body.athome .homebtn { border-color: var(--accent); color: var(--accent); }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; margin-bottom: 14px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 14px; min-width: 0; }
 .card.wide { grid-column: 1 / -1; }
+.prow { display: grid; grid-template-columns: 10px minmax(0, 1fr) minmax(0, 2fr) auto; gap: 10px; align-items: center; padding: 7px 0; font-size: 13px; border-bottom: 1px solid var(--line-soft); }
+.prow .pdot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); } .prow.on .pdot { background: #34c759; box-shadow: 0 0 0 3px color-mix(in srgb, #34c759 25%, transparent); }
+.prow .ptag { font-size: 11px; color: var(--faint); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; margin-left: 4px; }
+.prow .pst { color: var(--dim, inherit); min-width: 0; } .prow .faint, .erow .faint { color: var(--faint); }
+.erow { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 4px 0; font-size: 12.5px; border-bottom: 1px solid var(--line-soft); }
+.erow .et { color: var(--faint); font-variant-numeric: tabular-nums; } .erow .bad { color: #e5484d; } #peoplecard .ok { color: #34c759; }
+@media (max-width: 760px) { .prow { grid-template-columns: 10px minmax(0, 1fr) auto; } .prow .pst { grid-column: 2 / -1; grid-row: 2; } }
 .card h3 { margin: 0 0 2px; font-size: 14px; } .card .cs { font-size: 12px; color: var(--faint); margin-bottom: 10px; }
 .bars { display: flex; align-items: flex-end; gap: 2px; height: 150px; border-bottom: 1px solid var(--line); position: relative; }
 .bars .b { flex: 1; min-width: 2px; display: flex; align-items: flex-end; height: 100%; cursor: default; }
@@ -3355,7 +3362,7 @@ async function loadHome(quiet) {
       $('#chat').innerHTML = `<div class="empty"><b>Reading your chat history…</b>${fmtN(p.done || 0)}B of ${fmtN(p.total || 0)}B<div class="loadbar"><i style="width:${pct}%"></i></div>First time only. After this it reads just what's new.</div>`;
       setTimeout(() => { if (!current) loadHome(true); }, 1500); return;
     }
-    renderHome(d, all, u.usage || {}, ctx); computeMood();
+    renderHome(d, all, u.usage || {}, ctx); computeMood(); loadPeople();
   } catch (e) { if (!quiet) $('#chat').innerHTML = `<div class="empty"><b>Could not load stats</b>${esc(e.message)}</div>`; }
 }
 function greeting() { const h = new Date().getHours(); return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
@@ -3425,6 +3432,7 @@ function renderHome(d, all, usage, ctx = {}) {
   <div class="hh"><div><h2>${title}</h2><div class="sub2">${sub}</div><div class="sub2 nowline" id="nowline"></div></div>${whose}<div class="ranges">${ranges}</div></div>
   <div class="streak"><span class="fire">${ic('flame')}</span><div><div class="big">${all.streak.current} day${all.streak.current === 1 ? '' : 's'}</div><div class="lab2">streak with Claude · longest ${all.streak.longest}</div></div>
     <div class="side"><div><b>${all.activeDays}</b>days you used Claude</div><div><b>${d.firstEver ? dlabel(dkey(new Date(d.firstEver)), { month: 'short', day: 'numeric', year: 'numeric' }) : '—'}</b>first chat</div>${bd ? `<div><b>${fmtH(bd.screen)}</b>busiest day · ${dlabel(bd.day)}</div>` : ''}</div></div>
+  ${me.owner && !ctx.who ? '<div class="card wide" id="peoplecard"></div>' : ''}
   <div class="tiles">
     ${tile('Screen time with Claude', fmtH(T.screen), `≈ ${fmtH(T.screen / activeIn)} per active day`, 'Time you were actively chatting: any stretch with messages less than 10 minutes apart. Chats open side by side count once.')}
     ${tile('Claude working time', fmtH(T.work), 'all chats added up', 'From each prompt until Claude finished, summed over every chat. Chats running side by side each count, so this can be more than your screen time.')}
@@ -3448,6 +3456,29 @@ function renderHome(d, all, usage, ctx = {}) {
   </div>
   <div class="hnote">${ctx.mine ? 'Counts the messages sent with this login and everything Claude did in reply, until someone else wrote next. ' : ''}Worked out from the chat files on this Mac, refreshed every minute. Screen time counts stretches with messages less than 10 minutes apart. Lines of code count what Claude wrote with its Write and Edit tools.</div>`;
 }
+// Home, for the owner: who is using the viewer right now, which chat they have open, and a log of sign-ins and messages
+let peopleAll = false;
+async function loadPeople() {
+  if (!me.owner || !$('#peoplecard')) return;
+  let a; try { a = await fetch('/api/activity').then(r => r.json()); } catch { return; }
+  const el = $('#peoplecard'); if (!el || current || !a.people) return;
+  const when = t => { const s = (a.now - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min ago' : s < 86400 ? Math.floor(s / 3600) + ' h ago' : Math.floor(s / 86400) + ' d ago'; };
+  const at = t => { const d = new Date(t), today = new Date(a.now).toDateString() === d.toDateString(); return (today ? '' : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ') + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
+  const chatLink = (k, title) => k ? `<a href="#${esc(k)}">${esc(title || 'a chat')}</a>` : '';
+  const how = { password: 'password', tailscale: 'Tailscale' };
+  const on = a.people.filter(p => p.online).length;
+  const rows = a.people.map(p => `<div class="prow ${p.online ? 'on' : ''}"><span class="pdot"></span>
+    <span class="pnm"><b>${esc(p.name)}</b>${p.name !== p.login ? ` <span class="faint">${esc(p.login)}</span>` : ''} <span class="ptag">${esc(how[p.kind] || p.kind || '')}</span></span>
+    <span class="pst">${p.online ? (p.chat ? `Online · in ${chatLink(p.chat, p.chatTitle)}` : 'Online · on Home or the chat list') + ` <span class="faint">· here since ${at(p.since)}</span>` : p.last ? `Last seen ${when(p.last)}${p.lastChat ? ` · last in ${chatLink(p.lastChat, p.lastChatTitle)}` : ''}` : 'Never signed in'}${p.kind === 'password' && p.devices ? ` <span class="faint">· signed in on ${p.devices} device${p.devices === 1 ? '' : 's'}</span>` : ''}</span>
+    <button class="chip" data-homeas="${esc(p.login)}" title="Their messages and Claude's work in chats you shared">Stats</button></div>`).join('') || '<div class="cs">Nobody else has used your viewer yet.</div>';
+  const verb = e => ({ signin: `signed in${e.ip ? ' from ' + esc(e.ip) : ''}`, failed: `<span class="bad">failed to sign in${e.ip ? ' from ' + esc(e.ip) : ''}</span>`, signout: 'signed out', created: 'password login created', open: `opened ${chatLink(e.chat, e.title)}`, message: `sent a message in ${chatLink(e.chat, e.title)}` }[e.what] || esc(e.what));
+  const evs = a.events.slice(0, peopleAll ? 150 : 12);
+  const log = evs.map(e => `<div class="erow"><span class="et">${at(e.t)}</span><span><b>${esc(e.who)}</b> ${verb(e)}</span></div>`).join('') || '<div class="cs">Nothing yet. Sign-ins, opened chats and messages show up here as they happen.</div>';
+  el.innerHTML = `<h3>People using your viewer</h3><div class="cs">${on ? `<b class="ok">${on} online now</b>` : 'Nobody else online right now'} · updates every 10 seconds</div>${rows}
+    <h3 style="margin-top:14px">Recent activity</h3>${log}${a.events.length > 12 ? `<button class="chip" data-peopleall style="margin-top:8px">${peopleAll ? 'Show less' : `Show all ${a.events.length}`}</button>` : ''}`;
+}
+setInterval(() => { if (!current && $('#peoplecard') && !document.hidden) loadPeople(); }, 10000);
+$('#chat').addEventListener('click', e => { if (e.target.closest('[data-peopleall]')) { peopleAll = !peopleAll; loadPeople(); } });
 $('#chat').addEventListener('click', e => {
   const r = e.target.closest('[data-range]'); if (r) { homeRange = r.dataset.range; LS.set('homeRange', homeRange); loadHome(); }
   const w = e.target.closest('[data-homewho]'); if (w) { homeWho = w.dataset.homewho; LS.set('homeWho', homeWho); $('#chat').innerHTML = ''; loadHome(); }

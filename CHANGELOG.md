@@ -8,6 +8,11 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.13.0 — See who's using your viewer (2026-12-14)
+
+- **People on Home.** Your Home page has a "People using your viewer" card, which only you see. It lists everyone you've shared with, each with a green dot when they're online now and the chat they have open, or when they were last seen and in which chat. Password logins also show how many devices are signed in. "Stats" opens their own Home numbers. It updates every 10 seconds.
+- **Recent activity.** Under the people, a log of sign-ins (with the address they came from), failed sign-ins, sign-outs, new password logins, chats opened and messages sent. It keeps the last 500 events, from this version on, in `data/activity.json` on your Mac.
+
 ## 1.12.3 — Chats open sooner over the public link (2026-12-14)
 
 - **The chat starts loading straight away.** Opening or reloading a chat's link used to wait for sign-in and the chat list to finish before the chat itself was asked for. Over the public link each of those can take a second or more, so they now all start together.

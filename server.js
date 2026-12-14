@@ -1087,6 +1087,47 @@ function seen(user) {
 }
 setInterval(() => { if (seenDirty) { seenDirty = false; saveStore(); } }, 15000).unref();
 
+// ---------- activity: who is using the viewer now, and a log of sign-ins and messages (the owner sees it on Home) ----------
+const ACTIVITY = path.join(C.DATA, 'activity.json');
+let activity = Array.isArray(readJSON(ACTIVITY)) ? readJSON(ACTIVITY) : [], actDirty = false;
+function logAct(who, what, extra = {}) {
+  activity.push({ t: Date.now(), who: String(who || '').slice(0, 64), what, ...extra });
+  if (activity.length > 500) activity.splice(0, activity.length - 500);
+  actDirty = true;
+}
+setInterval(() => { if (actDirty) { actDirty = false; try { const t = ACTIVITY + '.tmp'; fs.writeFileSync(t, JSON.stringify(activity), { mode: 0o600 }); fs.renameSync(t, ACTIVITY); } catch { } } }, 10000).unref();
+const live = new Map(); // login -> { at, via, chat, chatAt }; kept in memory only
+function presence(user, via, u) {
+  const p = live.get(user.login) || {}; p.at = Date.now(); p.via = user.pw ? 'password' : via === 'remote' ? 'tailscale' : via;
+  const acct = u.searchParams.get('acct'), id = u.searchParams.get('id');
+  if ((u.pathname === '/api/screen' || u.pathname === '/api/session') && okSession(acct, id)) {
+    const k = acct + '/' + id;
+    const last = activity.findLast(e => e.who === user.login && e.what === 'open');
+    if (p.chat !== k && !(last && last.chat === k && Date.now() - last.t < 10 * 60000)) logAct(user.login, 'open', { chat: k });
+    p.chat = k; p.chatAt = Date.now();
+  }
+  if (!p.since || Date.now() - (p.prev || 0) > 5 * 60000) p.since = Date.now(); // a new visit after 5 quiet minutes
+  p.prev = Date.now();
+  live.set(user.login, p);
+}
+function chatTitle(k) {
+  const [acct, id] = String(k || '').split('/'); if (!acct || !id) return '';
+  try { const f = findTranscript(acct, id), c = f && cache.get(f); return c ? c.meta.custom || c.meta.ai || c.meta.first || '' : ''; } catch { return ''; }
+}
+function activityReport() {
+  const now = Date.now(), out = new Map();
+  const add = (login, kind, last, extra = {}) => { const o = out.get(login) || { login, name: login, kind, last: 0 }; o.last = Math.max(o.last, last || 0); Object.assign(o, extra); out.set(login, o); };
+  for (const [login, p] of Object.entries(store.people)) add(login, 'tailscale', p.last, { name: p.name || login });
+  for (const [login, x] of Object.entries(logins.users)) add(login, 'password', x.last, { kind: 'password', devices: Object.values(logins.sessions).filter(v => v.u === login && v.exp > now).length, created: x.created });
+  for (const [login, p] of live) {
+    const online = now - p.at < 90e3, viewing = online && p.chat && now - p.chatAt < 15e3;
+    add(login, p.via, p.at, { ...(logins.users[login] ? {} : { kind: p.via }), online, since: online ? p.since : 0, chat: viewing ? p.chat : '', chatTitle: viewing ? chatTitle(p.chat) : '', lastChat: p.chat || '', lastChatTitle: chatTitle(p.chat) });
+  }
+  const people = [...out.values()].sort((a, b) => (b.online - a.online) || (b.last - a.last));
+  const events = activity.slice(-150).reverse().map(e => e.chat ? { ...e, title: chatTitle(e.chat) } : e);
+  return { people, events, now };
+}
+
 // ---------- password logins (the public side) ----------
 // data/logins.json keeps a scrypt hash per username and a sha256 of each sign-in cookie, never the secrets themselves.
 const LOGINS = path.join(C.DATA, 'logins.json');
@@ -1292,6 +1333,7 @@ async function handle(req, res, via) {
   const u = new URL(req.url, 'http://x');
   const user = who(req, via);
   if (!user) return send(res, 403, { error: 'forbidden' });
+  if (!user.owner && !user.anon && user.login) presence(user, via, u);
   const write = req.method === 'POST';
   try {
     if (via === 'public' && write && u.pathname === '/api/login') {
@@ -1300,18 +1342,18 @@ async function handle(req, res, via) {
       if (tooMany('ip:' + ip, 20) || tooMany('u:' + name, 6)) return send(res, 429, { error: 'Too many tries. Wait 15 minutes, then try again.' });
       if (!USERNAME.test(name) || !(await checkPassword(name, body.password))) {
         failed('ip:' + ip); failed('u:' + name); await sleep(400);
-        console.log(new Date().toISOString().slice(11, 19), `failed sign-in as "${name}" from ${ip}`);
+        console.log(new Date().toISOString().slice(11, 19), `failed sign-in as "${name}" from ${ip}`); logAct(name, 'failed', { ip });
         return send(res, 401, { error: 'Wrong username or password.' });
       }
       const tok = crypto.randomBytes(32).toString('base64url');
       logins.sessions[sha(tok)] = { u: name, created: Date.now(), exp: Date.now() + SESSION_MS, ip };
       logins.users[name].last = Date.now(); saveLogins();
-      console.log(new Date().toISOString().slice(11, 19), `${name} signed in from ${ip}`);
+      console.log(new Date().toISOString().slice(11, 19), `${name} signed in from ${ip}`); logAct(name, 'signin', { ip });
       res.setHeader('Set-Cookie', cookie(tok, SESSION_MS / 1000));
       return send(res, 200, { ok: true });
     }
     if (via === 'public' && write && u.pathname === '/api/logout') {
-      const t = cookieToken(req); if (t && logins.sessions[sha(t)]) { delete logins.sessions[sha(t)]; saveLogins(); }
+      const t = cookieToken(req); if (t && logins.sessions[sha(t)]) { logAct(logins.sessions[sha(t)].u, 'signout'); delete logins.sessions[sha(t)]; saveLogins(); }
       res.setHeader('Set-Cookie', cookie('', 0));
       return send(res, 200, { ok: true });
     }
@@ -1430,7 +1472,7 @@ async function handle(req, res, via) {
         else store.shares.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...sh, login, mode, title: String(body.title || '').slice(0, 200), created: Date.now() });
         saveStore();
         let created = null;
-        if (isPw && !logins.users[login]) { created = { username: login, password: await setPassword(login), url: publicUrl() }; console.log(new Date().toISOString().slice(11, 19), `created password login ${login}`); }
+        if (isPw && !logins.users[login]) { created = { username: login, password: await setPassword(login), url: publicUrl() }; console.log(new Date().toISOString().slice(11, 19), `created password login ${login}`); logAct(login, 'created'); }
         return send(res, 200, { ok: true, created });
       }
       if (u.pathname === '/api/pwuser') { // owner: new password, or delete a password login with all its shares
@@ -1441,7 +1483,7 @@ async function handle(req, res, via) {
           if (logins.users[name]) return send(res, 409, { error: `${name} already exists` });
           const chosen = String(body.password || '');
           if (chosen && (chosen.length < 8 || chosen.length > 200)) return send(res, 400, { error: 'Passwords need at least 8 characters. Leave it empty to get a strong one made for you.' });
-          console.log(new Date().toISOString().slice(11, 19), `created password login ${name}`);
+          console.log(new Date().toISOString().slice(11, 19), `created password login ${name}`); logAct(name, 'created');
           return send(res, 200, { ok: true, username: name, password: await setPassword(name, chosen), url: publicUrl() });
         }
         if (!logins.users[name]) return send(res, 404, { error: 'No such login' });
@@ -1551,7 +1593,7 @@ async function handle(req, res, via) {
           if (c && core && c.items.some(it => it.k === 'user' && Date.parse(it.ts) >= +body.since - 3000 && String(it.text || '').replace(/\s+/g, ' ').includes(core)))
             return send(res, 409, { error: 'Claude already has this message, so it was not sent again.' });
         }
-        if (!user.owner) { text = guestText(user, text, acct, id); console.log(new Date().toISOString().slice(11, 19), `${user.login} sent a message in ${acct}/${id}`); }
+        if (!user.owner) { text = guestText(user, text, acct, id); console.log(new Date().toISOString().slice(11, 19), `${user.login} sent a message in ${acct}/${id}`); logAct(user.login, 'message', { chat: acct + '/' + id }); }
         await closeBtw(p.pane, id);
         let scr = null;
         for (let t = 0; t < 12; t++) { // a moment for transient screens (start-up, a just-closed panel) to clear
@@ -1609,6 +1651,7 @@ async function handle(req, res, via) {
       return send(res, 200, { pins: (readJSON(pinsFile(user.login)) || {})[id] || [] });
     }
     if (u.pathname === '/api/bugs') { if (!user.owner) return send(res, 403, { error: 'owner only' }); return send(res, 200, { bugs: listBugs(), folder: BUGS }); }
+    if (u.pathname === '/api/activity') { if (!user.owner) return send(res, 403, { error: 'owner only' }); return send(res, 200, activityReport()); }
     if (u.pathname === '/api/shares') {
       if (!user.owner) return send(res, 403, { error: 'owner only' });
       const people = Object.entries(store.people).map(([login, p]) => ({ login, name: p.name, last: p.last }));
