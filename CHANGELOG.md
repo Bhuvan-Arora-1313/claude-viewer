@@ -8,6 +8,12 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.12.3 — Chats open sooner over the public link (2026-12-14)
+
+- **The chat starts loading straight away.** Opening or reloading a chat's link used to wait for sign-in and the chat list to finish before the chat itself was asked for. Over the public link each of those can take a second or more, so they now all start together.
+- **A reload doesn't download the page again.** The browser asks whether the page changed and gets a 0-byte "no" when it hasn't (it was 117 KB each time).
+- **A smaller first part of a long chat.** On another computer a chat opens with its last 200 messages (120 on a phone) instead of 500 (300). "Show earlier messages" is still at the top. For a very long chat that is about 113 KB instead of 227 KB.
+
 ## 1.12.2 — Faster to open from another device (2026-12-14)
 
 - **Pages and chats are compressed over Tailscale.** The page and the chat data are sent gzipped to other devices, so they are 3–4 times smaller: the page goes from 415 KB to 117 KB. On the Mac itself nothing changes.

@@ -1237,8 +1237,8 @@ const INDEX = path.join(__dirname, 'index.html');
 const MANIFEST = JSON.stringify({ name: 'Claude Viewer', short_name: 'Claude', start_url: './', scope: './', display: 'standalone',
   background_color: '#1a1918', theme_color: '#1a1918', icons: [192, 512].map(n => ({ src: `app/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })) });
 const pageVer = () => { try { return String(Math.floor(fs.statSync(INDEX).mtimeMs)); } catch { return ''; } }; // lets open pages notice an update
-function send(res, code, body, type = 'application/json; charset=utf-8') {
-  const head = { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+function send(res, code, body, type = 'application/json; charset=utf-8', cache = 'no-store') {
+  const head = { 'Content-Type': type, 'Cache-Control': cache, 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
   const buf = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);
   // Over Tailscale the page and a long chat are megabytes of text: gzip makes them 3-4 times smaller (not needed on this Mac)
   if (res.gz && Buffer.byteLength(buf) > 2048) {
@@ -1268,12 +1268,16 @@ function sessionsFor(user) {
 }
 const base = p => String(p || '').split('/').filter(Boolean).pop() || '';
 
-function sendIndex(res, via) {
+function sendIndex(req, res, via) {
   res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
   let html = fs.readFileSync(INDEX, 'utf8');
   if (via === 'public') html = html.replace(/(href|content)="\/(manifest\.webmanifest|app\/)/g, `$1="${pubBase().replace(/[^\w\/.-]/g, '')}/$2`); // app links under the public mount
   if (via === 'public') html = html.replace('<head>', `<head>\n<meta name="cv-base" content="${pubBase().replace(/[^\w\/.-]/g, '')}">`);
-  return send(res, 200, html, 'text/html; charset=utf-8');
+  // A reload checks with the server instead of downloading the page again (115 KB over the public link): same page, no body
+  const tag = '"' + require('crypto').createHash('sha1').update(html).digest('base64url').slice(0, 20) + '"';
+  if (String(req.headers['if-none-match'] || '').split(/,\s*/).includes(tag)) { res.writeHead(304, { ETag: tag, 'Cache-Control': 'no-cache' }); return res.end(); }
+  res.setHeader('ETag', tag);
+  return send(res, 200, html, 'text/html; charset=utf-8', 'no-cache');
 }
 const clientIp = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim().slice(0, 64);
 const cookie = (tok, age) => `cv_s=${tok}; Path=${pubBase() || '/'}; Max-Age=${age}; HttpOnly; Secure; SameSite=Strict`;
@@ -1315,7 +1319,7 @@ async function handle(req, res, via) {
     if (!write && u.pathname === '/manifest.webmanifest') return send(res, 200, MANIFEST, 'application/manifest+json');
     if (!write && /^\/app\/icon-(180|192|512)\.png$/.test(u.pathname)) return send(res, 200, fs.readFileSync(path.join(__dirname, u.pathname)), 'image/png');
     if (user.anon) { // public side, not signed in: the page itself (which shows the sign-in form) and nothing else
-      if (!write && (u.pathname === '/' || u.pathname === '/index.html')) return sendIndex(res, via);
+      if (!write && (u.pathname === '/' || u.pathname === '/index.html')) return sendIndex(req, res, via);
       if (u.pathname === '/api/me') return send(res, 200, { signin: true });
       return send(res, 401, { error: 'Please sign in again.', signin: true });
     }
@@ -1645,7 +1649,7 @@ async function handle(req, res, via) {
       }
       return serveUpload(res, u.pathname.slice(9));
     }
-    if (u.pathname === '/' || u.pathname === '/index.html') return sendIndex(res, via);
+    if (u.pathname === '/' || u.pathname === '/index.html') return sendIndex(req, res, via);
     if (u.pathname === '/api/sessions') return send(res, 200, { sessions: sessionsFor(user), now: Date.now(), ver: pageVer(), ...(user.owner && SETUP.state().behind ? { upd: SETUP.state().latest } : {}), ...(user.owner ? { org } : {}) });
     if (u.pathname === '/api/commands') {
       const acct = u.searchParams.get('acct'), id = u.searchParams.get('id');

@@ -1466,6 +1466,12 @@ if (PUBLIC) {
     return r;
   });
 }
+// The chat in the address starts downloading at once, alongside sign-in and the chat list. Over the public link each request
+// waits a second or more, and before this the chat only began after both of those had finished.
+let early = (() => {
+  const m = location.hash.match(/^#([a-z0-9]{1,12})\/([0-9a-f-]{36})$/), n = chatTail();
+  return m && n ? { key: m[1] + '/' + m[2], p: fetch(`/api/session?acct=${m[1]}&id=${m[2]}&from=0&tail=${n}`).catch(() => null) } : null;
+})();
 function showSignin() {
   if (signedOut) return; signedOut = true; document.body.classList.add('signin');
   document.getElementById('signin').hidden = false;
@@ -2270,7 +2276,8 @@ async function poll(first) {
   loading = true;
   const my = token;
   try {
-    const r = await fetch(`/api/session?acct=${current.acct}&id=${current.id}&from=${total}${first && chatTail() ? '&tail=' + chatTail() : ''}`);
+    const pre = first && early && early.key === current.acct + '/' + current.id ? early.p : null; if (first) early = null;
+    const r = (pre && await pre) || await fetch(`/api/session?acct=${current.acct}&id=${current.id}&from=${total}${first && chatTail() ? '&tail=' + chatTail() : ''}`);
     if (my !== token) return;
     if (!r.ok) { if (first) $('#chat').innerHTML = '<div class="empty"><b>Session not found</b>It may have been deleted.</div>'; return; }
     const data = await r.json();
@@ -2289,7 +2296,7 @@ async function poll(first) {
 // A long chat on a phone or another device opens with just its recent part (the whole of one ran to 20 MB);
 // earlier messages load when you ask. Your own Mac loads everything, so the browser's find searches the whole chat.
 let chatStart = 0;
-const chatTail = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && wide() ? 0 : wide() ? 500 : 300;
+function chatTail() { const w = innerWidth > 760; return /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && w ? 0 : w ? 200 : 120; }
 function earlierBar() {
   if (chatStart > 0) $('#chat').insertAdjacentHTML('afterbegin', `<div class="earlier"><span>Showing the latest part of this chat</span><button class="btn" data-earlier="more">Show earlier messages</button><button class="btn" data-earlier="all">Show the whole chat</button></div>`);
 }
