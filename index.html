@@ -2577,7 +2577,7 @@ async function startDictation(how) {
 }
 // ----- keeping dictations safe -----
 // Every recording is written to this browser's storage (IndexedDB) as it is made, half a second at a time, and stays there
-// until its text is in the message box. The Mac keeps its own copy from the moment it arrives until then too. So a closed
+// until its text is in the message box, an hour at most. The Mac keeps its own copy from the moment it arrives until then too. So a closed
 // tab, a reload, a crash, a dropped connection or LocalFlow being down loses nothing: the recording waits in the bar above
 // the message box with Transcribe, Save audio and Discard.
 let dbP = null;
@@ -2721,12 +2721,12 @@ async function renderRecovery() {
   // one still recording in another tab holds its lock; without the Locks API, one written to in the last 15 seconds counts as live
   const held = navigator.locks ? new Set(((await navigator.locks.query().catch(() => ({}))).held || []).map(l => l.name)) : null;
   const live = r => r.status === 'rec' && (held ? held.has('cv-dict-' + r.rid) : Date.now() - (r.beat || r.t0) < 15000);
-  for (const r of list) if (Date.now() - r.t0 > 864e5) recDel(r.rid);
-  list = list.filter(r => Date.now() - r.t0 <= 864e5 && !live(r) && !(DICT.busy && (r.status === 'sending' || r.rid === DICT.busyRid)));
+  for (const r of list) if (Date.now() - r.t0 > 3600e3) recDel(r.rid);
+  list = list.filter(r => Date.now() - r.t0 <= 3600e3 && !live(r) && !(DICT.busy && (r.status === 'sending' || r.rid === DICT.busyRid)));
   bar.hidden = !list.length;
   const when = t => { const d = new Date(t); return (new Date().toDateString() === d.toDateString() ? '' : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ') + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
   const what = r => (r.status === 'cancelled' ? 'You cancelled this dictation' : r.status === 'failed' ? `Not transcribed: ${esc(r.error || 'something went wrong')}` : r.status === 'working' ? 'The page closed while it was being transcribed' : 'The page closed while recording or sending it');
-  bar.innerHTML = list.sort((a, b) => b.t0 - a.t0).map(r => `<div class="dr" data-rid="${esc(r.rid)}"><span class="dt">🎙 Dictation from ${when(r.t0)} · ${mmss(r.secs || 0)}<small>${what(r)}${/[.?!]$/.test(what(r)) ? '' : '.'} The recording is saved on this device for a day.</small></span>
+  bar.innerHTML = list.sort((a, b) => b.t0 - a.t0).map(r => `<div class="dr" data-rid="${esc(r.rid)}"><span class="dt">🎙 Dictation from ${when(r.t0)} · ${mmss(r.secs || 0)}<small>${what(r)}${/[.?!]$/.test(what(r)) ? '' : '.'} The recording is kept on this device for an hour.</small></span>
     <button class="btn primary" data-dr="go">${r.status === 'working' ? 'Get the text' : 'Transcribe'}</button><button class="btn" data-dr="save">Save audio</button><button class="btn" data-dr="drop">Discard</button></div>`).join('');
 }
 $('#dictrec').addEventListener('click', async e => {
