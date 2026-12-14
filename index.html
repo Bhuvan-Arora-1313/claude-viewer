@@ -216,7 +216,7 @@ pre:hover .copy { opacity: 1; }
 #dictrec .dr .dt { flex: 1; min-width: 200px; } #dictrec .dr .dt small { display: block; color: var(--faint); font-size: 12px; margin-top: 2px; }
 #dictrec .dr .btn { padding: 4px 10px; font-size: 12.5px; }
 #mic { border: 0; background: none; font-size: 17px; padding: 3px 4px; cursor: pointer; opacity: .75; color: inherit; }
-#mic:hover { opacity: 1; } #mic:disabled { opacity: .3; cursor: default; } #mic.on { opacity: 1; color: #ff6b5e; }
+#mic { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } #mic:hover { opacity: 1; } #mic:disabled { opacity: .3; cursor: default; } #mic.on { opacity: 1; color: #ff6b5e; }
 #island { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; max-width: min(560px, 92vw); }
 #island[hidden] { display: none; }
 #island .ighost { color: rgba(255,255,255,.62); background: rgba(23,23,28,.82); border-radius: 12px; padding: 6px 12px; font-size: 13.5px; line-height: 1.4; max-height: 3.1em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: center; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
@@ -1537,7 +1537,7 @@ async function loadPrefs() {
       const sh = p.shared || {}; if (sh.fav !== undefined || sh.mix !== undefined) { ap = { ...ap, ...(sh.fav !== undefined ? { fav: sh.fav } : {}), ...(sh.mix !== undefined ? { mix: sh.mix } : {}) }; apQuiet = true; try { saveAp(); } finally { apQuiet = false; } }
       syncAp(); return;
     }
-    if (sv && (sv.at || 0) > (ap.at || 0)) { ap = { ...AP_DEFAULT, ...sv }; apQuiet = true; try { saveAp(); } finally { apQuiet = false; } }
+    if (sv && (sv.at || 0) > (ap.at || 0)) { ap = { ...AP_DEFAULT, ...sv }; apQuiet = true; try { saveAp(); } finally { apQuiet = false; } dictKeyUI(); }
     else if (!sv || (ap.at || 0) > (sv.at || 0)) syncAp();
   } catch {}
 }
@@ -2584,7 +2584,7 @@ async function startDictation(how) {
   if (DICT.starting) return;
   DICT.starting = true; DICT.stopAsap = false;
   try { await openDictation(); } finally { DICT.starting = false; }
-  if (DICT.on) island.querySelector('.ilbl').textContent = how === 'lock' ? 'Space to finish' : how === 'hold' ? 'Release Space to finish' : '';
+  if (DICT.on) island.querySelector('.ilbl').textContent = how === 'lock' ? 'Space to finish' : how === 'hold' ? 'Release Space to finish' : how === 'holdmic' ? 'Let go to finish' : '';
   if (DICT.on && DICT.stopAsap) { DICT.stopAsap = false; stopDictation(true); }
 }
 // ----- keeping dictations safe -----
@@ -2769,7 +2769,22 @@ function insertDictation(text, chat) {
 }
 // the mic and the island's buttons don't take the focus, so the text lands where your cursor was
 for (const el of [$('#mic'), island]) el.addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
-$('#mic').addEventListener('click', () => { if (DICT.on) stopDictation(true); else startDictation(); });
+// The mic works like Space: press and hold it to talk and let go to finish; a quick tap keeps it listening until the next
+// tap. On a touch screen without a keyboard, this is the way to hold-to-talk.
+const MIC = { down: false, timer: 0, hold: false, skipClick: false };
+$('#mic').addEventListener('pointerdown', e => {
+  if (e.button > 0 || $('#mic').disabled) return;
+  MIC.down = true; MIC.hold = false; try { $('#mic').setPointerCapture(e.pointerId); } catch { }
+  if (DICT.on || DICT.starting || DICT.busy) return; // a tap while listening finishes it (on click)
+  MIC.timer = setTimeout(() => { if (MIC.down && !DICT.on && !DICT.starting) { MIC.hold = true; startDictation('holdmic'); } }, 300);
+});
+const micUp = () => {
+  if (!MIC.down) return; MIC.down = false; clearTimeout(MIC.timer);
+  if (MIC.hold) { MIC.hold = false; MIC.skipClick = true; setTimeout(() => { MIC.skipClick = false; }, 500); if (DICT.on) stopDictation(true); else DICT.stopAsap = true; }
+};
+$('#mic').addEventListener('pointerup', micUp); $('#mic').addEventListener('pointercancel', micUp);
+$('#mic').addEventListener('contextmenu', e => e.preventDefault());
+$('#mic').addEventListener('click', () => { if (MIC.skipClick) { MIC.skipClick = false; return; } if (DICT.on) stopDictation(true); else startDictation(); });
 island.querySelector('.iok').addEventListener('click', () => stopDictation(true));
 island.querySelector('.ix').addEventListener('click', () => stopDictation(false));
 island.querySelector('.imic').addEventListener('click', switchMic);
@@ -2777,28 +2792,31 @@ island.querySelector('.imic').addEventListener('click', switchMic);
 // Matched by physical key, so Option doesn't turn D into ∂ on a Mac.
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const DKEY_DEF = { alt: true, shift: true, ctrl: false, meta: false, code: 'KeyD' };
-const dictKey = () => { const k = LS.get('dictKey', null); return k === 'off' ? null : k && k.code ? k : DKEY_DEF; };
+// kept with your look, per kind of device (so the tablet remembers the tablet's choice); earlier copies on this device count until then
+const dictPref = (k, d) => ap[k] !== undefined ? ap[k] : LS.get(k, d);
+function setDictPref(k, v) { ap[k] = v; saveAp(); }
+const dictKey = () => { const k = dictPref('dictKey', null); return k === 'off' ? null : k && k.code ? k : DKEY_DEF; };
 function keyName(k) {
   if (!k) return 'Off';
   const c = k.code, key = /^Key[A-Z]$/.test(c) ? c.slice(3) : /^Digit\d$/.test(c) ? c.slice(5) : /^Numpad/.test(c) ? 'Num ' + c.slice(6) : { Space: 'Space', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Enter: IS_MAC ? '↩' : 'Enter', Tab: 'Tab' }[c] || c;
   return IS_MAC ? (k.ctrl ? '⌃' : '') + (k.alt ? '⌥' : '') + (k.shift ? '⇧' : '') + (k.meta ? '⌘' : '') + key
     : [k.ctrl && 'Ctrl', k.alt && 'Alt', k.shift && 'Shift', k.meta && 'Win', key].filter(Boolean).join('+');
 }
-const spaceDict = () => LS.get('spaceDict', true) !== false; // on unless turned off on this device
+const spaceDict = () => dictPref('spaceDict', true) !== false; // on unless turned off for this kind of device
 function dictKeyUI() {
   const sp = spaceDict(), k = sp ? null : dictKey(), name = sp ? 'hold Space' : keyName(k);
   $('#mic').title = sp || k ? `Dictate (${name})` : 'Dictate'; $('#mic').setAttribute('aria-label', sp || k ? `Dictate, ${name}` : 'Dictate');
   island.querySelector('.iok').title = `Stop and put the text in the box (${sp ? 'Space or ' : k ? name + ' or ' : ''}Enter)`;
   $('#ap-dspace').checked = sp; $('#ap-dkeyrow').classList.toggle('off', sp);
-  $('#ap-dkhint').textContent = sp ? 'In the message box: hold Space to talk and let go to finish. Double-tap Space to keep listening hands-free, then tap Space to finish. A quick tap still types a space. Esc cancels. Saved on this device.'
-    : 'Press the shortcut to start talking and again to put the text in the box. Esc cancels. Saved on this device.';
+  $('#ap-dkhint').textContent = (DEVICE_KIND !== 'computer' ? 'Hold the mic button to talk and let go to finish, or tap it to start and tap again to finish. With a keyboard attached: ' : '') + (sp ? 'In the message box: hold Space to talk and let go to finish. Double-tap Space to keep listening hands-free, then tap Space to finish. A quick tap still types a space. Esc cancels. Remembered for this kind of device.'
+    : 'Press the shortcut to start talking and again to put the text in the box. Esc cancels. Remembered for this kind of device.');
   $('#ap-dictrow').hidden = !canDictate();
   const b = $('#ap-dkey'); if (!b.classList.contains('rec')) b.textContent = name;
 }
 let dkeyRec = false;
 $('#ap-dkey').addEventListener('click', () => { dkeyRec = true; const b = $('#ap-dkey'); b.classList.add('rec'); b.textContent = 'Press keys…'; });
-$('#ap-dkeydef').addEventListener('click', () => { dkeyRec = false; $('#ap-dkey').classList.remove('rec'); LS.set('dictKey', null); dictKeyUI(); });
-$('#ap-dkeyoff').addEventListener('click', () => { dkeyRec = false; $('#ap-dkey').classList.remove('rec'); LS.set('dictKey', 'off'); dictKeyUI(); });
+$('#ap-dkeydef').addEventListener('click', () => { dkeyRec = false; $('#ap-dkey').classList.remove('rec'); setDictPref('dictKey', null); dictKeyUI(); });
+$('#ap-dkeyoff').addEventListener('click', () => { dkeyRec = false; $('#ap-dkey').classList.remove('rec'); setDictPref('dictKey', 'off'); dictKeyUI(); });
 addEventListener('keydown', e => {
   if (dkeyRec) { // setting a new shortcut under Aa
     e.preventDefault(); e.stopImmediatePropagation();
@@ -2807,7 +2825,7 @@ addEventListener('keydown', e => {
     if (e.key === 'Escape') { dictKeyUI(); return; }
     const k = { ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, meta: e.metaKey, code: e.code };
     if (!(k.ctrl || k.alt || k.meta) && !/^F\d+$/.test(e.code)) { dictKeyUI(); toast('Use Ctrl, Alt/Option or ' + (IS_MAC ? '⌘' : 'Win') + ' with a key (Shift alone would get in the way of typing), or a function key.'); return; }
-    LS.set('dictKey', k); dictKeyUI(); toast('Dictation shortcut: ' + keyName(k));
+    setDictPref('dictKey', k); dictKeyUI(); toast('Dictation shortcut: ' + keyName(k));
     return;
   }
   const k = spaceDict() ? null : dictKey(); if (!k || e.repeat) return;
@@ -2816,20 +2834,29 @@ addEventListener('keydown', e => {
   e.preventDefault(); e.stopImmediatePropagation();
   if (DICT.on) stopDictation(true); else if (!DICT.busy) startDictation();
 }, true);
-$('#ap-dspace').addEventListener('change', e => { LS.set('spaceDict', e.target.checked); dictKeyUI(); });
+$('#ap-dspace').addEventListener('change', e => { setDictPref('spaceDict', e.target.checked); dictKeyUI(); });
 // Hold Space to dictate, like LocalFlow's own key: held past HOLD_MS it records until you let go; two quick taps keep it
 // listening (hands-free) until the next tap. A short tap still types a space, and if another key goes down while Space is
 // held (fast typing rolls over), the space is typed at once and nothing else happens.
 const HOLD_MS = 280, DOUBLE_MS = 300;
 const SP = { down: false, timer: 0, mode: '', lastTap: 0, tapPos: -1, swallowUp: false };
 const typeSpace = () => { if (document.activeElement !== input) return; if (!document.execCommand('insertText', false, ' ')) { const a = input.selectionStart; input.setRangeText(' ', a, input.selectionEnd, 'end'); input.dispatchEvent(new Event('input', { bubbles: true })); } };
-const spaceReady = () => spaceDict() && canDictate() && current && !$('#composer').hidden && !$('#mic').disabled && !touchTyping() && (document.activeElement === input || document.activeElement === document.body);
+// On a tablet or phone, Space-hold works with a physical keyboard. Its keys carry a physical key code (e.code, like 'Space'
+// or 'KeyA'); an on-screen keyboard's don't (code '' and keyCode 229), and it never says when Space is held. On a computer, always.
+let hwKeys = DEVICE_KIND === 'computer';
+addEventListener('keydown', e => { if (!hwKeys && e.isTrusted && e.code && e.code !== 'Unidentified' && e.keyCode !== 229) { hwKeys = window.cvHwKeys = true; dictKeyUI(); } }, true);
+const isSpace = e => e.code === 'Space' || e.key === ' ' || e.keyCode === 32;
+const spaceReady = () => spaceDict() && hwKeys && canDictate() && current && !$('#composer').hidden && !$('#mic').disabled && (document.activeElement === input || document.activeElement === document.body);
+// for now, on tablets and phones: how the first Space presses arrive, in the Mac's log (owner only), to fix any keyboard that differs
+let spDiag = DEVICE_KIND !== 'computer' ? 12 : 0;
+addEventListener('keydown', e => { if (spDiag > 0 && me.owner && (isSpace(e) || e.keyCode === 229)) { spDiag--; api('/api/diag', { kind: DEVICE_KIND, ev: 'down', key: e.key, code: e.code, keyCode: e.keyCode, repeat: e.repeat, composing: e.isComposing, hw: hwKeys, ready: !!spaceReady(), focus: document.activeElement === input }).catch(() => { }); } }, true);
+addEventListener('keyup', e => { if (spDiag > 0 && me.owner && isSpace(e)) { spDiag--; api('/api/diag', { kind: DEVICE_KIND, ev: 'up', key: e.key, code: e.code, keyCode: e.keyCode }).catch(() => { }); } }, true);
 addEventListener('keydown', e => {
-  if (SP.down && e.code !== 'Space') { // another key while Space is down: it was typing after all
+  if (SP.down && !isSpace(e)) { // another key while Space is down: it was typing after all
     clearTimeout(SP.timer); if (SP.mode === 'pending') { SP.mode = ''; typeSpace(); SP.swallowUp = true; }
     return;
   }
-  if (e.code !== 'Space' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing) return;
+  if (!isSpace(e) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || (e.isComposing && !hwKeys)) return;
   if (DICT.on || DICT.starting) { // listening: Space finishes (a hold finishes on release instead)
     e.preventDefault(); e.stopImmediatePropagation();
     if (!e.repeat && SP.mode !== 'hold') { SP.swallowUp = true; SP.mode = ''; if (DICT.on) stopDictation(true); else DICT.stopAsap = true; }
@@ -2848,7 +2875,7 @@ addEventListener('keydown', e => {
   SP.timer = setTimeout(() => { if (SP.down && SP.mode === 'pending') { SP.mode = 'hold'; startDictation('hold'); } }, HOLD_MS);
 }, true);
 addEventListener('keyup', e => {
-  if (e.code !== 'Space' || !SP.down && !SP.swallowUp) return;
+  if (!isSpace(e) || !SP.down && !SP.swallowUp) return;
   const was = SP.mode; SP.down = false; clearTimeout(SP.timer);
   if (SP.swallowUp) { SP.swallowUp = false; e.preventDefault(); if (was !== 'lock') SP.mode = ''; return; }
   e.preventDefault(); SP.mode = '';
@@ -4602,7 +4629,7 @@ $('#setsave').onclick = async () => {
   } catch (e) { m.className = 'err'; m.textContent = e.message; $('#setsave').disabled = false; }
 };
 // ---------------- Phones (see the phone CSS for the design) ----------------
-function touchTyping() { return !wide() && matchMedia('(pointer: coarse)').matches; }
+function touchTyping() { return !wide() && matchMedia('(pointer: coarse)').matches && !window.cvHwKeys; } // a keyboard attached: Enter sends, as on a computer
 function themeColor() { // the browser's bar and the status bar take the page's colour
   const m = document.querySelector('meta[name="theme-color"]'); if (!m) return;
   const c = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(); if (c) m.content = c;

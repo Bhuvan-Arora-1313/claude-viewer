@@ -1546,6 +1546,12 @@ async function handle(req, res, via) {
         fs.writeFileSync(t, JSON.stringify(p)); fs.renameSync(t, f);
         return send(res, 200, { ok: true });
       }
+      if (u.pathname === '/api/diag') { // owner only: how a tablet's keyboard reports keys, to fix hold-Space there
+        if (!user.owner) return send(res, 403, { error: 'owner only' });
+        const f = path.join(C.DATA, 'keys.log');
+        try { if (fs.existsSync(f) && fs.statSync(f).size > 2e5) fs.unlinkSync(f); fs.appendFileSync(f, new Date().toISOString() + ' ' + JSON.stringify(body).slice(0, 500) + '\n'); } catch { }
+        return send(res, 200, { ok: true });
+      }
       if (u.pathname === '/api/bug') { // a bug report from anyone signed in
         const text = String(body.text || '').trim().slice(0, 8000);
         if (!text) return send(res, 400, { error: 'Say what went wrong first.' });

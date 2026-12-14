@@ -8,6 +8,13 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.20.0 — Hold to talk on tablets and phones (2026-12-14)
+
+- **Hold Space works with a keyboard attached to a tablet or phone.** The page recognises a physical keyboard by its key codes (an on-screen keyboard has none and never says when Space is held), so hold, double-tap to lock and tap to finish all work as on a computer, from the very first key. With a keyboard attached, Enter sends on narrow screens too.
+- **Hold the mic button to talk.** Press and hold it, let go to finish; a quick tap still starts and a second tap finishes. This is the way to hold-to-talk with only the on-screen keyboard.
+- **Dictation settings are kept per kind of device**, with the rest of your look: hold-Space on or off and your shortcut are remembered separately for your computer, tablets and phones.
+- For now, on tablets and phones, the owner's first few Space presses after a load are noted in the Mac's log, to fix any keyboard that reports keys differently.
+
 ## 1.19.0 — Each kind of device keeps its own look (2026-12-14)
 
 - **Your computer, tablet and phone no longer share fonts and sizes.** Appearance used to follow your login to every device, so making the text bigger on a tablet made it bigger on your laptop too. Now it's kept per kind of device: **computer**, **tablet** and **phone**. Change the font on your tablet and only your tablets get it; devices of the same kind still share (a new phone starts with your phone look).
