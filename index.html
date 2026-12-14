@@ -211,6 +211,20 @@ pre:hover .copy { opacity: 1; }
 .att button { border: 0; background: none; cursor: pointer; color: var(--muted); font-size: 16px; line-height: 1; padding: 0 2px; }
 #attach { border: 0; background: none; font-size: 17px; padding: 3px 4px; cursor: pointer; opacity: .75; }
 #attach:hover { opacity: 1; } #attach:disabled { opacity: .3; cursor: default; }
+#mic { border: 0; background: none; font-size: 17px; padding: 3px 4px; cursor: pointer; opacity: .75; color: inherit; }
+#mic:hover { opacity: 1; } #mic:disabled { opacity: .3; cursor: default; } #mic.on { opacity: 1; color: #ff6b5e; }
+#island { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; max-width: min(560px, 92vw); }
+#island[hidden] { display: none; }
+#island .ighost { color: rgba(255,255,255,.62); background: rgba(23,23,28,.82); border-radius: 12px; padding: 6px 12px; font-size: 13.5px; line-height: 1.4; max-height: 3.1em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: center; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+#island .ighost:empty { display: none; }
+#island .ipill { pointer-events: auto; display: flex; align-items: center; gap: 10px; background: rgba(23,23,28,.92); border: 1px solid rgba(255,255,255,.10); color: #fff; border-radius: 999px; padding: 6px 8px; box-shadow: 0 8px 28px rgba(0,0,0,.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+#island button { border: 0; width: 26px; height: 26px; border-radius: 50%; cursor: pointer; font-size: 15px; line-height: 1; display: grid; place-items: center; }
+#island .ix { background: rgba(255,255,255,.10); color: rgba(255,255,255,.8); } #island .iok { background: #fff; color: #111; font-weight: 700; }
+#island .iwave { display: flex; align-items: center; gap: 2px; height: 22px; } #island .iwave i { width: 2px; border-radius: 1px; background: #fff; height: 2px; transition: height .08s linear; }
+#island .ilbl { font-size: 12.5px; color: rgba(255,255,255,.75); } #island .ilbl:empty { display: none; }
+#island .itime { font-size: 12px; color: rgba(255,128,115,.9); font-variant-numeric: tabular-nums; min-width: 30px; }
+#island.work .iwave, #island.work .itime, #island.work .iok { display: none; } #island.work .ilbl { animation: ishim 1.2s ease-in-out infinite; }
+@keyframes ishim { 50% { opacity: .45; } }
 .bubble .files { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .bubble .files:first-child { margin-top: 0; }
 .bubble .thumb { max-width: 260px; max-height: 200px; border-radius: 10px; display: block; }
@@ -955,6 +969,7 @@ body.wall.lg #updcard { background: color-mix(in srgb, var(--card) 82%, transpar
   body.kb #composer { padding-bottom: 6px; }
   .box { padding: 3px 3px 3px 4px; border-radius: 23px; gap: 2px; }
   #attach { width: 40px; height: 40px; display: grid; place-items: center; font-size: 19px; padding: 0; }
+  #mic { width: 40px; height: 40px; display: grid; place-items: center; font-size: 19px; padding: 0; }
   #input, #inhl { padding: 8px 0; } #input { min-height: 40px; max-height: 38vh; }
   #send, #stop { width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; flex: none; }
   #send .sl, #stop .sl { display: none; } #send .sa, #stop .sa { display: block; width: 20px; height: 20px; stroke-width: 2.4; } #stop .sa { fill: currentColor; }
@@ -1106,9 +1121,11 @@ body.wall.lg #updcard { background: color-mix(in srgb, var(--card) 82%, transpar
       <div id="quotes"></div>
       <div id="atts" style="display:none"></div>
       <div id="slash" hidden role="listbox"></div>
+      <div id="island" hidden><div class="ighost"></div><div class="ipill"><button class="ix" title="Cancel (Esc)" aria-label="Cancel">×</button><span class="iwave"></span><span class="ilbl"></span><span class="itime">0:00</span><button class="iok" title="Stop and put the text in the box (Enter)" aria-label="Done">✓</button></div></div>
       <div class="box">
         <button id="attach" title="Attach images or files (you can also paste or drag them in)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
         <input type="file" id="file" multiple hidden>
+        <button id="mic" style="display:none" title="Dictate: speak, and LocalFlow on the Mac types it here" aria-label="Dictate"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></button>
         <div class="inwrap"><div id="inhl" aria-hidden="true"></div><textarea id="input" rows="1" placeholder="Message Claude…"></textarea></div>
         <button class="btn" id="stop" style="display:none" title="Interrupt Claude (Esc)" aria-label="Stop"><span class="sl">Stop</span><svg class="ic sa" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button>
         <button class="btn" id="send" aria-label="Send"><span class="sl">Send</span><svg class="ic sa" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg></button>
@@ -2337,7 +2354,7 @@ function updateComposer() {
   const s = curSession(), can = !!(s && s.canSend);
   document.body.classList.toggle('guestview', !me.owner && !(s && s.access === 'chat'));
   document.body.classList.toggle('canchat', !me.owner && !!(s && s.access === 'chat'));
-  input.disabled = !can; $('#send').disabled = !can; $('#attach').disabled = !can;
+  input.disabled = !can; $('#send').disabled = !can; $('#attach').disabled = !can; $('#mic').disabled = !can; $('#mic').style.display = canDictate() ? '' : 'none';
   const busy = isBusy(s), asking = !!(liveState && (liveState.dialog || liveState.panel));
   $('#stop').style.display = can && busy ? '' : 'none';
   $('#chat').classList.toggle('busy', !!busy);
@@ -2499,6 +2516,95 @@ async function sendMsg() {
   } catch (e) { toast(e.message); }
   finally { sendMsg.busy = false; $('#send').disabled = false; input.focus(); }
 }
+// ----- voice dictation: the mic records in this browser, and LocalFlow on the Mac turns it into text with its speech model.
+// An island like LocalFlow's own floats over the box while you talk: the level, the time, and a rough live preview.
+const DICT = { on: false, busy: false, n: 0 };
+const canDictate = () => !!(me && me.dictate && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+const island = $('#island'), iwave = island.querySelector('.iwave');
+for (let i = 0; i < 18; i++) iwave.appendChild(document.createElement('i'));
+function islandState(st, label) {
+  island.hidden = !st; island.className = st === 'work' ? 'work' : ''; island.querySelector('.ilbl').textContent = label || '';
+  if (!st) island.querySelector('.ighost').textContent = '';
+  $('#mic').classList.toggle('on', st === 'rec');
+}
+async function startDictation() {
+  if (DICT.on || DICT.busy || !current) return;
+  if (!window.isSecureContext) { toast('The microphone needs the https address of the viewer.'); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) { toast(e && e.name === 'NotAllowedError' ? 'Microphone access is blocked. Allow it for this site in the browser, then try again.' : 'No microphone found.'); return; }
+  const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+  let rec; try { rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : {}); } catch { rec = new MediaRecorder(stream); }
+  const chunks = []; rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.start(400);
+  let ctx = null, an = null;
+  try { ctx = new (window.AudioContext || window.webkitAudioContext)(); an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an); } catch { }
+  Object.assign(DICT, { on: true, stream, rec, chunks, ctx, an, type: rec.mimeType || type, t0: Date.now(), acct: current.acct, id: current.id, n: DICT.n + 1, levels: Array(18).fill(0), peek: false });
+  islandState('rec'); drawIsland(DICT.n); previewLoop(DICT.n);
+}
+function drawIsland(n) {
+  if (!DICT.on || DICT.n !== n) return;
+  const sec = Math.floor((Date.now() - DICT.t0) / 1000);
+  island.querySelector('.itime').textContent = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  if (DICT.an) {
+    const buf = new Uint8Array(DICT.an.fftSize); DICT.an.getByteTimeDomainData(buf);
+    let sum = 0; for (const v of buf) sum += (v - 128) * (v - 128);
+    const lvl = Math.min(1, Math.sqrt(sum / buf.length) / 40);
+    DICT.levels.push(lvl); DICT.levels.shift();
+    iwave.querySelectorAll('i').forEach((b, i) => { b.style.height = Math.max(2, Math.round(DICT.levels[i] * 22)) + 'px'; });
+  }
+  if (sec >= 300) { stopDictation(true); return; } // five minutes at most
+  requestAnimationFrame(() => setTimeout(() => drawIsland(n), 50));
+}
+async function previewLoop(n) { // a rough transcript of what you've said so far, about once a second, while recording
+  while (DICT.on && DICT.n === n) {
+    await new Promise(r => setTimeout(r, 1300));
+    if (!DICT.on || DICT.n !== n || Date.now() - DICT.t0 > 90000) continue;
+    try {
+      const r = await fetch('/api/dictate?preview=1', { method: 'POST', headers: { 'X-Claude-Viewer': '1', 'X-Acct': DICT.acct, 'X-Id': DICT.id, 'Content-Type': 'application/octet-stream' }, body: new Blob(DICT.chunks, { type: DICT.type }) });
+      const j = await r.json().catch(() => ({}));
+      if (DICT.on && DICT.n === n && r.ok && j.text) island.querySelector('.ighost').textContent = j.text;
+    } catch { }
+  }
+}
+async function stopDictation(keep) {
+  if (!DICT.on) return;
+  DICT.on = false; DICT.n++;
+  const { rec, stream, ctx, chunks, type, acct, id, t0 } = DICT;
+  const stopped = new Promise(r => { rec.onstop = r; setTimeout(r, 1500); });
+  try { rec.stop(); } catch { }
+  stream.getTracks().forEach(t => t.stop()); if (ctx) ctx.close().catch(() => { });
+  if (!keep || Date.now() - t0 < 400) { islandState(null); return; }
+  islandState('work', 'Transcribing…'); DICT.busy = true;
+  await stopped;
+  try {
+    const r = await fetch('/api/dictate', { method: 'POST', headers: { 'X-Claude-Viewer': '1', 'X-Acct': acct, 'X-Id': id, 'Content-Type': 'application/octet-stream' }, body: new Blob(chunks, { type }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Dictation failed');
+    if (!j.text) toast("Didn't catch anything. Try again a little closer to the mic.");
+    else insertDictation(j.text, acct + '/' + id);
+  } catch (e) { toast(e.message); }
+  finally { DICT.busy = false; islandState(null); }
+}
+function insertDictation(text, chat) {
+  if (!current || current.acct + '/' + current.id !== chat) { // you moved to another chat meanwhile: it goes into that chat's draft
+    const k = 'draft:' + chat, d = LS.get(k, ''); LS.set(k, d + (d && !/\s$/.test(d) ? ' ' : '') + text); toast('Your dictation is in the message box of the chat you dictated in.'); return;
+  }
+  const atEnd = document.activeElement !== input, a = atEnd ? input.value.length : input.selectionStart, b = atEnd ? a : input.selectionEnd;
+  const before = input.value.slice(0, a), after = input.value.slice(b);
+  input.focus(); input.setRangeText((before && !/\s$/.test(before) ? ' ' : '') + text + (after && !/^\s/.test(after) ? ' ' : ''), a, b, 'end');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+// the mic and the island's buttons don't take the focus, so the text lands where your cursor was
+for (const el of [$('#mic'), island]) el.addEventListener('pointerdown', e => { if (e.target.closest('button')) e.preventDefault(); });
+$('#mic').addEventListener('click', () => { if (DICT.on) stopDictation(true); else startDictation(); });
+island.querySelector('.iok').addEventListener('click', () => stopDictation(true));
+island.querySelector('.ix').addEventListener('click', () => stopDictation(false));
+addEventListener('keydown', e => { // while recording, Enter finishes (it doesn't send) and Esc cancels
+  if (!DICT.on && !DICT.busy) return;
+  if (e.key === 'Escape' && DICT.on) { e.preventDefault(); e.stopImmediatePropagation(); stopDictation(false); }
+  else if (e.key === 'Enter' && !e.shiftKey && (DICT.on || e.target === input)) { e.preventDefault(); e.stopImmediatePropagation(); if (DICT.on) stopDictation(true); }
+}, true);
 // while the terminal card shows a question (a trust prompt, a menu…) and the message box is empty,
 // the keyboard's arrows, Enter and Esc go to that question instead of doing nothing
 const termAsking = () => !$('#term').hidden && $('#term').classList.contains('ask');

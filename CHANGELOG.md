@@ -8,6 +8,13 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.14.0 — Voice dictation with LocalFlow (2026-12-14)
+
+- **A mic button beside attach.** Click it and talk; your speech is turned into text by LocalFlow on the Mac, with the speech model it already has loaded (Parakeet), and lands in the message box where your cursor was. Nothing is sent until you press Send, so you can fix it first. It works from any device you open the viewer on, for you and for people you've shared a chat with (only in chats they can write in).
+- **An island while you talk**, like LocalFlow's own: a live level meter, the time, and a rough live preview of your words. ✓ or Enter puts the text in the box; × or Esc throws it away. A recording stops by itself after 5 minutes.
+- **How it works:** the browser records compressed audio (about 4 KB a second, so it's fine over the public link), the viewer turns it into what LocalFlow expects with ffmpeg, and hands it to LocalFlow's remote-dictation server on the Mac. LocalFlow's pairing token never leaves the Mac. Whether the text gets LocalFlow's AI cleanup follows the switch in LocalFlow's menu.
+- **Needs:** LocalFlow with remote dictation turned on (`remote_enabled` and a `remote_token` in its config.json), Tailscale, and ffmpeg. The viewer looks for LocalFlow in `~/localflow`; set `"localflow": "/path/to/it"` in config.json if it lives elsewhere. Without these the mic button doesn't show.
+
 ## 1.13.1 — Enter sends once (2026-12-14)
 
 - **Pressing Enter again no longer sends your message twice.** The message box used to empty only after the Mac had typed your message into Claude, which can take a second or two, so another Enter in that time sent it again. Now the box empties as soon as you press Enter and further presses do nothing until the send is done. If sending fails, your text, attachments and quotes come back.

@@ -1273,6 +1273,50 @@ function readBody(req, max = 300000) {
   });
 }
 
+// ---------- voice dictation through LocalFlow (Parakeet on this Mac) ----------
+// The browser records (Opus in WebM, or AAC in MP4 on Safari), ffmpeg turns it into the 16 kHz mono PCM LocalFlow wants,
+// and LocalFlow's own remote-dictation server runs it through the model it already has loaded. Its pairing token stays here.
+const LF_DIR = C.localflow || path.join(os.homedir(), 'localflow');
+const FFMPEG = ['/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg', path.join(os.homedir(), 'miniconda3/bin/ffmpeg'), '/usr/bin/ffmpeg'].find(p => fs.existsSync(p));
+let lfIp = { at: 0, ip: '' };
+function localflow() {
+  const c = readJSON(path.join(LF_DIR, 'config.json'));
+  if (!c || !c.remote_enabled || !c.remote_token || !FFMPEG) return null;
+  if (TS_BIN && Date.now() - lfIp.at > 300000) { lfIp.at = Date.now(); try { lfIp.ip = execFileSync(TS_BIN, ['ip', '-4'], { encoding: 'utf8', timeout: 3000 }).trim().split('\n')[0]; } catch { } }
+  return lfIp.ip ? { url: `http://${lfIp.ip}:${c.remote_port || 8765}`, token: c.remote_token } : null;
+}
+function readRaw(req, max) {
+  return new Promise((resolve, reject) => {
+    const parts = []; let n = 0;
+    req.on('data', d => { n += d.length; if (n > max) { reject(new Error('Recording too long')); req.destroy(); } else parts.push(d); });
+    req.on('end', () => resolve(Buffer.concat(parts))); req.on('error', reject);
+  });
+}
+function toPcm(buf) { // any recording -> 16 kHz mono signed 16-bit PCM
+  return new Promise((resolve, reject) => {
+    const tmp = path.join(os.tmpdir(), `cv-dictate-${process.pid}-${crypto.randomBytes(6).toString('hex')}`);
+    fs.writeFile(tmp, buf, e => {
+      if (e) return reject(e);
+      require('child_process').execFile(FFMPEG, ['-v', 'error', '-i', tmp, '-f', 's16le', '-ac', '1', '-ar', '16000', 'pipe:1'], { encoding: 'buffer', maxBuffer: 64e6, timeout: 30000 }, (err, out) => {
+        fs.unlink(tmp, () => { });
+        if (err && !(out && out.length)) return reject(new Error('Could not read the recording'));
+        resolve(out);
+      });
+    });
+  });
+}
+async function dictate(buf, preview) {
+  const lf = localflow(); if (!lf) throw Object.assign(new Error('LocalFlow dictation is not available on the Mac right now.'), { code: 503 });
+  const pcm = await toPcm(buf);
+  if (pcm.length < 1600) return '';
+  const r = await fetch(lf.url + (preview ? '/v1/preview' : '/v1/transcribe'), { method: 'POST', headers: { Authorization: 'Bearer ' + lf.token, 'Content-Type': 'application/octet-stream' }, body: pcm, signal: AbortSignal.timeout(preview ? 15000 : 120000) })
+    .catch(() => { throw Object.assign(new Error('LocalFlow is not answering on the Mac. Is it running?'), { code: 503 }); });
+  if (r.status === 422) return ''; // nothing heard
+  if (r.status === 503) throw Object.assign(new Error('LocalFlow is still loading its speech model. Try again in a moment.'), { code: 503 });
+  if (!r.ok) throw Object.assign(new Error('LocalFlow could not transcribe that (' + r.status + ')'), { code: 502 });
+  return String((await r.json()).text || '').trim();
+}
+
 // ---------- http ----------
 const INDEX = path.join(__dirname, 'index.html');
 const MANIFEST = JSON.stringify({ name: 'Claude Viewer', short_name: 'Claude', start_url: './', scope: './', display: 'standalone',
@@ -1315,7 +1359,7 @@ function sendIndex(req, res, via) {
   if (via === 'public') html = html.replace(/(href|content)="\/(manifest\.webmanifest|app\/)/g, `$1="${pubBase().replace(/[^\w\/.-]/g, '')}/$2`); // app links under the public mount
   if (via === 'public') html = html.replace('<head>', `<head>\n<meta name="cv-base" content="${pubBase().replace(/[^\w\/.-]/g, '')}">`);
   // A reload checks with the server instead of downloading the page again (115 KB over the public link): same page, no body
-  const tag = '"' + require('crypto').createHash('sha1').update(html).digest('base64url').slice(0, 20) + '"';
+  const tag = '"' + crypto.createHash('sha1').update(html).digest('base64url').slice(0, 20) + '"';
   if (String(req.headers['if-none-match'] || '').split(/,\s*/).includes(tag)) { res.writeHead(304, { ETag: tag, 'Cache-Control': 'no-cache' }); return res.end(); }
   res.setHeader('ETag', tag);
   return send(res, 200, html, 'text/html; charset=utf-8', 'no-cache');
@@ -1369,7 +1413,17 @@ async function handle(req, res, via) {
       const t = tsInfo();
       return send(res, 200, { login: user.login, name: user.name, owner: user.owner, remote: via !== 'local', pw: !!user.pw, publicUrl: user.owner || user.pw ? publicUrl() : '', url: user.pw ? publicUrl() : t.host ? `https://${t.host}${TS_PORT === 443 ? '' : ':' + TS_PORT}/` : '',
         accounts: [...Object.entries(C.accounts).map(([id, x]) => ({ id, label: x.label, ...(user.owner ? { command: x.command } : {}) })),
-          ...Object.entries(C.agy).map(([id, x]) => ({ id, label: x.label, kind: 'agy', ...(user.owner ? { command: AGY.command(id) } : {}) }))], uploads: user.owner ? UPLOADS : '', home: user.owner ? C.HOME : '', dash: canDash(user), version: SETUP.VERSION, ...(user.owner ? { firstRun: !SETUP.hasConfig() } : {}) });
+          ...Object.entries(C.agy).map(([id, x]) => ({ id, label: x.label, kind: 'agy', ...(user.owner ? { command: AGY.command(id) } : {}) }))], uploads: user.owner ? UPLOADS : '', home: user.owner ? C.HOME : '', dash: canDash(user), dictate: !!localflow(), version: SETUP.VERSION, ...(user.owner ? { firstRun: !SETUP.hasConfig() } : {}) });
+    }
+    if (write && u.pathname === '/api/dictate') { // ?preview=1: a rough live transcript while you talk
+      if (!user.owner) {
+        const a = access(user, String(req.headers['x-acct'] || ''), String(req.headers['x-id'] || ''));
+        if (a !== 'chat') return send(res, 403, { error: 'You can only view this chat.' });
+      }
+      const preview = u.searchParams.get('preview') === '1';
+      const buf = await readRaw(req, 8e6);
+      try { return send(res, 200, { text: await dictate(buf, preview) }); }
+      catch (e) { if (!preview) console.error('dictate:', e.message); return send(res, e.code || 500, { error: e.message }); }
     }
     if (write && u.pathname === '/api/upload') {
       if (!user.owner) {
