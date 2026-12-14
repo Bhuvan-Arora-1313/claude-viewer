@@ -10,6 +10,7 @@ const os = require('os');
 const { execFileSync } = require('child_process');
 const { StringDecoder } = require('string_decoder');
 const crypto = require('crypto');
+const zlib = require('zlib');
 
 const HOME = os.homedir();
 const C = require('./config');
@@ -1237,8 +1238,17 @@ const MANIFEST = JSON.stringify({ name: 'Claude Viewer', short_name: 'Claude', s
   background_color: '#1a1918', theme_color: '#1a1918', icons: [192, 512].map(n => ({ src: `app/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' })) });
 const pageVer = () => { try { return String(Math.floor(fs.statSync(INDEX).mtimeMs)); } catch { return ''; } }; // lets open pages notice an update
 function send(res, code, body, type = 'application/json; charset=utf-8') {
-  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
-  res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
+  const head = { 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
+  const buf = typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body);
+  // Over Tailscale the page and a long chat are megabytes of text: gzip makes them 3-4 times smaller (not needed on this Mac)
+  if (res.gz && Buffer.byteLength(buf) > 2048) {
+    return zlib.gzip(buf, { level: 6 }, (e, z) => {
+      if (e) { res.writeHead(code, head); return res.end(buf); }
+      res.writeHead(code, { ...head, 'Content-Encoding': 'gzip', 'Vary': 'Accept-Encoding' }); res.end(z);
+    });
+  }
+  res.writeHead(code, head);
+  res.end(buf);
 }
 const okSession = (acct, id) => !!ACCOUNTS[acct] && UUID.test(id || '');
 const uploadsBy = new Map(); // upload path -> login (so a guest can see what they themselves attached)
@@ -1269,6 +1279,7 @@ const clientIp = req => String(req.headers['x-forwarded-for'] || req.socket.remo
 const cookie = (tok, age) => `cv_s=${tok}; Path=${pubBase() || '/'}; Max-Age=${age}; HttpOnly; Secure; SameSite=Strict`;
 
 async function handle(req, res, via) {
+  res.gz = via !== 'local' && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
   if (via === 'public') { // the tunnel may or may not strip its mount path; accept both
     const b = pubBase();
     if (b && (req.url === b || req.url.startsWith(b + '/') || req.url.startsWith(b + '?'))) req.url = req.url.slice(b.length) || '/';

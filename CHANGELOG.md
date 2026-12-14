@@ -8,6 +8,11 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.12.2 — Faster to open from another device (2026-12-14)
+
+- **Pages and chats are compressed over Tailscale.** The page and the chat data are sent gzipped to other devices, so they are 3–4 times smaller: the page goes from 415 KB to 117 KB. On the Mac itself nothing changes.
+- **A long chat opens with less of it.** On another computer a chat now opens with its last 500 messages (300 on a phone) instead of 1,500 (600). "Show earlier messages" and "Show the whole chat" are still at the top. For a very long chat, the first load drops from about 2.4 MB to about 0.36 MB, so on a slow connection the chat shows in a second or two instead of 10 or more.
+
 ## 1.12.1 — Easier on the battery (2026-12-12)
 
 - **The page rests when you aren't using it.** After 30 seconds without mouse, keyboard or touch, or when another app is in front, looping animations hold still: the pulsing "working" dot, Sunny's idle moves and the like. Any input starts them again. Even one small animation made Chrome redraw the frosted glass many times a second; in a test, an idle viewer went from about 85% of a CPU core to about 5%. New messages still appear while it rests.

@@ -2289,7 +2289,7 @@ async function poll(first) {
 // A long chat on a phone or another device opens with just its recent part (the whole of one ran to 20 MB);
 // earlier messages load when you ask. Your own Mac loads everything, so the browser's find searches the whole chat.
 let chatStart = 0;
-const chatTail = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && wide() ? 0 : wide() ? 1500 : 600;
+const chatTail = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && wide() ? 0 : wide() ? 500 : 300;
 function earlierBar() {
   if (chatStart > 0) $('#chat').insertAdjacentHTML('afterbegin', `<div class="earlier"><span>Showing the latest part of this chat</span><button class="btn" data-earlier="more">Show earlier messages</button><button class="btn" data-earlier="all">Show the whole chat</button></div>`);
 }
