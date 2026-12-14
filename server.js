@@ -1730,8 +1730,13 @@ async function handle(req, res, via) {
       if (state.btw && state.btw.a) recordBtw(id, state.btw.q, state.btw.a);
       return send(res, 200, { screen, tmux: p.name, state });
     }
-    if (u.pathname === '/api/videos') return send(res, 200, user.owner ? listVideos() : []); // your own Mac's files: owner only
-    if (u.pathname.startsWith('/videos/')) return user.owner ? serveVideo(req, res, u.pathname.slice(8), u.searchParams.get('q') === 'hd', u.searchParams.get('q') === 'm') : send(res, 403, { error: 'forbidden' });
+    // Scenes: you get the videos; people you share with get each scene's pictures to use as their background, never the videos
+    if (u.pathname === '/api/videos') return send(res, 200, user.owner ? listVideos() : user.anon ? [] : listVideos().map(v => ({ ...v, m: 0 })));
+    if (u.pathname.startsWith('/videos/')) {
+      const name = u.pathname.slice(8);
+      if (!user.owner && (user.anon || !/^[a-z0-9-]+\.jpg$/.test(name))) return send(res, 403, { error: 'forbidden' });
+      return serveVideo(req, res, name, u.searchParams.get('q') === 'hd', user.owner && u.searchParams.get('q') === 'm');
+    }
     if (u.pathname.startsWith('/uploads/')) {
       const rel = decodeURIComponent(u.pathname.slice(9));
       if (!user.owner) { // guests: only files that appear in a chat shared with them, or that they uploaded

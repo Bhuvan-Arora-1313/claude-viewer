@@ -8,6 +8,11 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.15.0 — Scenery for everyone you share with (2026-12-14)
+
+- **People you share with can use your scenes as their background.** Under **Aa**, anyone signed in (password logins and Tailscale people) now sees every scene and the shuffle bundles, and can pick one, shuffle them or favourite them, like on your own other devices. They get each scene's high-quality picture, which changes every 3 minutes in a shuffle. The videos themselves are still only for you; their files can't be downloaded by anyone else.
+- **It doesn't slow down opening a chat.** For them the pictures start loading only after the first chat (or Home) is on screen, and their browser keeps each picture for a week.
+
 ## 1.14.0 — Voice dictation with LocalFlow (2026-12-14)
 
 - **A mic button beside attach.** Click it and talk; your speech is turned into text by LocalFlow on the Mac, with the speech model it already has loaded (Parakeet), and lands in the message box where your cursor was. Nothing is sent until you press Send, so you can fix it first. It works from any device you open the viewer on, for you and for people you've shared a chat with (only in chats they can write in).

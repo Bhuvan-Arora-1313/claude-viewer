@@ -1492,6 +1492,7 @@ if (PUBLIC) {
 }
 // The chat in the address starts downloading at once, alongside sign-in and the chat list. Over the public link each request
 // waits a second or more, and before this the chat only began after both of those had finished.
+let shownNow; const firstShown = new Promise(r => { shownNow = r; setTimeout(r, 8000); }); // the first chat (or Home) is on screen
 let early = (() => {
   const m = location.hash.match(/^#([a-z0-9]{1,12})\/([0-9a-f-]{36})$/), n = chatTail();
   return m && n ? { key: m[1] + '/' + m[2], p: fetch(`/api/session?acct=${m[1]}&id=${m[2]}&from=0&tail=${n}`).catch(() => null) } : null;
@@ -2314,7 +2315,7 @@ async function poll(first) {
     total = data.total;
     pinsChanged();
     if (stick) scroller.scrollTop = scroller.scrollHeight; else { hasNew = true; updateJump(); }
-  } catch {} finally { loading = false; }
+  } catch {} finally { loading = false; if (first) shownNow(); }
 }
 
 // A long chat on a phone or another device opens with just its recent part (the whole of one ran to 20 MB);
@@ -3475,7 +3476,7 @@ async function loadHome(quiet) {
       $('#chat').innerHTML = `<div class="empty"><b>Reading your chat history…</b>${fmtN(p.done || 0)}B of ${fmtN(p.total || 0)}B<div class="loadbar"><i style="width:${pct}%"></i></div>First time only. After this it reads just what's new.</div>`;
       setTimeout(() => { if (!current) loadHome(true); }, 1500); return;
     }
-    renderHome(d, all, u.usage || {}, ctx); computeMood(); loadPeople();
+    renderHome(d, all, u.usage || {}, ctx); computeMood(); loadPeople(); shownNow();
   } catch (e) { if (!quiet) $('#chat').innerHTML = `<div class="empty"><b>Could not load stats</b>${esc(e.message)}</div>`; }
 }
 function greeting() { const h = new Date().getHours(); return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; }
@@ -4483,7 +4484,9 @@ addEventListener('resize', () => { if (wide() && document.body.classList.contain
 fetch('/api/me').then(r => r.json()).then(j => {
   if (j.signin) { showSignin(); return; }
   me = j; document.body.classList.toggle('guest', !me.owner); loadPrefs();
-  if (me.owner) fetch('/api/videos').then(r => r.json()).then(l => { VIDEOS = Array.isArray(l) ? l : []; videosIn = true; renderAp(); applyAppearance(); }).catch(() => {});
+  // the scenes: videos for you; their pictures for people you share with, fetched once their chat is on screen so a
+  // half-megabyte picture never slows that down over the public link
+  (me.owner ? Promise.resolve() : firstShown).then(() => fetch('/api/videos')).then(r => r.json()).then(l => { VIDEOS = Array.isArray(l) ? l : []; videosIn = true; renderAp(); applyAppearance(); }).catch(() => {});
   if (window.cvBug) cvBug.me(me);
   if (me.pw) { const b = document.createElement('button'); b.className = 'btn'; b.id = 'signout'; b.innerHTML = ic('power'); b.title = `Signed in as ${me.login}. Sign out`; b.setAttribute('aria-label', 'Sign out');
     b.onclick = async () => { try { await api('/api/logout', {}); } catch {} location.reload(); }; $('#appbtn').after(b); }
