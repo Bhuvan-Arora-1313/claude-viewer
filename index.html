@@ -2661,7 +2661,7 @@ function keyName(k) {
   return IS_MAC ? (k.ctrl ? '⌃' : '') + (k.alt ? '⌥' : '') + (k.shift ? '⇧' : '') + (k.meta ? '⌘' : '') + key
     : [k.ctrl && 'Ctrl', k.alt && 'Alt', k.shift && 'Shift', k.meta && 'Win', key].filter(Boolean).join('+');
 }
-const spaceDict = () => LS.get('spaceDict', false) === true;
+const spaceDict = () => LS.get('spaceDict', true) !== false; // on unless turned off on this device
 function dictKeyUI() {
   const sp = spaceDict(), k = sp ? null : dictKey(), name = sp ? 'hold Space' : keyName(k);
   $('#mic').title = sp || k ? `Dictate (${name})` : 'Dictate'; $('#mic').setAttribute('aria-label', sp || k ? `Dictate, ${name}` : 'Dictate');
