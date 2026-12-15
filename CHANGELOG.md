@@ -8,6 +8,13 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.20.3 — A resting thumb is not a hold (2026-12-15)
+
+- **A hold needs half a second** of Space being held down (was a third of a second), so resting a thumb on Space while you think is much less likely to start dictation.
+- **If it does start and nothing is said**, it closes without a message and the space you meant to type goes back in.
+- On keyboards that report a held key as fresh presses (Firefox on Android), a press of about half a second no longer types two spaces.
+- The Mac's log now notes which device, browser and trigger (hold, double-tap, mic, shortcut) each dictation came from, so an accidental start can be traced.
+
 ## 1.20.2 — Hold Space stays out of your typing (2026-12-15)
 
 - **A space is typed the moment you press it**, as it always was. It used to wait until you let go, which felt laggy and could land out of order in fast typing.

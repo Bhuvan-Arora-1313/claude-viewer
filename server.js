@@ -1365,7 +1365,7 @@ async function runJob(m) {
     m.text = texts.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim(); m.status = 'done';
   } catch (e) { m.status = 'error'; m.error = e.message; m.code = e.code || 500; }
   m.finished = Date.now(); jobs.delete(m.id); dsave(m);
-  console.log(new Date().toISOString().slice(11, 19), `dictation ${m.id} by ${m.login}: ${m.seconds || '?'} s in ${m.total || 0} piece(s), loudest ${m.loudest ?? '?'}%, ${m.status}${m.error ? ' (' + m.error + ')' : ''}`);
+  console.log(new Date().toISOString().slice(11, 19), `dictation ${m.id} by ${m.login}${m.how ? ' (' + m.how + (m.dev ? ', ' + m.dev : '') + ')' : ''}: ${m.seconds || '?'} s in ${m.total || 0} piece(s), loudest ${m.loudest ?? '?'}%, ${m.status}${m.error ? ' (' + m.error + ')' : ''}`);
 }
 const DICT_KEEP = 5;
 function dropDict(id) { try { for (const f of fs.readdirSync(DICTS)) if (f.split('.')[0] === id) fs.unlinkSync(path.join(DICTS, f)); } catch { } }
@@ -1504,7 +1504,7 @@ async function handle(req, res, via) {
       const buf = await readRaw(req, 40e6); // ~80 minutes of Opus, far past the 30-minute cap
       if (buf.length < 200) return send(res, 400, { error: 'The recording is empty.' });
       const ext = /mp4|m4a|aac/i.test(String(req.headers['content-type'] || '')) ? 'm4a' : /ogg/i.test(String(req.headers['content-type'] || '')) ? 'ogg' : 'webm';
-      const m = { id: Date.now().toString(36) + crypto.randomBytes(4).toString('hex'), login: user.login, mine: !!user.owner, acct: String(req.headers['x-acct'] || '').slice(0, 12), chat: String(req.headers['x-id'] || '').slice(0, 40), ext, bytes: buf.length, created: Date.now(), status: 'saved' };
+      const m = { id: Date.now().toString(36) + crypto.randomBytes(4).toString('hex'), login: user.login, mine: !!user.owner, acct: String(req.headers['x-acct'] || '').slice(0, 12), chat: String(req.headers['x-id'] || '').slice(0, 40), ext, bytes: buf.length, created: Date.now(), status: 'saved', how: String(u.searchParams.get('how') || '').replace(/[^a-z]/g, '').slice(0, 10), dev: String(u.searchParams.get('dev') || '').replace(/[^a-z-]/g, '').slice(0, 24) };
       try { fs.mkdirSync(DICTS, { recursive: true, mode: 0o700 }); fs.writeFileSync(path.join(DICTS, m.id + '.' + ext), buf, { mode: 0o600 }); } catch (e) { return send(res, 500, { error: 'Could not save the recording on the Mac: ' + e.message }); }
       dsave(m); pruneDicts(); runJob(m);
       return send(res, 200, pub(m));

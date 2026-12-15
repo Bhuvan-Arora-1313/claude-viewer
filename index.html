@@ -2546,6 +2546,7 @@ async function sendMsg() {
 // ----- voice dictation: the mic records in this browser, and LocalFlow on the Mac turns it into text with its speech model.
 // An island like LocalFlow's own floats over the box while you talk: the level, the time, and a rough live preview.
 const DICT = { on: false, busy: false, n: 0 };
+const BROWSER = /Firefox\//.test(navigator.userAgent) ? 'firefox' : /Edg\//.test(navigator.userAgent) ? 'edge' : /Chrome\//.test(navigator.userAgent) ? 'chrome' : /Safari\//.test(navigator.userAgent) ? 'safari' : 'other';
 const canDictate = () => !!(me && me.dictate && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
 const island = $('#island'), iwave = island.querySelector('.iwave');
 for (let i = 0; i < 18; i++) iwave.appendChild(document.createElement('i'));
@@ -2582,7 +2583,7 @@ async function switchMic() { // tap the microphone's name on the island: record 
 // a hold of Space can end before the microphone is even open: then it finishes as soon as it is
 async function startDictation(how) {
   if (DICT.starting) return;
-  DICT.starting = true; DICT.stopAsap = false;
+  DICT.starting = true; DICT.stopAsap = false; DICT.how = how || 'click';
   try { await openDictation(); } finally { DICT.starting = false; }
   if (DICT.on) island.querySelector('.ilbl').textContent = how === 'lock' ? 'Space to finish' : how === 'hold' ? 'Release Space to finish' : how === 'holdmic' ? 'Let go to finish' : '';
   if (DICT.on && DICT.stopAsap) { DICT.stopAsap = false; stopDictation(true); }
@@ -2666,10 +2667,11 @@ async function previewLoop(n) { // a rough transcript of what you've said so far
     } catch { }
   }
 }
+const spaceBack = meta => { if (meta.how === 'hold' && current && current.acct === meta.acct && current.id === meta.id && document.activeElement === input) typeSpace(); };
 async function stopDictation(keep) {
   if (!DICT.on) return;
   DICT.on = false; DICT.n++;
-  const { rec, stream, ctx, chunks, meta, t0, peak } = DICT, mic = micName(stream);
+  const { rec, stream, ctx, chunks, meta, t0, peak } = DICT, mic = micName(stream); meta.how = DICT.how;
   const stopped = new Promise(r => { rec.onstop = () => setTimeout(r, 50); setTimeout(r, 2000); }); // the last piece arrives just before 'stop'
   try { rec.stop(); } catch { }
   stream.getTracks().forEach(t => t.stop()); if (ctx) ctx.close().catch(() => { });
@@ -2680,7 +2682,7 @@ async function stopDictation(keep) {
     meta.status = 'cancelled'; await recPut(meta); renderRecovery(); toast('Dictation cancelled. It is kept above the message box in case you want it after all.');
     return;
   }
-  if (meta.secs < 0.4) { islandState(null); await stopped; recDel(meta.rid); return; }
+  if (meta.secs < 0.4) { islandState(null); await stopped; recDel(meta.rid); spaceBack(meta); return; }
   meta.status = 'sending'; await recPut(meta);
   await stopped;
   await transcribeRec(meta, new Blob(chunks, { type: meta.type }), { peak, mic });
@@ -2702,7 +2704,8 @@ async function transcribeRec(meta, blob, how = {}) {
       blob = blob && blob.size ? blob : await recBlob(meta.rid, meta.type);
       if (!blob || blob.size < 200) throw new Error('Nothing was recorded.');
       let up = null;
-      for (let i = 0; i < 3 && !(up && up.ok); i++) { if (i) await pause(1500 * i); up = await call('/api/dictate', { method: 'POST', body: blob }).catch(() => null); }
+      const q = `?how=${encodeURIComponent(meta.how || '')}&dev=${DEVICE_KIND}-${BROWSER}`; // which device and trigger, for the Mac's log
+      for (let i = 0; i < 3 && !(up && up.ok); i++) { if (i) await pause(1500 * i); up = await call('/api/dictate' + q, { method: 'POST', body: blob }).catch(() => null); }
       if (!up || !up.ok) throw new Error((up && up.j.error) || 'Could not reach the Mac to send the recording.');
       j = up.j; meta.job = j.job; meta.status = 'working'; await recPut(meta);
     }
@@ -2713,6 +2716,11 @@ async function transcribeRec(meta, blob, how = {}) {
       if (g && g.ok) { j = g.j; fails = 0; } else if (g && g.status === 404) throw new Error(g.j.error || 'The Mac no longer has this dictation.'); else if (++fails > 600) throw new Error('Lost touch with the Mac while it was transcribing.');
     }
     if (j.status === 'error') throw new Error(j.error || 'Transcribing failed.');
+    if (!j.text && meta.how === 'hold' && meta.secs < 2) { // Space held a moment too long while typing: no fuss, and the space goes back
+      spaceBack(meta);
+      await recDel(meta.rid); fetch(`/api/dictate?ack=${meta.job}`, { method: 'POST', headers: dHeaders(meta.acct, meta.id) }).catch(() => { });
+      return;
+    }
     if (!j.text) {
       toast(how.peak !== undefined && how.peak < 0.02 ? `No sound came from ${how.mic}. Next time tap its name on the island to switch to another microphone.` : "Didn't catch anything in that recording.");
       await recDel(meta.rid); fetch(`/api/dictate?ack=${meta.job}`, { method: 'POST', headers: dHeaders(meta.acct, meta.id) }).catch(() => { });
@@ -2832,7 +2840,7 @@ addEventListener('keydown', e => {
   if (e.code !== k.code || e.ctrlKey !== !!k.ctrl || e.altKey !== !!k.alt || e.shiftKey !== !!k.shift || e.metaKey !== !!k.meta) return;
   if (!canDictate() || !current || $('#composer').hidden || $('#mic').disabled) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  if (DICT.on) stopDictation(true); else if (!DICT.busy) startDictation();
+  if (DICT.on) stopDictation(true); else if (!DICT.busy) startDictation('key');
 }, true);
 $('#ap-dspace').addEventListener('change', e => { setDictPref('spaceDict', e.target.checked); dictKeyUI(); });
 // Hold Space to dictate, like LocalFlow's own key. Typing comes first: a press types its space at once, as it always would.
@@ -2841,7 +2849,7 @@ $('#ap-dspace').addEventListener('change', e => { setDictPref('spaceDict', e.tar
 // (Firefox on Android) mark repeats as fresh presses and sometimes lose the release, so repeats are told apart by their
 // rhythm (under REP_GAP apart), and a press long after the last one is a new press. Two quick taps of Space with nothing in
 // between keep it listening (hands-free) until the next tap.
-const HOLD_MS = 350, DOUBLE_MS = 300, REP_GAP = 200;
+const HOLD_MS = 500, DOUBLE_MS = 300, REP_GAP = 200;
 const SP = { down: false, t0: 0, last: 0, reps: 0, mode: '', lastTap: 0, pos: -1, tapPos: -1, swallowUp: false, maybe: 0 };
 const typeSpace = () => { if (document.activeElement !== input) return; if (!document.execCommand('insertText', false, ' ')) { const a = input.selectionStart; input.setRangeText(' ', a, input.selectionEnd, 'end'); input.dispatchEvent(new Event('input', { bubbles: true })); } };
 // A press arriving while Space still seems down, a little after the last (the keyboard's pause before it starts repeating, or
@@ -2878,7 +2886,10 @@ addEventListener('keydown', e => {
   if (again || (e.repeat && SP.down)) { // still held
     e.preventDefault(); e.stopImmediatePropagation();
     if (SP.maybe) { clearTimeout(SP.maybe); SP.maybe = 0; SP.reps++; } // the held-back press was the first repeat
-    if (SP.mode === 'pending' && ++SP.reps >= 2 && now - SP.t0 >= HOLD_MS) { SP.mode = 'hold'; takeBack(SP.pos); startDictation('hold'); }
+    if (SP.mode === 'pending' && ++SP.reps >= 2 && now - SP.t0 >= HOLD_MS) {
+      SP.mode = 'hold'; takeBack(SP.pos); startDictation('hold');
+      if (me.owner) api('/api/diag', { ev: 'hold', dev: DEVICE_KIND + '-' + BROWSER, ms: now - SP.t0, reps: SP.reps, flagged: !!e.repeat }).catch(() => { });
+    }
     return;
   }
   if (SP.down && SP.mode === 'pending' && !SP.maybe && gap < 800) { // maybe the first repeat: wait and see
@@ -2901,7 +2912,7 @@ addEventListener('keydown', e => {
 }, true);
 addEventListener('keyup', e => {
   if (!isSpace(e) || !SP.down && !SP.swallowUp) return;
-  maybeDone();
+  if (SP.maybe) { clearTimeout(SP.maybe); SP.maybe = 0; } // the key came up: the held-back press was its first repeat, not a new space
   const was = SP.mode; SP.down = false;
   if (SP.swallowUp) { SP.swallowUp = false; e.preventDefault(); if (was !== 'lock') SP.mode = ''; return; }
   SP.mode = '';
