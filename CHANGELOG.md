@@ -8,6 +8,13 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.20.2 — Hold Space stays out of your typing (2026-12-15)
+
+- **A space is typed the moment you press it**, as it always was. It used to wait until you let go, which felt laggy and could land out of order in fast typing.
+- **Only a real hold starts dictation:** the keyboard has to be repeating Space (it only does while the key is physically down). A pause after a space, a slow press, or a keyboard that loses the release (Firefox on Android does) can no longer start it. When it does start, the space the press typed is taken back.
+- **Double-tap needs two quick Spaces in a row:** any other key in between, or a slow first press, and it's just typing.
+- If a release is lost during a hold, the next press of Space finishes the dictation.
+
 ## 1.20.1 — The mode arrows on every browser (2026-12-14)
 
 - The two arrows before "auto mode on" (and the other modes) are now drawn instead of typed as the ⏵ character. Firefox on Android has no font with that character and showed two empty boxes.

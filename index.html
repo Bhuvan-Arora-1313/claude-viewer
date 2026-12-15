@@ -2835,12 +2835,20 @@ addEventListener('keydown', e => {
   if (DICT.on) stopDictation(true); else if (!DICT.busy) startDictation();
 }, true);
 $('#ap-dspace').addEventListener('change', e => { setDictPref('spaceDict', e.target.checked); dictKeyUI(); });
-// Hold Space to dictate, like LocalFlow's own key: held past HOLD_MS it records until you let go; two quick taps keep it
-// listening (hands-free) until the next tap. A short tap still types a space, and if another key goes down while Space is
-// held (fast typing rolls over), the space is typed at once and nothing else happens.
-const HOLD_MS = 280, DOUBLE_MS = 300;
-const SP = { down: false, timer: 0, mode: '', lastTap: 0, tapPos: -1, swallowUp: false };
+// Hold Space to dictate, like LocalFlow's own key. Typing comes first: a press types its space at once, as it always would.
+// Only a real hold starts dictation: the keyboard must be repeating Space (it does that only while the key is physically
+// down) for HOLD_MS; then the space it typed is taken back and the island opens, and letting go finishes. Some keyboards
+// (Firefox on Android) mark repeats as fresh presses and sometimes lose the release, so repeats are told apart by their
+// rhythm (under REP_GAP apart), and a press long after the last one is a new press. Two quick taps of Space with nothing in
+// between keep it listening (hands-free) until the next tap.
+const HOLD_MS = 350, DOUBLE_MS = 300, REP_GAP = 200;
+const SP = { down: false, t0: 0, last: 0, reps: 0, mode: '', lastTap: 0, pos: -1, tapPos: -1, swallowUp: false, maybe: 0 };
 const typeSpace = () => { if (document.activeElement !== input) return; if (!document.execCommand('insertText', false, ' ')) { const a = input.selectionStart; input.setRangeText(' ', a, input.selectionEnd, 'end'); input.dispatchEvent(new Event('input', { bubbles: true })); } };
+// A press arriving while Space still seems down, a little after the last (the keyboard's pause before it starts repeating, or
+// a press whose release never came): held back for a moment. If quick repeats follow, it was the start of a hold; if not,
+// its space is typed then.
+const maybeDone = () => { if (!SP.maybe) return; clearTimeout(SP.maybe); SP.maybe = 0; typeSpace(); SP.pos = document.activeElement === input ? input.selectionStart : -1; SP.t0 = Date.now(); SP.reps = 0; };
+const takeBack = pos => { if (document.activeElement === input && pos > 0 && input.selectionStart === pos && input.selectionEnd === pos && input.value[pos - 1] === ' ') { input.setRangeText('', pos - 1, pos, 'end'); input.dispatchEvent(new Event('input', { bubbles: true })); } };
 // On a tablet or phone, Space-hold works with a physical keyboard. Its keys carry a physical key code (e.code, like 'Space'
 // or 'KeyA'); an on-screen keyboard's don't (code '' and keyCode 229), and it never says when Space is held. On a computer, always.
 let hwKeys = DEVICE_KIND === 'computer';
@@ -2852,40 +2860,58 @@ let spDiag = DEVICE_KIND !== 'computer' ? 12 : 0;
 addEventListener('keydown', e => { if (spDiag > 0 && me.owner && (isSpace(e) || e.keyCode === 229)) { spDiag--; api('/api/diag', { kind: DEVICE_KIND, ev: 'down', key: e.key, code: e.code, keyCode: e.keyCode, repeat: e.repeat, composing: e.isComposing, hw: hwKeys, ready: !!spaceReady(), focus: document.activeElement === input }).catch(() => { }); } }, true);
 addEventListener('keyup', e => { if (spDiag > 0 && me.owner && isSpace(e)) { spDiag--; api('/api/diag', { kind: DEVICE_KIND, ev: 'up', key: e.key, code: e.code, keyCode: e.keyCode }).catch(() => { }); } }, true);
 addEventListener('keydown', e => {
-  if (SP.down && !isSpace(e)) { // another key while Space is down: it was typing after all
-    clearTimeout(SP.timer); if (SP.mode === 'pending') { SP.mode = ''; typeSpace(); SP.swallowUp = true; }
+  if (!isSpace(e)) { // any other key: it's typing; a space still down was just typing too, and no double-tap across it
+    maybeDone(); SP.lastTap = 0; if (SP.down && SP.mode === 'pending') { SP.down = false; SP.mode = ''; }
     return;
   }
-  if (!isSpace(e) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || (e.isComposing && !hwKeys)) return;
-  if (DICT.on || DICT.starting) { // listening: Space finishes (a hold finishes on release instead)
+  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || (e.isComposing && !hwKeys)) return;
+  const now = Date.now(), gap = now - SP.last, again = SP.down && gap < REP_GAP; // again: a repeat of the key being held
+  SP.last = now;
+  if (DICT.on || DICT.starting) { // listening: a fresh press of Space finishes (a hold finishes on release instead)
     e.preventDefault(); e.stopImmediatePropagation();
-    if (!e.repeat && SP.mode !== 'hold') { SP.swallowUp = true; SP.mode = ''; if (DICT.on) stopDictation(true); else DICT.stopAsap = true; }
+    if (again || e.repeat) return;
+    SP.down = true; SP.swallowUp = true; SP.mode = ''; SP.lastTap = 0;
+    if (DICT.on) stopDictation(true); else DICT.stopAsap = true;
     return;
   }
-  if (!spaceReady()) return;
-  e.preventDefault(); e.stopImmediatePropagation();
-  if (e.repeat || SP.down) return;
-  SP.down = true; SP.swallowUp = false;
-  if (Date.now() - SP.lastTap < DOUBLE_MS) { // the second tap: keep listening, and take back the space the first one typed
-    SP.mode = 'lock'; SP.lastTap = 0; SP.swallowUp = true;
-    if (document.activeElement === input && input.selectionStart === SP.tapPos && input.value[SP.tapPos - 1] === ' ') { input.setRangeText('', SP.tapPos - 1, SP.tapPos, 'end'); input.dispatchEvent(new Event('input', { bubbles: true })); }
+  if (!spaceReady()) { SP.down = false; return; }
+  if (again || (e.repeat && SP.down)) { // still held
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (SP.maybe) { clearTimeout(SP.maybe); SP.maybe = 0; SP.reps++; } // the held-back press was the first repeat
+    if (SP.mode === 'pending' && ++SP.reps >= 2 && now - SP.t0 >= HOLD_MS) { SP.mode = 'hold'; takeBack(SP.pos); startDictation('hold'); }
+    return;
+  }
+  if (SP.down && SP.mode === 'pending' && !SP.maybe && gap < 800) { // maybe the first repeat: wait and see
+    e.preventDefault(); e.stopImmediatePropagation();
+    SP.maybe = setTimeout(() => { SP.maybe = -1; maybeDone(); }, 130);
+    return;
+  }
+  maybeDone();
+  if (e.repeat) { e.preventDefault(); return; } // the tail of a press that began elsewhere
+  // a new press (if the last one's release never came, it's over now)
+  SP.down = true; SP.t0 = now; SP.reps = 0; SP.swallowUp = false;
+  if (now - SP.lastTap < DOUBLE_MS) { // the second quick tap: keep listening, and take back the space the first one typed
+    e.preventDefault(); e.stopImmediatePropagation();
+    SP.mode = 'lock'; SP.lastTap = 0; SP.swallowUp = true; takeBack(SP.tapPos);
     startDictation('lock'); return;
   }
   SP.mode = 'pending';
-  SP.timer = setTimeout(() => { if (SP.down && SP.mode === 'pending') { SP.mode = 'hold'; startDictation('hold'); } }, HOLD_MS);
+  if (document.activeElement === input) SP.pos = input.selectionStart + 1; // the browser types the space now, as usual
+  else { SP.pos = -1; e.preventDefault(); }
 }, true);
 addEventListener('keyup', e => {
   if (!isSpace(e) || !SP.down && !SP.swallowUp) return;
-  const was = SP.mode; SP.down = false; clearTimeout(SP.timer);
+  maybeDone();
+  const was = SP.mode; SP.down = false;
   if (SP.swallowUp) { SP.swallowUp = false; e.preventDefault(); if (was !== 'lock') SP.mode = ''; return; }
-  e.preventDefault(); SP.mode = '';
-  if (was === 'hold') { if (DICT.on) stopDictation(true); else DICT.stopAsap = true; return; }
-  if (was === 'pending') { // a tap: type the space it was meant to be (or scroll, outside the box)
-    if (document.activeElement === input) { typeSpace(); SP.tapPos = input.selectionStart; } else { SP.tapPos = -1; scroller.scrollBy({ top: scroller.clientHeight * .8, behavior: 'smooth' }); }
-    SP.lastTap = Date.now();
+  SP.mode = '';
+  if (was === 'hold') { e.preventDefault(); if (DICT.on) stopDictation(true); else DICT.stopAsap = true; return; }
+  if (was === 'pending') { // a tap: its space is already typed (outside the box, it scrolls)
+    if (SP.pos < 0) scroller.scrollBy({ top: scroller.clientHeight * .8, behavior: 'smooth' });
+    SP.tapPos = SP.pos; SP.lastTap = Date.now() - SP.t0 < 250 ? Date.now() : 0; // only a quick tap can start a double-tap
   }
 }, true);
-addEventListener('blur', () => { if (SP.down) { SP.down = false; clearTimeout(SP.timer); if (SP.mode === 'hold' && DICT.on) stopDictation(true); SP.mode = ''; } });
+addEventListener('blur', () => { maybeDone(); if (SP.down) { SP.down = false; if (SP.mode === 'hold' && DICT.on) stopDictation(true); SP.mode = ''; } });
 dictKeyUI();
 addEventListener('keydown', e => { // while recording, Enter finishes (it doesn't send) and Esc cancels
   if (!DICT.on && !DICT.busy) return;
