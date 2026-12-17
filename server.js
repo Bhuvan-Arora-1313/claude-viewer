@@ -981,6 +981,56 @@ function serveUpload(res, rel) {
   res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'Cache-Control': 'max-age=86400', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'" });
   fs.createReadStream(file).pipe(res);
 }
+// ----- files a chat made, for download -----
+// Claude works on this Mac, so a PDF it makes in someone's chat lives here. The chat's Files list offers the files the
+// chat names (in Claude's replies, its tool calls and their output; not in what people typed) that exist. A guest gets
+// only files created or changed since the chat began, never hidden files or folders (.ssh, .env, .claude…), secrets-looking
+// names, the Mac's Library, or this viewer's and LocalFlow's own folders.
+const ABS_RE = /(?:~|\/(?:Users|tmp|private|Volumes|opt|var\/folders))\/[^\s'"`<>|*?;,()[\]{}\\]*[^\s'"`<>|*?;,()[\]{}\\.:]/g;
+const REL_RE = /(?<![\w/.~-])(?:[\w.-]+\/)*[\w-][\w.-]*\.(?:pdf|docx?|xlsx?|pptx?|csv|tsv|png|jpe?g|gif|webp|svg|zip|tar|gz|tgz|md|txt|html?|json|mp3|mp4|m4a|wav|mov|tex|bib|ipynb|epub|rtf|odt|ods|py|js|ts|sh|yaml|yml|xml|log)\b/gi;
+const SECRET_RE = /(^|\/)\.[^/]|(^|\/)(id_[a-z0-9_]+|[^/]*\.(pem|key|p12|pfx|keychain-db|kdbx|ovpn|bak|old|orig|plist|db|sqlite3?|keystore|cookies?)|[^/]*(credential|secret|token|password|passwd|config|history|cookie|session|keychain)[^/]*|settings(\.local)?\.json|auth[^/]*\.json)$/i;
+const FILE_MAX = 500e6;
+function fileOff(real) { // places a guest never gets a file from
+  if (SECRET_RE.test(real)) return true;
+  const inside = d => d && (real === d || real.startsWith(d + path.sep));
+  return [path.join(HOME, 'Library'), __dirname, C.DATA, LF_DIR, UPLOADS].some(inside);
+}
+function chatFiles(acct, id, owner) {
+  const file = findTranscript(acct, id), c = file && load(file); if (!c) return [];
+  const cwd = chatCwd(acct, id, c);
+  let sc = c.fileScan; if (!sc || sc.n > c.items.length) sc = c.fileScan = { n: 0, set: new Map() }; // path -> last time named
+  for (; sc.n < c.items.length; sc.n++) {
+    const it = c.items[sc.n]; if (!['asst', 'tool', 'result', 'bashout', 'cmdout', 'agent'].includes(it.k)) continue;
+    const t = Date.parse(it.ts) || 0, add = p => { if (p.length < 400) sc.set.set(p, t); };
+    if (it.k === 'tool' && it.input && typeof it.input.file_path === 'string') add(path.resolve(cwd, it.input.file_path));
+    const text = it.k === 'tool' ? JSON.stringify(it.input || {}).replace(/\\n/g, ' ') : String(it.text || '');
+    for (const m of text.matchAll(ABS_RE)) add(m[0].startsWith('~') ? HOME + m[0].slice(1) : m[0]);
+    for (const m of text.matchAll(REL_RE)) add(path.resolve(cwd, m[0]));
+  }
+  const start = (Date.parse((c.items[0] || {}).ts) || 0) - 5 * 60e3, out = [], seen = new Set();
+  for (const [p, t] of [...sc.set].reverse().slice(0, 600)) {
+    let real, st; try { real = fs.realpathSync(p); st = fs.statSync(real); } catch { continue; }
+    if (!st.isFile() || st.size > FILE_MAX || seen.has(real)) continue;
+    if (!owner && (fileOff(real) || fileOff(p) || st.mtimeMs < start)) continue;
+    seen.add(real); out.push({ path: p, name: path.basename(p), dir: p.startsWith(HOME) ? '~' + path.dirname(p).slice(HOME.length) : path.dirname(p), size: st.size, mtime: Math.round(st.mtimeMs), named: t });
+  }
+  return out.sort((a, b) => b.mtime - a.mtime);
+}
+const FILE_TYPES = { ...MIME, '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.html': 'text/plain; charset=utf-8', '.htm': 'text/plain; charset=utf-8', '.py': 'text/plain; charset=utf-8', '.js': 'text/plain; charset=utf-8', '.ts': 'text/plain; charset=utf-8', '.sh': 'text/plain; charset=utf-8', '.tex': 'text/plain; charset=utf-8', '.bib': 'text/plain; charset=utf-8', '.yaml': 'text/plain; charset=utf-8', '.yml': 'text/plain; charset=utf-8', '.log': 'text/plain; charset=utf-8', '.tsv': 'text/plain; charset=utf-8', '.xml': 'text/plain; charset=utf-8', '.json': 'text/plain; charset=utf-8', '.svg': 'text/plain; charset=utf-8' };
+function serveFile(req, res, file, download) { // never runs as a page here: no scripts, and anything but a PDF in a sandbox
+  let st; try { st = fs.statSync(file); } catch { return send(res, 404, { error: 'That file is no longer on the Mac.' }); }
+  const ext = path.extname(file).toLowerCase(), type = FILE_TYPES[ext] || 'application/octet-stream';
+  const inline = !download && /^(application\/pdf|image\/(png|jpeg|gif|webp)|audio\/|video\/|text\/plain)/.test(type);
+  const head = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-cache', 'X-Content-Type-Options': 'nosniff',
+    'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(path.basename(file))}`,
+    'Content-Security-Policy': "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'" + (type === 'application/pdf' ? '' : '; sandbox') };
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+  if (!m || (!m[1] && !m[2])) { res.writeHead(200, { ...head, 'Content-Length': st.size }); return fs.createReadStream(file).pipe(res); }
+  const start = m[1] ? +m[1] : Math.max(0, st.size - +m[2]), end = m[1] && m[2] ? Math.min(+m[2], st.size - 1) : st.size - 1;
+  if (start > end || start >= st.size) { res.writeHead(416, { 'Content-Range': `bytes */${st.size}` }); return res.end(); }
+  res.writeHead(206, { ...head, 'Content-Range': `bytes ${start}-${end}/${st.size}`, 'Content-Length': end - start + 1 });
+  fs.createReadStream(file, { start, end }).pipe(res);
+}
 // Video backgrounds added with scripts/add-video.sh: <id>.mp4, a still <id>.jpg and <id>.json with its name
 const VIDEOS = path.join(C.DATA, 'videos');
 function listVideos() { // tags (for the shuffle bundles) come from <id>.json, or from data/videos/tags.json: { "<id>": ["sky", ...] }
@@ -1853,6 +1903,17 @@ async function handle(req, res, via) {
         if (!ok) return send(res, 404, { error: 'not found' });
       }
       return serveUpload(res, u.pathname.slice(9));
+    }
+    if (u.pathname === '/api/files' || u.pathname === '/api/file') { // the files a chat made, and one of them
+      const acct = u.searchParams.get('acct'), id = u.searchParams.get('id');
+      if (!okSession(acct, id)) return send(res, 400, { error: 'bad session' });
+      if (!access(user, acct, id)) return send(res, 403, { error: 'not shared with you' });
+      const list = chatFiles(acct, id, user.owner);
+      if (u.pathname === '/api/files') return send(res, 200, { files: list });
+      const want = String(u.searchParams.get('p') || ''), f = list.find(x => x.path === want);
+      if (!f) return send(res, 404, { error: user.owner ? 'That file is not on the Mac any more.' : 'That file is not available from this chat.' });
+      if (!user.owner && !req.headers.range) { logAct(user.login, 'download', { chat: acct + '/' + id, file: f.name }); console.log(new Date().toISOString().slice(11, 19), `${user.login} downloaded ${f.name} from ${acct}/${id}`); }
+      return serveFile(req, res, fs.realpathSync(f.path), u.searchParams.get('dl') === '1');
     }
     if (u.pathname === '/' || u.pathname === '/index.html') return sendIndex(req, res, via);
     if (u.pathname === '/api/sessions') return send(res, 200, { sessions: sessionsFor(user), now: Date.now(), ver: pageVer(), ...(user.owner && SETUP.state().behind ? { upd: SETUP.state().latest } : {}), ...(user.owner ? { org } : {}) });

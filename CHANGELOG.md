@@ -8,6 +8,14 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.21.0 — Download the files Claude makes (2026-12-17)
+
+- **A Files button in every chat** lists the files the chat names (in Claude's replies, its tool calls and their output) that are on the Mac, newest first, with size and age, **Open** and **Download**. On a phone it's in the ⋯ menu.
+- **File names in Claude's replies become links**, with a small download arrow after each.
+- **People you share a chat with can download its files**, so a PDF Claude makes in someone's chat is theirs to keep. A guest gets only files created or changed since the chat began, and never: hidden files or folders (`.ssh`, `.env`, `.claude`…), names that look like secrets, configs, histories, backups or databases, `~/Library`, or the viewer's and LocalFlow's own folders. What people type in the chat doesn't count as naming a file; only Claude's side does.
+- Files are served so they can't run as a page on the viewer (no scripts; anything but a PDF opens in a sandbox; web pages and SVGs come as text). Audio and video can be scrubbed.
+- **Your Home shows each download:** who took which file from which chat.
+
 ## 1.20.3 — A resting thumb is not a hold (2026-12-15)
 
 - **A hold needs half a second** of Space being held down (was a third of a second), so resting a thumb on Space while you think is much less likely to start dictation.
