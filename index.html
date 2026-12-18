@@ -455,6 +455,11 @@ body.athome .homebtn { border-color: var(--accent); color: var(--accent); }
 .prow { display: grid; grid-template-columns: 10px minmax(0, 1fr) minmax(0, 2fr) auto; gap: 10px; align-items: center; padding: 7px 0; font-size: 13px; border-bottom: 1px solid var(--line-soft); }
 .prow .pdot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); } .prow.on .pdot { background: #34c759; box-shadow: 0 0 0 3px color-mix(in srgb, #34c759 25%, transparent); }
 .prow .ptag { font-size: 11px; color: var(--faint); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; margin-left: 4px; }
+.prow .ptab { margin-top: 2px; } .prow .ptab:first-of-type { margin-top: 3px; }
+.prow .ptab.bg { opacity: .6; }
+.typing { color: var(--accent); font-weight: 600; animation: pulse 1.2s infinite; }
+.here { display: inline-flex; flex: none; } .here i { font: 600 9px/16px var(--sans, inherit); font-style: normal; width: 16px; height: 16px; border-radius: 50%; text-align: center; color: #fff; margin-left: -4px; box-shadow: 0 0 0 1.5px var(--panel, #fff); }
+.here i:first-child { margin-left: 0; } .here i.bg { opacity: .45; } .here i.ty { animation: pulse 1.2s infinite; }
 .prow .pst { color: var(--dim, inherit); min-width: 0; } .prow .faint, .erow .faint { color: var(--faint); }
 .erow { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 4px 0; font-size: 12.5px; border-bottom: 1px solid var(--line-soft); }
 .erow .et { color: var(--faint); font-variant-numeric: tabular-nums; } .erow .bad { color: #e5484d; } #peoplecard .ok { color: #34c759; }
@@ -1993,6 +1998,17 @@ let org = { pins: [], groups: [], archived: [] };
 const isArch = k => (org.archived || []).includes(k);
 const skey = s => s.acct + '/' + s.id;
 const byRecent = (x, y) => (y.live - x.live) || (y.updated - x.updated);
+// Who is in each chat right now (the owner's view; the Mac hears from each of their open tabs every 15 s)
+let hereMap = {};
+const DEV_NAMES = { computer: 'computer', tablet: 'tablet', phone: 'phone', firefox: 'Firefox', chrome: 'Chrome', safari: 'Safari', edge: 'Edge' };
+const devName = d => String(d || '').split('-').map(x => DEV_NAMES[x]).filter(Boolean).join(' · ');
+const hueOf = t => { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+const initials = n => { const w = String(n || '?').replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean); return ((w[0] || '?')[0] + (w[1] ? w[1][0] : '')).toUpperCase(); };
+const hereText = x => `${x.name} ${x.typing ? 'is typing' : x.vis ? 'is here' : 'has it open in a background tab'}${x.devs.filter(Boolean).length ? ' (' + x.devs.filter(Boolean).map(devName).join(', ') + ')' : ''}`;
+function hereBadges(k) {
+  const l = hereMap[k]; if (!l || !l.length) return '';
+  return `<span class="here" title="${esc(l.map(hereText).join('\n'))}">${l.map(x => `<i class="${x.vis ? '' : 'bg'} ${x.typing ? 'ty' : ''}" style="background:hsl(${hueOf(x.login)} 55% 45%)">${esc(initials(x.name))}</i>`).join('')}</span>`;
+}
 function renderList() {
   const q = $('#search').value.trim().toLowerCase();
   const shown = sessions.filter(s => (acctFilter === 'all' || s.acct === acctFilter) &&
@@ -2001,7 +2017,7 @@ function renderList() {
   const pinned = new Set(org.pins), grouped = new Set(org.groups.flatMap(g => g.items)), arch = new Set(org.archived || []);
   const own = me.owner;
   const row = s => `<button class="item ${current && current.acct === s.acct && current.id === s.id ? 'sel' : ''}" data-k="${skey(s)}" ${own && wide() ? 'draggable="true"' : ''} title="${esc(s.last || s.first)}">
-      <div class="row1"><span class="acct ${s.acct}">${s.acct}</span><span class="title">${esc(s.title)}</span>${pinned.has(skey(s)) ? `<span class="pin" title="Pinned">${ic('pin')}</span>` : ''}${s.shared ? `<span class="lnk" title="Shared with ${s.shared} ${s.shared > 1 ? 'people' : 'person'}">${ic('link')}</span>` : ''}${s.access === 'view' || s.access === 'chat' ? `<span class="badge">${s.access === 'view' ? 'view' : 'chat'}</span>` : ''}${s.live ? `<span class="dot ${s.status === 'busy' ? 'busy' : ''}" title="${s.status === 'busy' ? 'Working' : 'Running, idle'}"></span>` : ''}${own ? `<span class="more" data-more="${skey(s)}" title="Pin, group, rename, archive">⋯</span>` : ''}</div>
+      <div class="row1"><span class="acct ${s.acct}">${s.acct}</span><span class="title">${esc(s.title)}</span>${hereBadges(skey(s))}${pinned.has(skey(s)) ? `<span class="pin" title="Pinned">${ic('pin')}</span>` : ''}${s.shared ? `<span class="lnk" title="Shared with ${s.shared} ${s.shared > 1 ? 'people' : 'person'}">${ic('link')}</span>` : ''}${s.access === 'view' || s.access === 'chat' ? `<span class="badge">${s.access === 'view' ? 'view' : 'chat'}</span>` : ''}${s.live ? `<span class="dot ${s.status === 'busy' ? 'busy' : ''}" title="${s.status === 'busy' ? 'Working' : 'Running, idle'}"></span>` : ''}${own ? `<span class="more" data-more="${skey(s)}" title="Pin, group, rename, archive">⋯</span>` : ''}</div>
       <div class="row2">${s.tmux ? `<span class="tmux" title="Running in tmux session “${esc(s.tmux)}”">${ic('term')} ${esc(s.tmux)}</span>` : s.live ? `<span title="Running outside tmux">${esc(s.where || 'terminal')}</span>` : ''}<span class="folder" title="Folder: ${esc(short(s.cwd))}">${ic('folder')} ${esc(base(s.cwd))}</span><span style="margin-left:auto">${ago(s.updated)}</span></div>
     </button>`;
   let html = '';
@@ -2193,7 +2209,7 @@ function followWindow() {
 }
 async function refreshList() {
   if (signedOut) return;
-  try { const r = await fetch('/api/sessions'); const j = await r.json(); sessions = j.sessions; checkVersion(j.ver); if (me.owner && (j.upd || '') !== lastUpd) { lastUpd = j.upd || ''; if (lastUpd) getUpd(false).catch(() => { }); } if (j.org && pop.hidden && !dragging) org = j.org; if (!dragging) { renderFilters(); renderList(); } updateTop(); computeMood(); followWindow(); } catch {}
+  try { const r = await fetch('/api/sessions'); const j = await r.json(); sessions = j.sessions; checkVersion(j.ver); if (me.owner && (j.upd || '') !== lastUpd) { lastUpd = j.upd || ''; if (lastUpd) getUpd(false).catch(() => { }); } if (j.org && pop.hidden && !dragging) org = j.org; if (j.here) hereMap = j.here; if (!dragging) { renderFilters(); renderList(); } updateTop(); computeMood(); followWindow(); } catch {}
 }
 
 // ---------------- conversation ----------------
@@ -2210,6 +2226,8 @@ function updateTop() {
   if (s && s.live) bits.push(s.status === 'busy' ? '● working' : '● live');
   if (s && s.tmux) bits.push('tmux: ' + s.tmux);
   bits.push(short((s && s.cwd) || current.cwd));
+  const h = hereMap[current.acct + '/' + current.id] || [];
+  if (h.length) bits.push(h.map(x => x.name + (x.typing ? ' typing…' : x.vis ? ' here' : ' here (background tab)')).join(', '));
   $('#sub').textContent = bits.join(' · ');
   document.title = title + ' · Claude Viewer';
   updateComposer();
@@ -3970,7 +3988,7 @@ async function loadPeople() {
   const on = a.people.filter(p => p.online).length;
   const rows = a.people.map(p => `<div class="prow ${p.online ? 'on' : ''}"><span class="pdot"></span>
     <span class="pnm"><b>${esc(p.name)}</b>${p.name !== p.login ? ` <span class="faint">${esc(p.login)}</span>` : ''} <span class="ptag">${esc(how[p.kind] || p.kind || '')}</span></span>
-    <span class="pst">${p.online ? (p.chat ? `Online · in ${chatLink(p.chat, p.chatTitle)}` : 'Online · on Home or the chat list') + ` <span class="faint">· here since ${at(p.since)}</span>` : p.last ? `Last seen ${when(p.last)}${p.lastChat ? ` · last in ${chatLink(p.lastChat, p.lastChatTitle)}` : ''}` : 'Never signed in'}${p.kind === 'password' && p.devices ? ` <span class="faint">· signed in on ${p.devices} device${p.devices === 1 ? '' : 's'}</span>` : ''}</span>
+    <span class="pst">${p.online && p.tabs ? `Online <span class="faint">· here since ${at(p.since)}${p.tabs.length > 1 ? ` · ${p.tabs.length} tabs open` : ''}</span>` + p.tabs.map(t => `<div class="ptab ${t.vis ? '' : 'bg'}">${t.chat ? `In ${chatLink(t.chat, t.title)}` : 'On Home'}${t.typing ? ' <span class="typing">typing…</span>' : ''} <span class="faint">· ${[devName(t.dev), t.vis ? '' : 'tab in background', 'since ' + at(t.since)].filter(Boolean).join(' · ')}</span></div>`).join('') : p.online ? (p.chat ? `Online · in ${chatLink(p.chat, p.chatTitle)}` : 'Online · on Home or the chat list') + ` <span class="faint">· here since ${at(p.since)}</span>` : p.last ? `Last seen ${when(p.last)}${p.lastChat ? ` · last in ${chatLink(p.lastChat, p.lastChatTitle)}` : ''}` : 'Never signed in'}${p.kind === 'password' && p.devices ? ` <span class="faint">· signed in on ${p.devices} device${p.devices === 1 ? '' : 's'}</span>` : ''}</span>
     <button class="chip" data-homeas="${esc(p.login)}" title="Their messages and Claude's work in chats you shared">Stats</button></div>`).join('') || '<div class="cs">Nobody else has used your viewer yet.</div>';
   const verb = e => ({ signin: `signed in${e.ip ? ' from ' + esc(e.ip) : ''}`, failed: `<span class="bad">failed to sign in${e.ip ? ' from ' + esc(e.ip) : ''}</span>`, signout: 'signed out', created: 'password login created', open: `opened ${chatLink(e.chat, e.title)}`, message: `sent a message in ${chatLink(e.chat, e.title)}`, download: `downloaded ${esc(e.file || 'a file')} from ${chatLink(e.chat, e.title)}` }[e.what] || esc(e.what));
   const evs = a.events.slice(0, peopleAll ? 150 : 12);
@@ -3979,6 +3997,21 @@ async function loadPeople() {
     <h3 style="margin-top:14px">Recent activity</h3>${log}${a.events.length > 12 ? `<button class="chip" data-peopleall style="margin-top:8px">${peopleAll ? 'Show less' : `Show all ${a.events.length}`}</button>` : ''}`;
 }
 setInterval(() => { if (!current && $('#peoplecard') && !document.hidden) loadPeople(); }, 10000);
+// People you share with: each of their tabs tells the Mac which chat it has open, whether it's in front, and when they type
+const TAB_ID = Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const HERE = { sig: '', at: 0, typedAt: 0 };
+function sayHere(force, extra = {}) {
+  if (me.owner || signedOut) return;
+  const b = { tab: TAB_ID, chat: current ? current.acct + '/' + current.id : '', vis: !document.hidden, dev: `${DEVICE_KIND}-${BROWSER}`, ...extra };
+  const sig = b.chat + '|' + b.vis;
+  if (!force && sig === HERE.sig && Date.now() - HERE.at < 15e3) return;
+  HERE.sig = sig; HERE.at = Date.now();
+  fetch('/api/here', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Claude-Viewer': '1' }, body: JSON.stringify(b), keepalive: !!extra.gone }).catch(() => {});
+}
+setInterval(() => sayHere(false), 2000);
+document.addEventListener('visibilitychange', () => sayHere(false));
+addEventListener('pagehide', () => sayHere(true, { gone: true }));
+$('#input').addEventListener('input', () => { if (Date.now() - HERE.typedAt > 3000) { HERE.typedAt = Date.now(); sayHere(true, { typing: true }); } });
 $('#chat').addEventListener('click', e => { if (e.target.closest('[data-peopleall]')) { peopleAll = !peopleAll; loadPeople(); } });
 $('#chat').addEventListener('click', e => {
   const r = e.target.closest('[data-range]'); if (r) { homeRange = r.dataset.range; LS.set('homeRange', homeRange); loadHome(); }

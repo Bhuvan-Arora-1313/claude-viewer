@@ -8,6 +8,14 @@ Version numbers are major.minor.patch:
 - **minor** (1.2.0): new features. Nothing you set up breaks.
 - **major** (2.0.0): something you set up has to change, and the notes say what to do.
 
+## 1.22.0 — Who is in which chat (2026-12-18)
+
+- **Every tab counts.** Each open viewer tab of someone you share with tells the Mac every 15 seconds which chat it has open (or Home), which device and browser it's on, whether the tab is in front or in the background, and whether they're typing. Someone on a laptop and a phone at once shows as both.
+- **Home** lists each person's open tabs under their name: "In Adobe · typing… · tablet · Firefox · since 14:02", or "On Home · phone · Chrome · tab in background".
+- **The chat list** shows a small round badge with their initials on each chat someone is in. It pulses while they type and fades when their tab is in the background. Hover it for who and on what device.
+- **Inside a chat**, the line under its title says who else is there: "Sam here", "Sam typing…".
+- A closed tab drops off at once; one left in the background drops off 2½ minutes after its last word. Only you see any of this.
+
 ## 1.21.0 — Download the files Claude makes (2026-12-17)
 
 - **A Files button in every chat** lists the files the chat names (in Claude's replies, its tool calls and their output) that are on the Mac, newest first, with size and age, **Open** and **Download**. On a phone it's in the ⋯ menu.

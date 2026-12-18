@@ -1160,6 +1160,44 @@ function presence(user, via, u) {
   p.prev = Date.now();
   live.set(user.login, p);
 }
+// Each open viewer tab (a guest's laptop, tablet, phone…) says where it is every 15 s: which chat or Home, whether the
+// tab is in front, and whether they're typing. Kept in memory only; the owner sees it on Home, in the chat list and in a chat.
+const tabs = new Map(), goneTabs = new Map(); // tab id -> { login, name, chat, view, vis, dev, typingAt, at, since, chatSince }
+const TAB_FRONT = 45e3, TAB_BACK = 150e3; // a background tab's timers may run only once a minute
+const tabAlive = (t, now) => now - t.at < (t.vis ? TAB_FRONT : TAB_BACK);
+function hereBeat(user, body) {
+  const id = String(body.tab || ''); if (!/^[a-z0-9]{6,24}$/.test(id)) return;
+  const now = Date.now();
+  if (body.gone) { tabs.delete(id); goneTabs.set(id, now); for (const [k, at] of goneTabs) if (now - at > 600e3) goneTabs.delete(k); return; }
+  if (goneTabs.has(id)) return; // a closing tab's last beats can land after its goodbye
+  const t = tabs.get(id) || { since: now };
+  if (t.login && t.login !== user.login) return;
+  let chat = String(body.chat || ''); const [acct, sid] = chat.split('/');
+  if (chat && !(okSession(acct, sid) && access(user, acct, sid))) chat = '';
+  if (t.chat !== chat) t.chatSince = now;
+  Object.assign(t, { login: user.login, name: user.name, chat, view: chat ? 'chat' : 'home', vis: body.vis !== false, dev: String(body.dev || '').replace(/[^a-z-]/g, '').slice(0, 24), at: now });
+  if (body.typing) t.typingAt = now;
+  tabs.set(id, t);
+  if (tabs.size > 300) for (const [k, x] of tabs) if (!tabAlive(x, now)) tabs.delete(k);
+}
+function liveTabs() {
+  const now = Date.now(), out = [];
+  for (const [k, t] of tabs) {
+    if (!tabAlive(t, now)) { if (now - t.at > 3600e3) tabs.delete(k); continue; }
+    out.push({ login: t.login, name: t.name, chat: t.chat, vis: t.vis, dev: t.dev, typing: !!t.typingAt && now - t.typingAt < 6e3, since: t.chatSince || t.since, at: t.at });
+  }
+  return out;
+}
+function hereByChat() { // 'acct/id' -> people in it now, for the owner's chat list and chat header
+  const m = {};
+  for (const t of liveTabs()) {
+    if (!t.chat) continue;
+    const l = m[t.chat] = m[t.chat] || [], o = l.find(x => x.login === t.login);
+    if (o) { o.vis = o.vis || t.vis; o.typing = o.typing || t.typing; if (!o.devs.includes(t.dev)) o.devs.push(t.dev); }
+    else l.push({ login: t.login, name: t.name, vis: t.vis, typing: t.typing, devs: [t.dev] });
+  }
+  return m;
+}
 function chatTitle(k) {
   const [acct, id] = String(k || '').split('/'); if (!acct || !id) return '';
   try { const f = findTranscript(acct, id), c = f && cache.get(f); return c ? c.meta.custom || c.meta.ai || c.meta.first || '' : ''; } catch { return ''; }
@@ -1172,6 +1210,13 @@ function activityReport() {
   for (const [login, p] of live) {
     const online = now - p.at < 90e3, viewing = online && p.chat && now - p.chatAt < 15e3;
     add(login, p.via, p.at, { ...(logins.users[login] ? {} : { kind: p.via }), online, since: online ? p.since : 0, chat: viewing ? p.chat : '', chatTitle: viewing ? chatTitle(p.chat) : '', lastChat: p.chat || '', lastChatTitle: chatTitle(p.chat) });
+  }
+  const byLogin = new Map();
+  for (const t of liveTabs()) { const l = byLogin.get(t.login) || []; l.push({ ...t, title: t.chat ? chatTitle(t.chat) : '' }); byLogin.set(t.login, l); }
+  for (const [login, l] of byLogin) {
+    l.sort((a, b) => (b.vis - a.vis) || (b.typing - a.typing) || (b.at - a.at));
+    const o = out.get(login), front = l.find(t => t.chat) || {};
+    add(login, (o && o.kind) || 'tailscale', Math.max(...l.map(t => t.at)), { name: (o && o.name !== login && o.name) || l[0].name || login, online: true, since: (o && o.since) || Math.min(...l.map(t => t.since)), tabs: l, chat: front.chat || '', chatTitle: front.title || '', ...(front.chat ? { lastChat: front.chat, lastChatTitle: front.title } : {}) });
   }
   const people = [...out.values()].sort((a, b) => (b.online - a.online) || (b.last - a.last));
   const events = activity.slice(-150).reverse().map(e => e.chat ? { ...e, title: chatTitle(e.chat) } : e);
@@ -1570,6 +1615,7 @@ async function handle(req, res, via) {
     }
     if (write) {
       const body = await readBody(req, u.pathname === '/api/prefs' ? 4e6 : u.pathname === '/api/bug' ? 1e6 : 3e5);
+      if (u.pathname === '/api/here') { if (!user.owner && !user.anon && user.login) hereBeat(user, body); return send(res, 200, { ok: true }); }
       if (u.pathname === '/api/update' || u.pathname === '/api/setup') { // owner: check for or apply an update; save the accounts
         if (!user.owner) return send(res, 403, { error: 'owner only' });
         if (u.pathname === '/api/setup') {
@@ -1916,7 +1962,7 @@ async function handle(req, res, via) {
       return serveFile(req, res, fs.realpathSync(f.path), u.searchParams.get('dl') === '1');
     }
     if (u.pathname === '/' || u.pathname === '/index.html') return sendIndex(req, res, via);
-    if (u.pathname === '/api/sessions') return send(res, 200, { sessions: sessionsFor(user), now: Date.now(), ver: pageVer(), ...(user.owner && SETUP.state().behind ? { upd: SETUP.state().latest } : {}), ...(user.owner ? { org } : {}) });
+    if (u.pathname === '/api/sessions') return send(res, 200, { sessions: sessionsFor(user), now: Date.now(), ver: pageVer(), ...(user.owner && SETUP.state().behind ? { upd: SETUP.state().latest } : {}), ...(user.owner ? { org, here: hereByChat() } : {}) });
     if (u.pathname === '/api/commands') {
       const acct = u.searchParams.get('acct'), id = u.searchParams.get('id');
       if (!okSession(acct, id)) return send(res, 400, { error: 'bad session' });
